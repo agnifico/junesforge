@@ -8,5 +8,7 @@ export const prerender = true;
 export const trailingSlash = 'always';
 
 export function GET() {
-	return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+	// exactly 'text/html': the prerenderer only saves it as branding-kit/index.html
+	// on an exact match (the page's own <meta charset> covers the encoding)
+	return new Response(html, { headers: { 'content-type': 'text/html' } });
 }

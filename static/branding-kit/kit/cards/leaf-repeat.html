@@ -1,0 +1,58 @@
+<!-- @dsCard group="Pattern" height=320 subtitle="Leaves and cherries printed as solid ink, veins cut out" -->
+<!doctype html><html><head><meta charset="utf-8"><link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600&family=Young+Serif&display=swap">
+<style>
+html,body{margin:0;background:var(--paper,#f2e8d5);color:var(--roast,#2e2420);font-family:"Bricolage Grotesque",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.root{position:relative;overflow:hidden;padding:24px 28px;box-sizing:border-box;min-height:100vh}
+.grain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply;opacity:.16;z-index:9}
+.lab{font-size:12px;line-height:1.3;letter-spacing:.14em;font-weight:600;text-transform:uppercase;color:var(--roast,#2e2420)}
+.cap{font-size:14px;line-height:1.55;color:var(--roast,#2e2420);margin-top:4px}
+.f-teal{fill:var(--ink-teal,#3e8c88)}.f-red{fill:var(--ink-red,#d9574a)}.f-mus{fill:var(--ink-mustard,#d9a534)}
+.f-paper{fill:var(--paper,#f2e8d5)}.f-mist{fill:var(--tint-mist,#ced5c5)}.f-husk{fill:var(--tint-husk,#ecd7ad)}.f-shade{fill:var(--paper-shade,#e8dac0)}
+.s-teal{stroke:var(--ink-teal,#3e8c88)}.s-moss{stroke:var(--over-moss,#355b1c)}.s-paper{stroke:var(--paper,#f2e8d5)}
+.mx{mix-blend-mode:multiply}
+</style><link rel="stylesheet" href="../tokens.css">
+</head><body><div class="root">
+<style>.lt .lfill{fill:var(--ink-teal,#3e8c88)}.lm .lfill{fill:var(--over-moss,#355b1c)}</style>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:32px"><div><svg id="lg" width="100%" height="200" viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice"><defs><filter id="tooth" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="12"/><feColorMatrix type="saturate" values="0"/></filter>
+<filter id="fibre" x="0" y="0" width="100%" height="100%"><feTurbulence type="turbulence" baseFrequency=".008 .16" numOctaves="2" seed="5"/><feColorMatrix type="saturate" values="0"/></filter>
+<filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
+<feTurbulence type="fractalNoise" baseFrequency=".45" numOctaves="2" seed="3" result="e"/>
+<feDisplacementMap in="SourceGraphic" in2="e" scale="2.4" xChannelSelector="R" yChannelSelector="G" result="d"/>
+<feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="9" result="n"/>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  14 0 0 0 -3.3" result="m"/>
+<feComposite in="d" in2="m" operator="in" result="s"/>
+<feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="2" seed="21" result="lo"/>
+<feColorMatrix in="lo" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.2 0 0 0 -.35" result="starve"/>
+<feComposite in="s" in2="starve" operator="in"/>
+</filter><symbol id="lf1" viewBox="-2 -16 50 32" overflow="visible"><path d="M0 0 C9 -15 33 -16 47 0 C33 14 10 15 0 0 Z" class="lfill"/><path d="M4 0 Q24 -2 42 0 M14 -1 L18 -8 M24 -1 L29 -9 M33 -1 L36 -6 M14 1 L19 8 M24 1 L29 8 M33 1 L36 6" fill="none" stroke-width="1.5" stroke-linecap="round" class="s-paper"/></symbol>
+<symbol id="lf2" viewBox="-2 -12 56 24" overflow="visible"><path d="M0 0 C12 -11 38 -11 54 0 C38 9 12 10 0 0 Z" class="lfill"/><path d="M4 0 Q28 -1.5 49 0 M18 -1 L22 -6 M30 -1 L34 -6 M18 1 L22 5 M30 1 L34 5" fill="none" stroke-width="1.4" stroke-linecap="round" class="s-paper"/></symbol>
+<symbol id="ch" viewBox="-10 -8 20 16" overflow="visible"><path d="M-4.5 0 m-4.4 0 a4.4 4.1 0 1 0 8.8 0 a4.4 4.1 0 1 0 -8.8 0 M5 -1 m-4.1 0 a4.1 4.5 0 1 0 8.2 0 a4.1 4.5 0 1 0 -8.2 0" class="f-red"/></symbol></defs><rect width="400" height="200" class="f-husk"/><rect width="400" height="200" filter="url(#tooth)" class="mx" opacity=".13"/><rect width="400" height="200" filter="url(#fibre)" class="mx" opacity=".07"/><g class="lv lt mx" filter="url(#ink)"></g><g class="cr mx" filter="url(#ink)" transform="translate(2 2)"></g></svg>
+<div class="lab" style="margin-top:10px">Ground · up to 12%</div><div class="cap">Teal leaves on tint-husk. Menu panels, packaging, post grounds.</div></div><div><svg id="lb" width="100%" height="200" viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice"><defs><filter id="tooth" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="12"/><feColorMatrix type="saturate" values="0"/></filter>
+<filter id="fibre" x="0" y="0" width="100%" height="100%"><feTurbulence type="turbulence" baseFrequency=".008 .16" numOctaves="2" seed="5"/><feColorMatrix type="saturate" values="0"/></filter>
+<filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
+<feTurbulence type="fractalNoise" baseFrequency=".45" numOctaves="2" seed="3" result="e"/>
+<feDisplacementMap in="SourceGraphic" in2="e" scale="2.4" xChannelSelector="R" yChannelSelector="G" result="d"/>
+<feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="9" result="n"/>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  14 0 0 0 -3.3" result="m"/>
+<feComposite in="d" in2="m" operator="in" result="s"/>
+<feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="2" seed="21" result="lo"/>
+<feColorMatrix in="lo" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.2 0 0 0 -.35" result="starve"/>
+<feComposite in="s" in2="starve" operator="in"/>
+</filter><symbol id="lf1" viewBox="-2 -16 50 32" overflow="visible"><path d="M0 0 C9 -15 33 -16 47 0 C33 14 10 15 0 0 Z" class="lfill"/><path d="M4 0 Q24 -2 42 0 M14 -1 L18 -8 M24 -1 L29 -9 M33 -1 L36 -6 M14 1 L19 8 M24 1 L29 8 M33 1 L36 6" fill="none" stroke-width="1.5" stroke-linecap="round" class="s-paper"/></symbol>
+<symbol id="lf2" viewBox="-2 -12 56 24" overflow="visible"><path d="M0 0 C12 -11 38 -11 54 0 C38 9 12 10 0 0 Z" class="lfill"/><path d="M4 0 Q28 -1.5 49 0 M18 -1 L22 -6 M30 -1 L34 -6 M18 1 L22 5 M30 1 L34 5" fill="none" stroke-width="1.4" stroke-linecap="round" class="s-paper"/></symbol>
+<symbol id="ch" viewBox="-10 -8 20 16" overflow="visible"><path d="M-4.5 0 m-4.4 0 a4.4 4.1 0 1 0 8.8 0 a4.4 4.1 0 1 0 -8.8 0 M5 -1 m-4.1 0 a4.1 4.5 0 1 0 8.2 0 a4.1 4.5 0 1 0 -8.2 0" class="f-red"/></symbol></defs><rect width="400" height="200" class="f-paper"/><rect width="400" height="200" filter="url(#tooth)" class="mx" opacity=".13"/><rect width="400" height="200" filter="url(#fibre)" class="mx" opacity=".07"/><g class="lv lm mx" filter="url(#ink)"></g><g class="cr mx" filter="url(#ink)" transform="translate(2 2)"></g></svg>
+<div class="lab" style="margin-top:10px">Band · up to 30%</div><div class="cap">Moss leaves on paper. Edges and dividers only, 32px clear of text.</div></div></div>
+<svg class="grain" aria-hidden="true"><filter id="gr"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#gr)"/></svg>
+</div><script>
+var NS="http://www.w3.org/2000/svg",L="http://www.w3.org/1999/xlink";
+function rnd(s){return function(){s=(s*9301+49297)%233280;return s/233280;}}
+function use(g,id,w,h,tf){var u=document.createElementNS(NS,"use");u.setAttribute("href","#"+id);u.setAttributeNS(L,"xlink:href","#"+id);u.setAttribute("width",w);u.setAttribute("height",h);u.setAttribute("transform",tf);g.appendChild(u);}
+function fill(id,cell,keep,seed,ch){var s=document.getElementById(id),lv=s.querySelector(".lv"),cr=s.querySelector(".cr"),r=rnd(seed);
+for(var y=0;y<200+cell;y+=cell)for(var x=0;x<400+cell;x+=cell){if(r()>keep)continue;
+var px=x+(r()-.5)*cell*.6,py=y+(r()-.5)*cell*.6,a=Math.floor(r()*360),sc=.8+r()*.4,two=r()<.4;
+use(lv,two?"lf2":"lf1",two?56:50,two?24:32,"translate("+px.toFixed(1)+" "+py.toFixed(1)+") rotate("+a+") scale("+sc.toFixed(2)+") translate(-25 -16)");
+if(r()<ch)use(cr,"ch",20,16,"translate("+(px+cell*.3).toFixed(1)+" "+(py+cell*.28).toFixed(1)+") rotate("+(a%50-25)+") translate(-10 -8)");}}
+fill("lg",100,.5,11,.35);
+fill("lb",56,.85,23,.3);
+</script></body></html>

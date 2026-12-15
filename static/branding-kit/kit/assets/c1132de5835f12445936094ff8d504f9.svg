@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<defs>
+<filter id="i" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="5" result="e"></feTurbulence>
+<feDisplacementMap in="SourceGraphic" in2="e" scale="1.8" xChannelSelector="R" yChannelSelector="G" result="d"></feDisplacementMap>
+<feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="1" seed="9" result="n"></feTurbulence>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  14 0 0 0 -3.1" result="m"></feColorMatrix>
+<feComposite in="d" in2="m" operator="in"></feComposite>
+</filter>
+<mask id="k" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><g fill="#fff"><path d="M8 57 C18 37 34 17 58 6 C47 30 31 48 8 57 Z"></path></g><g fill="none" stroke="#000" stroke-linecap="round"><path d="M11 54 Q34 32 55 9" stroke-width="2"></path><path d="M24 42 L22 34 M33 33 L32 25 M42 24 L42 17 M24 42 L31 43 M33 33 L40 34" stroke-width="1.4"></path></g></mask>
+</defs>
+<g filter="url(#i)">
+<rect width="64" height="64" fill="#355b1c" mask="url(#k)"></rect>
+</g>
+</svg>

@@ -1,0 +1,41 @@
+<!-- @dsCard group="Texture" height=260 subtitle="The second ink drifts 2px, never more than 3px" -->
+<!doctype html><html><head><meta charset="utf-8"><link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600&family=Young+Serif&display=swap">
+<style>
+html,body{margin:0;background:var(--paper,#f2e8d5);color:var(--roast,#2e2420);font-family:"Bricolage Grotesque",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.root{position:relative;overflow:hidden;padding:24px 28px;box-sizing:border-box;min-height:100vh}
+.grain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply;opacity:.16;z-index:9}
+.lab{font-size:12px;line-height:1.3;letter-spacing:.14em;font-weight:600;text-transform:uppercase;color:var(--roast,#2e2420)}
+.cap{font-size:14px;line-height:1.55;color:var(--roast,#2e2420);margin-top:4px}
+.f-teal{fill:var(--ink-teal,#3e8c88)}.f-red{fill:var(--ink-red,#d9574a)}.f-mus{fill:var(--ink-mustard,#d9a534)}
+.f-paper{fill:var(--paper,#f2e8d5)}.f-mist{fill:var(--tint-mist,#ced5c5)}.f-husk{fill:var(--tint-husk,#ecd7ad)}.f-shade{fill:var(--paper-shade,#e8dac0)}
+.s-teal{stroke:var(--ink-teal,#3e8c88)}.s-moss{stroke:var(--over-moss,#355b1c)}.s-paper{stroke:var(--paper,#f2e8d5)}
+.mx{mix-blend-mode:multiply}
+</style><link rel="stylesheet" href="../tokens.css">
+</head><body><div class="root">
+
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:32px">
+<div><svg width="100%" height="150" viewBox="0 0 220 150"><defs>
+<filter id="wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="spk" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="9" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  14 0 0 0 -3.3" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>
+</defs>
+<g filter="url(#spk)"><text x="18" y="98" font-family="Young Serif, Georgia, serif" font-size="72" class="f-red mx">Mill</text>
+<text x="18" y="98" font-family="Young Serif, Georgia, serif" font-size="72" class="f-teal mx">Mill</text></g></svg>
+<div class="lab">Registered</div><div class="cap">Small display sizes and anything near UI.</div></div>
+<div><svg width="100%" height="150" viewBox="0 0 220 150"><defs>
+<filter id="wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="spk" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="9" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  14 0 0 0 -3.3" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>
+</defs>
+<g filter="url(#spk)"><text x="20" y="100" font-family="Young Serif, Georgia, serif" font-size="72" class="f-red mx">Mill</text>
+<text x="18" y="98" font-family="Young Serif, Georgia, serif" font-size="72" class="f-teal mx">Mill</text></g></svg>
+<div class="lab">Default · 2px</div><div class="cap">misreg-offset, down and right. Most pieces.</div></div>
+<div><svg width="100%" height="150" viewBox="0 0 220 150"><defs>
+<filter id="wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="spk" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="9" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  14 0 0 0 -3.3" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>
+</defs>
+<g filter="url(#spk)"><text x="21" y="101" font-family="Young Serif, Georgia, serif" font-size="72" class="f-red mx">Mill</text>
+<text x="18" y="98" font-family="Young Serif, Georgia, serif" font-size="72" class="f-teal mx">Mill</text></g></svg>
+<div class="lab">Limit · 3px</div><div class="cap">misreg-max. Hero name only. Never more.</div></div>
+</div>
+<svg class="grain" aria-hidden="true"><filter id="gr"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#gr)"/></svg>
+</div></body></html>

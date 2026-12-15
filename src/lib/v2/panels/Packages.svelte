@@ -22,6 +22,15 @@
 			{/each}
 		</ol>
 
+		<a class="mini" href={c.miniKit.href}>
+			<span class="tag">{c.miniKit.tag}</span>
+			<span class="txt">
+				<span class="t">{c.miniKit.title}</span>
+				<span class="l">{c.miniKit.line}</span>
+			</span>
+			<span class="go">{c.miniKit.cta} <span aria-hidden="true">→</span></span>
+		</a>
+
 		<div class="faq" id="faq">
 			<div class="intro jf-in">
 				<h2 class="sub">{faq.heading}</h2>
@@ -88,6 +97,61 @@
 		padding-top: 14px;
 		font-size: 14px;
 		font-weight: 700;
+	}
+
+	/* ---- the mini branding kit: one slim band under the strip --- */
+	.mini {
+		margin-top: 28px;
+		display: flex;
+		align-items: center;
+		gap: 20px;
+		padding: 18px 24px;
+		border: 1px solid rgba(134, 235, 195, 0.35);
+		border-radius: 14px;
+		background: linear-gradient(135deg, rgba(34, 197, 139, 0.12), rgba(34, 197, 139, 0.03));
+		color: inherit;
+		text-decoration: none;
+		transition: border-color 0.2s ease;
+	}
+	.mini:hover {
+		border-color: var(--em);
+	}
+	.mini:focus-visible {
+		outline: 2px solid var(--em);
+		outline-offset: 4px;
+	}
+	.tag {
+		flex: 0 0 auto;
+		padding: 4px 10px;
+		border-radius: 999px;
+		background: var(--em);
+		color: #0e0e0e;
+		font-size: 12px;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+	.txt {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	.txt .t {
+		font-size: clamp(18px, 1.6vw, 21px);
+		font-weight: 700;
+		letter-spacing: -0.015em;
+	}
+	.txt .l {
+		font-size: 15px;
+		color: #b4b4ae;
+	}
+	.go {
+		flex: 0 0 auto;
+		font-size: 15px;
+		font-weight: 700;
+		color: var(--em);
 	}
 
 	/* ---- the questions -------------------------------------- */
@@ -200,9 +264,19 @@
 			border-top: 1px solid var(--s-line);
 		}
 	}
+	@media (max-width: 640px) {
+		.mini {
+			flex-wrap: wrap;
+			align-items: flex-start;
+		}
+		.go {
+			width: 100%;
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.pm::before,
-		.pm::after {
+		.pm::after,
+		.mini {
 			transition: none;
 		}
 	}

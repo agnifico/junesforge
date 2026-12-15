@@ -1,0 +1,34 @@
+<!-- @dsCard group="Type" height=320 subtitle="Young Serif for display, Bricolage Grotesque for text" -->
+<!doctype html><html><head><meta charset="utf-8"><link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600&family=Young+Serif&display=swap">
+<style>
+html,body{margin:0;background:var(--paper,#f2e8d5);color:var(--roast,#2e2420);font-family:"Bricolage Grotesque",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.root{position:relative;overflow:hidden;padding:24px 28px;box-sizing:border-box;min-height:100vh}
+.grain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply;opacity:.16;z-index:9}
+.lab{font-size:12px;line-height:1.3;letter-spacing:.14em;font-weight:600;text-transform:uppercase;color:var(--roast,#2e2420)}
+.cap{font-size:14px;line-height:1.55;color:var(--roast,#2e2420);margin-top:4px}
+.f-teal{fill:var(--ink-teal,#3e8c88)}.f-red{fill:var(--ink-red,#d9574a)}.f-mus{fill:var(--ink-mustard,#d9a534)}
+.f-paper{fill:var(--paper,#f2e8d5)}.f-mist{fill:var(--tint-mist,#ced5c5)}.f-husk{fill:var(--tint-husk,#ecd7ad)}.f-shade{fill:var(--paper-shade,#e8dac0)}
+.s-teal{stroke:var(--ink-teal,#3e8c88)}.s-moss{stroke:var(--over-moss,#355b1c)}.s-paper{stroke:var(--paper,#f2e8d5)}
+.mx{mix-blend-mode:multiply}
+</style><link rel="stylesheet" href="../tokens.css">
+</head><body><div class="root">
+
+<style>
+.mm{position:relative;font-family:"Young Serif",Georgia,serif;font-size:76px;line-height:.92;letter-spacing:-.01em}
+.mm span{display:block}.mm .r{position:absolute;left:2px;top:2px;color:var(--ink-red,#d9574a);mix-blend-mode:multiply}
+.mm .t{position:relative;color:var(--ink-teal,#3e8c88);mix-blend-mode:multiply}
+.ttl{font-family:"Young Serif",Georgia,serif;font-size:28px;line-height:1.2;margin:10px 0 0}
+.bd{font-size:16px;line-height:1.65;max-width:34em;margin:10px 0 0}
+</style>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:end">
+<div><div class="lab" style="margin-bottom:16px">Young Serif · Display</div>
+<div class="mm"><span class="r" aria-hidden="true">Mist &amp;<br>Mill</span><span class="t">Mist &amp;<br>Mill</span></div></div>
+<div><div class="lab">Bricolage Grotesque · Body</div>
+<p class="ttl">Washed Arabica, 1,100 m</p>
+<p class="bd" style="font-size:20px;line-height:1.5;margin-top:12px">Tastings run every morning, while the mist is still on the estate.</p>
+<p class="bd">Each flight is three cups from the same hill, picked a week apart. Body text stays in roast or teal-deep, crisp, never misregistered.</p>
+<div class="lab" style="margin-top:14px;color:var(--ink-teal-deep,#1f5f5c)">Tasting room · Kodagu</div>
+</div></div>
+<svg class="grain" aria-hidden="true"><filter id="gr"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#gr)"/></svg>
+</div></body></html>

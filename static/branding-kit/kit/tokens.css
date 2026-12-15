@@ -1,0 +1,97 @@
+/* Mist & Mill brand rules — generated from tokens.json */
+:root, [data-theme="paper"] {
+  --paper: #f2e8d5; /* Page ground: uncoated cream stock. Always carries riso grain, never shown flat. */
+  --paper-shade: #e8dac0; /* Cards, tasting sheets and panels laid on paper. Roast text 11:1, teal-deep 5.4:1. */
+  --roast: #2e2420; /* Text ink. Body and small type on paper (12.4:1), paper-shade (11:1), mustard (6.8:1) and the tints. */
+  --ink-teal: #3e8c88; /* Lead ink, a faded riso teal. Big fields, the wave repeat, display type at 24px and up (3.3:1 on paper). Never body text. */
+  --ink-teal-deep: #1f5f5c; /* Teal for links and small text on paper (6.1:1). Paper text on it reads at 6.1:1. */
+  --ink-red: #d9574a; /* Accent ink, a faded riso warm red. Coffee cherries, stamps, one highlight per surface. Text only at 24px and up (3.2:1). */
+  --ink-mustard: #d9a534; /* Field and halftone ink. Carries roast text (6.8:1). Never text on paper (1.8:1). */
+  --tint-mist: #ced5c5; /* Teal at 20% on paper. Quiet section grounds and the ground under the wave repeat. Roast text 10:1. */
+  --tint-blush: #edcbb9; /* Red at 20% on paper. Tags, price chips, a warm panel. Roast text 9.6:1. */
+  --tint-husk: #ecd7ad; /* Mustard at 25% on paper. Menu panels and the leaf repeat ground. Roast text 10.4:1. */
+  --over-moss: #355b1c; /* Where teal prints over mustard (multiply). Leaves and hills. Paper text on it 6.5:1. */
+  --over-rust: #b9380f; /* Where red prints over mustard (multiply). Ripe cherries, sun. Paper text on it 4.8:1. */
+  --over-dark: #34302a; /* Where teal prints over red (multiply). The darkest mark the press makes. Paper text on it 10.8:1. */
+}
+:root {
+  --space-2: 8px; /* Inside tags and stamps, label to title. */
+  --space-4: 16px; /* Card padding, gaps between lines of a group. */
+  --space-8: 32px; /* Clear space between any pattern and a text block. Gap between cards. */
+  --space-16: 64px; /* Between sections. Margin around the hero name. */
+  --space-24: 96px; /* Breathing room above and below a display-xl line. */
+  --radius-none: 0; /* Default. Print is cut square: fields, cards, buttons, images. */
+  --radius-sm: 3px; /* Inputs and small tags only. */
+  --radius-round: 999px; /* Stamps, cherry dots, pills. */
+  --misreg-offset: 2px; /* Default shift of the second ink layer, down and right. */
+  --misreg-max: 3px; /* Largest allowed shift. Beyond this it reads as a mistake. */
+  --grain-opacity: 0.16; /* Strength of the paper grain overlay, multiplied over everything. */
+  --halftone-pitch: 6px; /* Dot spacing for tints and fades. Use instead of gradients. */
+  --pattern-coverage: 12%; /* Most ink a ground pattern may cover. Bands may go to 30%. */
+  --font-display: "Young Serif", Georgia, serif;
+  --font-body: "Bricolage Grotesque", system-ui, sans-serif;
+  --text-display-xl: 400 96px/0.92 var(--font-display); /* Hero name and one big line per surface. Misregistration allowed. */
+  --text-display-l: 400 64px/1 var(--font-display); /* Section openers and social post headlines. */
+  --text-display-m: 400 40px/1.1 var(--font-display); /* Sub-sections, menu headings. */
+  --text-title: 400 28px/1.2 var(--font-display); /* Card titles, coffee names. Smallest size for teal or red text. */
+  --text-lead: 400 20px/1.5 var(--font-body); /* Intro paragraph under a display line. */
+  --text-body: 400 16px/1.65 var(--font-body); /* All running text. Roast or teal-deep only. Measure 60 to 70 characters. */
+  --text-small: 400 14px/1.55 var(--font-body); /* Captions, tasting notes, footnotes. */
+  --text-label: 600 12px/1.3 var(--font-body); /* Set in capitals. Eyebrows, stamps, menu labels. Never more than six words. */
+}
+.display-xl {
+  font-family: var(--font-display);
+  font-size: 96px;
+  line-height: 0.92;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+.display-l {
+  font-family: var(--font-display);
+  font-size: 64px;
+  line-height: 1;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+}
+.display-m {
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 1.1;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.title {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.lead {
+  font-family: var(--font-body);
+  font-size: 20px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.body {
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.65;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.small {
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.55;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.label {
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}

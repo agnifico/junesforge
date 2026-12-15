@@ -1,0 +1,50 @@
+<!-- @dsCard group="Imagery" height=860 subtitle="The same two photos made with and without the light rule" -->
+<!doctype html><html><head><meta charset="utf-8"><link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600&family=Young+Serif&display=swap">
+<style>
+html,body{margin:0;background:var(--paper,#f2e8d5);color:var(--roast,#2e2420);font-family:"Bricolage Grotesque",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.root{position:relative;overflow:hidden;padding:24px 28px 32px;box-sizing:border-box;min-height:100vh}
+.grain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply;opacity:.16;z-index:9}
+.lab{font-size:12px;line-height:1.3;letter-spacing:.14em;font-weight:600;text-transform:uppercase;color:var(--roast,#2e2420)}
+.cap{font-size:14px;line-height:1.55;color:var(--roast,#2e2420);margin-top:8px;max-width:26em}
+.title{font-family:"Young Serif",Georgia,serif;font-size:28px;line-height:1.2;margin:6px 0 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;column-gap:32px;row-gap:40px;margin-top:28px;align-items:start}
+.head{display:flex;align-items:center;gap:8px}
+.key{width:10px;height:10px;display:inline-block}
+.k-no{background:var(--ink-red,#d9574a)}.k-yes{background:var(--ink-teal,#3e8c88)}
+.print{background:var(--paper,#f2e8d5);padding:12px;outline:1px solid rgba(46,36,32,.14);margin-top:12px;box-sizing:border-box}
+.ph{position:relative;overflow:hidden;background:var(--paper-shade,#e8dac0)}
+.ph img{position:absolute;left:0;top:0;width:112%;height:112%;object-fit:cover;object-position:0 0;display:block}
+.wide{aspect-ratio:16/9}
+.tall{aspect-ratio:9/16;height:300px}
+.tallwrap{display:inline-block}
+.note{font-size:12px;line-height:1.4;margin-top:24px;max-width:40em;opacity:.8}
+</style><link rel="stylesheet" href="../tokens.css">
+</head><body><div class="root">
+<div class="lab">Light guidance</div>
+<div class="title">Same subject, same prompt idea. Only the light changed.</div>
+<div class="grid">
+  <div>
+    <div class="head"><span class="key k-no"></span><span class="lab">Without the light rule</span></div>
+    <div class="print"><div class="ph wide"><img src="../assets/3e4fe36e6d428b6b12d0b163c7bcd8b9.jpg" alt="Hazy grey estate at dawn, dark slopes"></div></div>
+    <div class="cap">Hazy 7 am light, grey sky, dark slopes. On parchment it sinks and turns into a heavy block.</div>
+  </div>
+  <div>
+    <div class="head"><span class="key k-yes"></span><span class="lab">With the light rule</span></div>
+    <div class="print"><div class="ph wide"><img src="../assets/c93975bc55bca6db9bde14587c6775b7.jpg" alt="Sunny estate, blue sky, mist in the valley"></div></div>
+    <div class="cap">Sun on the slopes, mist only in the valley, open sky for type. It sits with the paper.</div>
+  </div>
+  <div>
+    <div class="head"><span class="key k-no"></span><span class="lab">Without the light rule</span></div>
+    <div class="tallwrap"><div class="print"><div class="ph tall"><img src="../assets/57b828d450884eb527193761fbedc4ac.jpg" alt="Pour-over on a dark counter, dark background"></div></div></div>
+    <div class="cap">Dark counter, dark wall. Most of the frame is shadow.</div>
+  </div>
+  <div>
+    <div class="head"><span class="key k-yes"></span><span class="lab">With the light rule</span></div>
+    <div class="tallwrap"><div class="print"><div class="ph tall"><img src="../assets/75776c7f314cabe5ddc46e96bb4a9733.jpg" alt="Pour-over on a pale stone sill by a bright window"></div></div></div>
+    <div class="cap">Pale stone sill by a bright window. The coffee is the only dark area.</div>
+  </div>
+</div>
+<div class="note">Shown in raw colour, before the duotone treatment, so the light is easy to compare.</div>
+<svg class="grain" aria-hidden="true"><filter id="gr"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#gr)"/></svg>
+</div></body></html>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<defs>
+<filter id="i" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="17" result="e"></feTurbulence>
+<feDisplacementMap in="SourceGraphic" in2="e" scale="1.8" xChannelSelector="R" yChannelSelector="G" result="d"></feDisplacementMap>
+<feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="1" seed="9" result="n"></feTurbulence>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  14 0 0 0 -3.1" result="m"></feColorMatrix>
+<feComposite in="d" in2="m" operator="in"></feComposite>
+</filter>
+<mask id="k" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><g fill="#fff"><ellipse cx="19" cy="22" rx="8" ry="11" transform="rotate(-30 19 22)"></ellipse><ellipse cx="43" cy="24" rx="8" ry="11" transform="rotate(50 43 24)"></ellipse><ellipse cx="30" cy="46" rx="8" ry="11" transform="rotate(10 30 46)"></ellipse></g><g fill="none" stroke="#000" stroke-linecap="round"><path d="M19 12.65 C15.4 18.7275 22.6 25.2725 19 31.35" transform="rotate(-30 19 22)" stroke-width="1.6"></path><path d="M43 14.65 C39.4 20.7275 46.6 27.2725 43 33.35" transform="rotate(50 43 24)" stroke-width="1.6"></path><path d="M30 36.65 C26.4 42.7275 33.6 49.2725 30 55.35" transform="rotate(10 30 46)" stroke-width="1.6"></path></g></mask>
+</defs>
+<g filter="url(#i)">
+<rect width="64" height="64" fill="#2e2420" mask="url(#k)"></rect>
+</g>
+</svg>

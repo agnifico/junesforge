@@ -1,0 +1,70 @@
+<!-- @dsCard group="Texture" height=260 subtitle="Rough, unevenly inked dots that sit in the paper" -->
+<!doctype html><html><head><meta charset="utf-8"><link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600&family=Young+Serif&display=swap">
+<style>
+html,body{margin:0;background:var(--paper,#f2e8d5);color:var(--roast,#2e2420);font-family:"Bricolage Grotesque",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.root{position:relative;overflow:hidden;padding:24px 28px;box-sizing:border-box;min-height:100vh}
+.grain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply;opacity:.16;z-index:9}
+.lab{font-size:12px;line-height:1.3;letter-spacing:.14em;font-weight:600;text-transform:uppercase;color:var(--roast,#2e2420)}
+.cap{font-size:14px;line-height:1.55;color:var(--roast,#2e2420);margin-top:4px}
+.f-teal{fill:var(--ink-teal,#3e8c88)}.f-red{fill:var(--ink-red,#d9574a)}.f-mus{fill:var(--ink-mustard,#d9a534)}
+.f-paper{fill:var(--paper,#f2e8d5)}.f-mist{fill:var(--tint-mist,#ced5c5)}.f-husk{fill:var(--tint-husk,#ecd7ad)}.f-shade{fill:var(--paper-shade,#e8dac0)}
+.s-teal{stroke:var(--ink-teal,#3e8c88)}.s-moss{stroke:var(--over-moss,#355b1c)}.s-paper{stroke:var(--paper,#f2e8d5)}
+.mx{mix-blend-mode:multiply}
+</style><link rel="stylesheet" href="../tokens.css">
+</head><body><div class="root">
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:32px">
+<div><svg id="h1" width="100%" height="150" viewBox="0 0 240 150"><defs><filter id="tooth" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="12"/><feColorMatrix type="saturate" values="0"/></filter>
+<filter id="fibre" x="0" y="0" width="100%" height="100%"><feTurbulence type="turbulence" baseFrequency=".008 .16" numOctaves="2" seed="5"/><feColorMatrix type="saturate" values="0"/></filter>
+<filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
+<feTurbulence type="fractalNoise" baseFrequency=".45" numOctaves="2" seed="3" result="e"/>
+<feDisplacementMap in="SourceGraphic" in2="e" scale="2.4" xChannelSelector="R" yChannelSelector="G" result="d"/>
+<feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="9" result="n"/>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  14 0 0 0 -3.3" result="m"/>
+<feComposite in="d" in2="m" operator="in" result="s"/>
+<feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="2" seed="21" result="lo"/>
+<feColorMatrix in="lo" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.2 0 0 0 -.35" result="starve"/>
+<feComposite in="s" in2="starve" operator="in"/>
+</filter></defs><rect width="240" height="150" class="f-shade"/><rect width="240" height="150" filter="url(#tooth)" class="mx" opacity=".13"/><rect width="240" height="150" filter="url(#fibre)" class="mx" opacity=".07"/></svg><div class="lab" style="margin-top:10px">Mustard fade</div><div class="cap">Light grounds, sunrise edges.</div></div>
+<div><svg id="h2" width="100%" height="150" viewBox="0 0 240 150"><defs><filter id="tooth" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="12"/><feColorMatrix type="saturate" values="0"/></filter>
+<filter id="fibre" x="0" y="0" width="100%" height="100%"><feTurbulence type="turbulence" baseFrequency=".008 .16" numOctaves="2" seed="5"/><feColorMatrix type="saturate" values="0"/></filter>
+<filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
+<feTurbulence type="fractalNoise" baseFrequency=".45" numOctaves="2" seed="3" result="e"/>
+<feDisplacementMap in="SourceGraphic" in2="e" scale="2.4" xChannelSelector="R" yChannelSelector="G" result="d"/>
+<feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="9" result="n"/>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  14 0 0 0 -3.3" result="m"/>
+<feComposite in="d" in2="m" operator="in" result="s"/>
+<feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="2" seed="21" result="lo"/>
+<feColorMatrix in="lo" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.2 0 0 0 -.35" result="starve"/>
+<feComposite in="s" in2="starve" operator="in"/>
+</filter></defs><rect width="240" height="150" class="f-shade"/><rect width="240" height="150" filter="url(#tooth)" class="mx" opacity=".13"/><rect width="240" height="150" filter="url(#fibre)" class="mx" opacity=".07"/></svg><div class="lab" style="margin-top:10px">Teal fade</div><div class="cap">Mist settling at the bottom of a hero.</div></div>
+<div><svg id="h3" width="100%" height="150" viewBox="0 0 240 150"><defs><filter id="tooth" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="12"/><feColorMatrix type="saturate" values="0"/></filter>
+<filter id="fibre" x="0" y="0" width="100%" height="100%"><feTurbulence type="turbulence" baseFrequency=".008 .16" numOctaves="2" seed="5"/><feColorMatrix type="saturate" values="0"/></filter>
+<filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
+<feTurbulence type="fractalNoise" baseFrequency=".45" numOctaves="2" seed="3" result="e"/>
+<feDisplacementMap in="SourceGraphic" in2="e" scale="2.4" xChannelSelector="R" yChannelSelector="G" result="d"/>
+<feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="9" result="n"/>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  14 0 0 0 -3.3" result="m"/>
+<feComposite in="d" in2="m" operator="in" result="s"/>
+<feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="2" seed="21" result="lo"/>
+<feColorMatrix in="lo" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.2 0 0 0 -.35" result="starve"/>
+<feComposite in="s" in2="starve" operator="in"/>
+</filter></defs><rect width="240" height="150" class="f-shade"/><rect width="240" height="150" filter="url(#tooth)" class="mx" opacity=".13"/><rect width="240" height="150" filter="url(#fibre)" class="mx" opacity=".07"/></svg><div class="lab" style="margin-top:10px">Two inks crossed</div><div class="cap">Screens at different angles, second ink 2px off.</div></div>
+</div>
+<svg class="grain" aria-hidden="true"><filter id="gr"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#gr)"/></svg>
+</div><script>
+var NS="http://www.w3.org/2000/svg",P=6;
+function rnd(s){return function(){s=(s*9301+49297)%233280;return s/233280;}}
+function dots(svg,ink,dir,rev,ang,dx,seed){var r=rnd(seed),g=document.createElementNS(NS,"g");g.setAttribute("class",ink+" mx");g.setAttribute("filter","url(#ink)");
+var inner=document.createElementNS(NS,"g");inner.setAttribute("transform","translate("+(120+dx)+" "+(75+dx)+") rotate("+ang+") translate(-180 -180)");
+for(var y=0;y<360;y+=P)for(var x=0;x<360;x+=P){
+var a=ang*Math.PI/180,X=(x-180)*Math.cos(a)-(y-180)*Math.sin(a)+120,Y=(x-180)*Math.sin(a)+(y-180)*Math.cos(a)+75;
+if(X<-6||X>246||Y<-6||Y>156)continue;var t=dir=="v"?Y/150:X/240;if(rev)t=1-t;t=Math.min(1,Math.max(0,t));
+var rad=t*P*.62*(.85+r()*.3);if(rad<.6)continue;
+var c=document.createElementNS(NS,"ellipse");c.setAttribute("cx",(x+(r()-.5)*.8).toFixed(1));c.setAttribute("cy",(y+(r()-.5)*.8).toFixed(1));
+c.setAttribute("rx",rad.toFixed(2));c.setAttribute("ry",(rad*(.9+r()*.2)).toFixed(2));inner.appendChild(c);}
+g.appendChild(inner);svg.appendChild(g);}
+dots(document.getElementById("h1"),"f-mus","h",false,15,0,3);
+dots(document.getElementById("h2"),"f-teal","v",false,45,0,7);
+var h3=document.getElementById("h3");dots(h3,"f-mus","h",false,15,0,11);dots(h3,"f-teal","h",true,75,2,13);
+</script></body></html>

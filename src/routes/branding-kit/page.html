@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mist &amp; Mill · Junesforge</title>
+<meta name="description" content="A branding kit for Mist & Mill, and the website and posts made from it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+/* Charcoal: plain, so the kit carries the colour. Two highlighter inks for the hero only. */
+:root{--bg:#151514;--glow:#24231f;--ink:#f1efea;--muted:#a19e97;--line:rgba(241,239,234,.24);--line-hi:#f1efea;--btn-bg:#f1efea;--btn-fg:#151514;--panel:rgba(255,255,255,.04);--shadow:rgba(0,0,0,.55);--em:#22c58b;--em-lite:#86ebc3;--hl-1:#22c58b;--hl-2:#ffd84a;--chat:#21201e}
+body{background:var(--bg);color:var(--ink);font-family:'Familjen Grotesk',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--ink)}a:hover{text-decoration-thickness:2px}
+.mat{min-height:100vh;padding:0 clamp(20px,5vw,80px) 96px;background:radial-gradient(1600px 1000px at 50% 0%,var(--glow) 0%,var(--bg) 70%) var(--bg)}
+.inner{max-width:1280px;margin:0 auto}
+.ph{background-color:#ece6d8;background-image:repeating-linear-gradient(45deg,rgba(60,60,90,.09) 0 2px,transparent 2px 12px)}
+.mono{font-family:'JetBrains Mono',monospace}
+.muted{color:var(--muted)}
+header.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:32px 0;flex-wrap:wrap}
+/* Same as the home page header: mark + wordmark */
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);font-family:'Schibsted Grotesk','Helvetica Neue',Arial,sans-serif;font-weight:700;font-size:19px;letter-spacing:-.01em}
+.brand img{width:34px;height:34px;display:block}
+@media (max-width:420px){.brand span{display:none}}
+.pill{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:999px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:500;font-size:15px}
+.pill:hover{border-color:var(--line-hi)}
+/* Hero: centred stack. "No more" + the lazy prompt as a chat box, then the answer with two highlighter strokes. */
+.intro{padding:40px 0 72px;text-align:center}
+.intro h1{margin:0;font-weight:600}
+.nomore{display:block;font-size:clamp(40px,5.2vw,68px);line-height:1;letter-spacing:-.03em}
+.chat{margin:22px auto 0;max-width:780px;display:flex;align-items:center;gap:16px;padding:14px 14px 14px 26px;border-radius:26px;background:var(--chat);border:1px solid rgba(241,239,234,.14);box-shadow:0 20px 50px rgba(0,0,0,.35);text-align:left;font-size:clamp(17px,2vw,24px);font-weight:400;line-height:1.35;letter-spacing:-.01em}
+.chat-text{flex:1;min-width:0}
+.caret{display:inline-block;width:2px;height:1.05em;margin-left:3px;vertical-align:-.15em;background:var(--em);animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.send{flex:none;width:44px;height:44px;border-radius:50%;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:center}
+.answer{margin:56px 0 0;font-size:clamp(30px,4vw,52px);line-height:1.1;font-weight:600;letter-spacing:-.025em}
+.hl{position:relative;display:inline-block;isolation:isolate}
+.hl::after{content:'';position:absolute;z-index:-1;left:-.12em;right:-.12em;bottom:-.02em;height:.26em;border-radius:.3em .15em .35em .2em;background:var(--c);opacity:.9;transform:rotate(-1.6deg) scaleX(0);transform-origin:left center;animation:swipe .6s cubic-bezier(.3,.7,.3,1) forwards;animation-delay:var(--d)}
+.hl-1{--c:var(--hl-1);--d:.35s}
+.hl-2{--c:var(--hl-2);--d:.75s}
+.hl-2::after{transform:rotate(1.2deg) scaleX(0);animation-name:swipe2}
+@keyframes swipe{to{transform:rotate(-1.6deg) scaleX(1)}}
+@keyframes swipe2{to{transform:rotate(1.2deg) scaleX(1)}}
+.tandem{margin:22px auto 0;max-width:640px;font-size:clamp(18px,1.8vw,22px);line-height:1.45}
+.example{margin:36px 0 0;font-size:15px;line-height:1.5}
+.example .arr{display:inline-block;margin-left:6px;color:var(--em)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.caret{animation:none}.hl::after{animation:none;transform:rotate(-1.6deg)}.hl-2::after{animation:none;transform:rotate(1.2deg)}}
+.stage{display:flex;flex-wrap:wrap;align-items:flex-start;gap:72px}
+.col-kit{flex:1 1 380px;min-width:0}
+.col-site{flex:1.6 1 520px;min-width:0;position:relative}
+.card-btn{all:unset;box-sizing:border-box;display:block;cursor:pointer;width:100%}
+.card-btn:focus-visible{outline:2px solid var(--line-hi);outline-offset:6px;border-radius:14px}
+.lift{transition:transform .25s ease}
+.card-btn:hover .lift{transform:translateY(-6px) rotate(0deg)}
+.head{margin-bottom:36px}
+.head .t{font-size:24px;font-weight:600}
+.head .s{margin-top:6px;font-size:15px}
+.col-site .head{padding-right:min(250px,45%)}
+/* kit stack */
+.stack{position:relative;height:460px;transform:rotate(-1.5deg)}
+.stack .under{position:absolute;border-radius:10px}
+.sheet{position:absolute;inset:0;border-radius:10px;overflow:hidden;background:#f2e8d5;box-shadow:0 30px 60px var(--shadow)}
+/* scaled live previews */
+.scaler{position:absolute;left:0;top:0;transform-origin:0 0;border:0;pointer-events:none;background:#f2e8d5}
+.site-view{position:relative;height:420px;overflow:hidden;background:#f2e8d5}
+/* browser frame */
+.browser{border-radius:12px;overflow:hidden;background:#f3eee2;box-shadow:0 30px 60px var(--shadow);transform:rotate(1deg)}
+.chrome{height:40px;display:flex;align-items:center;gap:8px;padding:0 16px;background:#e4ddcd}
+.dot{width:11px;height:11px;border-radius:50%;background:#c9c0ad}
+.url{margin-left:12px;flex:1;max-width:280px;height:22px;border-radius:6px;background:#f3eee2;font-size:11px;color:#5a5a70;display:flex;align-items:center;padding:0 10px}
+/* prompt slip */
+.slip-wrap{position:absolute;z-index:2;top:8px;right:12px;width:220px;pointer-events:none}
+.slip{width:220px;background:#fbf9f3;color:#2a2d45;border-radius:4px;padding:16px 18px;transform:rotate(3deg);box-shadow:0 18px 36px var(--shadow);font-size:12.5px;line-height:1.55}
+.slip .chip{margin-top:10px;display:inline-block;padding:4px 8px;border-radius:4px;background:#ece6d8;font-size:11px}
+/* posts */
+.posts{margin-top:160px}
+.posts h2{margin:0;font-size:clamp(28px,3.4vw,40px);font-weight:600;letter-spacing:-.02em}
+.posts p{margin:10px 0 0;font-size:16px}
+.post-grid{margin-top:48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:40px}
+.post{position:relative;aspect-ratio:4/5;border-radius:10px;overflow:hidden;box-shadow:0 24px 48px var(--shadow);display:flex;align-items:center;justify-content:center;font-size:13px;color:#3a3a52}
+.post img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+/* cta */
+.cta{margin-top:96px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:32px;padding:48px;border-radius:20px;background:linear-gradient(135deg,rgba(34,197,139,.12),rgba(34,197,139,.03));border:1px solid rgba(134,235,195,.35)}
+.cta .t{max-width:620px;font-size:clamp(22px,2.4vw,30px);line-height:1.15;font-weight:600;letter-spacing:-.02em}
+.cta .s{margin-top:8px;font-size:16px}
+.cta a{display:inline-flex;align-items:center;min-height:52px;padding:0 28px;border-radius:999px;background:var(--btn-bg);color:var(--btn-fg);text-decoration:none;font-weight:600;font-size:16px}
+.cta a:hover{opacity:.88}
+/* what you get + questions, side by side */
+.info{margin-top:140px;display:grid;grid-template-columns:1.15fr 1fr;gap:64px;align-items:start}
+.info h2{margin:0;font-size:clamp(24px,2.6vw,32px);font-weight:600;letter-spacing:-.02em}
+.gets ul{margin:24px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.gets li{display:flex;flex-direction:column;gap:8px;padding:16px 18px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.025)}
+.gets li.lead{grid-column:1/-1;background:rgba(34,197,139,.07);border-color:rgba(134,235,195,.35)}
+.gets li.lead .v{font-size:18px}
+.gets .k{font-family:'JetBrains Mono',monospace;font-size:17px;font-weight:500;color:var(--em-lite)}
+.gets .v{font-size:15px;line-height:1.4}
+.faq dl{margin:24px 0 0}
+.qa{padding:20px 0;border-bottom:1px solid var(--line)}
+.qa:first-child{padding-top:4px}
+@media (max-width:900px){.info{grid-template-columns:1fr;gap:56px}}
+@media (max-width:480px){.gets ul{grid-template-columns:1fr}}
+.qa dt{font-size:18px;font-weight:600;line-height:1.35}
+.qa dd{margin:6px 0 0;font-size:16px;line-height:1.5;color:var(--muted)}
+/* overlay */
+.overlay{position:fixed;inset:0;z-index:10;color:#f1efea;background:rgba(12,12,11,.86);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;flex-direction:column;padding:24px}
+.overlay[hidden]{display:none}
+.ov-top{display:flex;justify-content:space-between;align-items:center;gap:16px;max-width:1280px;width:100%;margin:0 auto 16px}
+.ov-title{font-size:20px;font-weight:600}
+.ov-actions{display:flex;align-items:center;gap:12px}
+.ov-actions a{font-size:14px;text-decoration:none;color:#f1efea}
+.close{all:unset;cursor:pointer;width:44px;height:44px;border-radius:50%;border:1px solid rgba(241,239,234,.5);display:flex;align-items:center;justify-content:center}
+.close:focus-visible{outline:2px solid #f1efea;outline-offset:3px}
+.ov-body{flex:1;min-height:0;max-width:1280px;width:100%;margin:0 auto;border-radius:12px;overflow:hidden;background:#f2e8d5;display:flex;align-items:center;justify-content:center}
+.ov-body iframe{width:100%;height:100%;border:0;display:block}
+.ov-body img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.ov-body.img{background:transparent}
+body.locked{overflow:hidden}
+@media (max-width:640px){.col-site .head{padding-right:0;margin-top:150px}.slip-wrap{right:0}.stack{height:400px}.cta{padding:32px}}
+@media (prefers-reduced-motion:reduce){.lift{transition:none}}
+</style>
+</head>
+<body>
+<div class="mat">
+<div class="inner">
+
+<header class="bar">
+<a class="brand" href="/" aria-label="Junesforge, home"><img src="/images/Logo_Main.svg" alt=""><span>Junesforge</span></a>
+<a class="pill" href="#kit-cta">Get your Branding Kit</a>
+</header>
+
+<section class="intro">
+<h1>
+<span class="nomore">No more</span>
+<span class="chat"><span class="chat-text"><span class="sr">“</span>Make me another post like the last ones. Same style, same vibe.<span class="sr">”</span><span class="caret" aria-hidden="true"></span></span><span class="send" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M9 15V3M3.5 8.5 9 3l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span>
+</h1>
+<p class="answer">Define the <span class="hl hl-1">style</span>, define the <span class="hl hl-2">vibe</span>.</p>
+<p class="tandem">Branding is just systems in tandem, and I will build them for you.</p>
+<p class="example muted">Here’s an example: Mist &amp; Mill is a made-up coffee room in Coorg.<span class="arr" aria-hidden="true">↓</span></p>
+</section>
+
+<section class="stage">
+
+<div class="col-kit">
+<button class="card-btn" data-open="kit" aria-label="Open the branding kit">
+<div class="head">
+<div class="t">The branding kit</div>
+<div class="s muted">Designed by hand: colours, type, glyphs and rules.</div>
+</div>
+<div class="lift stack">
+<div class="under ph" style="inset:24px -12px -8px 20px;opacity:.55;transform:rotate(4deg)"></div>
+<div class="under ph" style="inset:12px 0 4px 10px;opacity:.8;transform:rotate(2deg)"></div>
+<div class="sheet" data-fit="1100"><iframe class="scaler" src="kit/index.html" title="Branding kit preview" tabindex="-1" aria-hidden="true" loading="lazy"></iframe></div>
+</div>
+</button>
+</div>
+
+<div class="col-site">
+<div class="slip-wrap">
+<div class="slip mono">
+<div style="font-weight:500">prompt.txt</div>
+<div style="margin-top:8px">Create a hero page using this branding kit.</div>
+<div class="chip">+ mist-and-mill-kit</div>
+</div>
+</div>
+<button class="card-btn" data-open="site" aria-label="Open the website">
+<div class="head">
+<div class="t">The website it made</div>
+<div class="s muted">Built by AI from the kit alone. One prompt, one shot.</div>
+</div>
+<div class="lift browser">
+<div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url mono">mistandmill.in</span></div>
+<div class="site-view" data-fit="1440"><iframe class="scaler" src="site/index.html" title="Website preview" tabindex="-1" aria-hidden="true" loading="lazy"></iframe></div>
+</div>
+</button>
+</div>
+
+</section>
+
+<section class="posts">
+<h2>And the posts</h2>
+<p class="muted">Same kit, three Instagram posts.</p>
+<div class="post-grid">
+<button class="card-btn" data-open="post" data-src="posts/post-1.png" data-title="Grown in the mists of Coorg" aria-label="Open post 1"><div class="lift" style="transform:rotate(-1.5deg)"><div class="post ph mono">Post 1<img src="posts/post-1.png" alt="Mist &amp; Mill post: Grown in the mists of Coorg" loading="lazy"></div></div></button>
+<button class="card-btn" data-open="post" data-src="posts/post-2.png" data-title="Picked ripe from November to February" aria-label="Open post 2"><div class="lift" style="transform:rotate(1deg)"><div class="post ph mono">Post 2<img src="posts/post-2.png" alt="Mist &amp; Mill post: Picked ripe from November to February" loading="lazy"></div></div></button>
+<button class="card-btn" data-open="post" data-src="posts/post-3.png" data-title="A Saturday morning like no other" aria-label="Open post 3"><div class="lift" style="transform:rotate(-.5deg)"><div class="post ph mono">Post 3<img src="posts/post-3.png" alt="Mist &amp; Mill post: A Saturday morning like no other" loading="lazy"></div></div></button>
+</div>
+</section>
+
+<div class="info">
+<section class="gets" aria-labelledby="gets-title">
+<h2 id="gets-title">What you get</h2>
+<ul>
+<li class="lead"><span class="k">PDF</span><span class="v">The brand book, laid out to read and share</span></li>
+<li><span class="k">brand.md</span><span class="v">The rules in plain words, for any AI tool</span></li>
+<li><span class="k">brand.css</span><span class="v">Colours, fonts and spacing, ready for code</span></li>
+<li><span class="k">SVG</span><span class="v">Up to 9 glyphs, plus any patterns and textures</span></li>
+<li><span class="k">PNG</span><span class="v">3 social posts, made by AI from the kit</span></li>
+</ul>
+</section>
+
+<section class="faq" aria-labelledby="faq-title">
+<h2 id="faq-title">Questions</h2>
+<dl>
+<div class="qa">
+<dt>Do you design the logo too?</dt>
+<dd>Most brands already have a logo, so I build the kit around yours. A new logo is designed and charged separately.</dd>
+</div>
+<div class="qa">
+<dt>Is a sample website included?</dt>
+<dd>No. The website is something you make with the kit. Custom design is charged separately.</dd>
+</div>
+<div class="qa">
+<dt>Are font files included?</dt>
+<dd>No. Fonts come from Google Fonts or your own licence.</dd>
+</div>
+</dl>
+</section>
+</div>
+
+<section class="cta" id="kit-cta">
+<div>
+<div class="t">Want a customised AI-ready Branding Kit for your business?</div>
+<div class="s muted">₹[PRICE], ready in [DAYS] days.</div>
+</div>
+<a href="#">Get yours now</a>
+</section>
+
+</div>
+</div>
+
+<div class="overlay" id="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="ov-title">
+<div class="ov-top">
+<div class="ov-title" id="ov-title"></div>
+<div class="ov-actions">
+<a id="ov-newtab" href="#" target="_blank" rel="noopener">Open in a new tab</a>
+<button class="close" id="ov-close" aria-label="Close"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2 L14 14 M14 2 L2 14" stroke="currentColor" stroke-width="1.8"/></svg></button>
+</div>
+</div>
+<div class="ov-body" id="ov-body"></div>
+</div>
+
+<script>
+(function(){
+  // Fit each live preview to its frame width
+  function fit(box){
+    var f=box.querySelector('iframe'), w=+box.dataset.fit, s=box.clientWidth/w;
+    f.style.width=w+'px'; f.style.height=Math.ceil(box.clientHeight/s)+'px';
+    f.style.transform='scale('+s+')'; box._s=s;
+  }
+  var boxes=[].slice.call(document.querySelectorAll('[data-fit]'));
+  function fitAll(){boxes.forEach(fit)}
+  fitAll(); window.addEventListener('resize',fitAll);
+  if(window.ResizeObserver){var ro=new ResizeObserver(fitAll);boxes.forEach(function(b){ro.observe(b)})}
+
+  // The website preview scrolls through the page on hover
+  var sv=document.querySelector('.site-view'), sf=sv.querySelector('iframe'), btn=sv.closest('.card-btn'), raf=0;
+  function glide(to){
+    var w; try{w=sf.contentWindow; w.document}catch(e){return}
+    cancelAnimationFrame(raf);
+    var from=w.scrollY, max=w.document.documentElement.scrollHeight-w.innerHeight, end=to<0?0:Math.max(0,max);
+    var dur=Math.min(9000,Math.max(800,Math.abs(end-from)*2.2)), t0=performance.now();
+    (function step(now){var k=Math.min(1,(now-t0)/dur), e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2; w.scrollTo(0,from+(end-from)*e); if(k<1)raf=requestAnimationFrame(step)})(t0);
+  }
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    btn.addEventListener('mouseenter',function(){glide(1)}); btn.addEventListener('mouseleave',function(){glide(-1)});
+  }
+
+  // Posts fall back to the placeholder until the images are added
+  [].forEach.call(document.querySelectorAll('.post img'),function(i){
+    function gone(){i.remove()} i.addEventListener('error',gone); if(i.complete&&!i.naturalWidth)gone();
+  });
+
+  // Full-page overlay
+  var ov=document.getElementById('overlay'), body=document.getElementById('ov-body'), title=document.getElementById('ov-title'),
+      nt=document.getElementById('ov-newtab'), closeBtn=document.getElementById('ov-close'), last=null;
+  var pages={kit:['The branding kit','kit/index.html'],site:['The website it made','site/index.html']};
+  function open(el){
+    last=el; var k=el.dataset.open, src, t;
+    body.innerHTML=''; body.classList.remove('img');
+    if(k==='post'){
+      src=el.dataset.src; t=el.dataset.title; body.classList.add('img');
+      var im=new Image(); im.alt=t; im.src=src;
+      im.onerror=function(){body.classList.remove('img');body.innerHTML='<div class="ph mono" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#3a3a52">'+t+', full size</div>'};
+      body.appendChild(im);
+    } else {
+      t=pages[k][0]; src=pages[k][1];
+      var f=document.createElement('iframe'); f.src=src; f.title=t; body.appendChild(f);
+    }
+    title.textContent=t; nt.href=src;
+    ov.hidden=false; document.body.classList.add('locked'); closeBtn.focus();
+  }
+  function close(){ov.hidden=true; body.innerHTML=''; document.body.classList.remove('locked'); if(last)last.focus()}
+  [].forEach.call(document.querySelectorAll('[data-open]'),function(b){b.addEventListener('click',function(){open(b)})});
+  closeBtn.addEventListener('click',close);
+  ov.addEventListener('click',function(e){if(e.target===ov)close()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!ov.hidden)close()});
+})();
+</script>
+</body>
+</html>

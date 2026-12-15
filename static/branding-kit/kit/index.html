@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mist &amp; Mill · Brand rules</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600&family=Young+Serif&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<style>
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;color:var(--roast);font:16px/1.6 "Bricolage Grotesque",system-ui,sans-serif;
+ background-color:var(--paper);
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .18 0 0 0 0 .14 0 0 0 0 .12 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E"),
+  radial-gradient(1200px 700px at 85% -10%, var(--tint-mist), transparent 70%),
+  radial-gradient(900px 600px at -10% 40%, var(--tint-husk), transparent 70%);
+ background-attachment:fixed}
+.wrap{max-width:1080px;margin:0 auto;padding:56px 32px 120px}
+header.top h1{font:400 64px/1.05 "Young Serif",serif;margin:0;color:var(--ink-teal);text-shadow:2px 2px 0 color-mix(in srgb,var(--ink-red) 70%,transparent)}
+header.top p{max-width:640px;font-size:20px;margin:20px 0 40px}
+nav{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:4px 20px;padding:14px 0;margin:48px 0 8px;background:color-mix(in srgb,var(--paper) 92%,transparent);border-bottom:1px solid color-mix(in srgb,var(--roast) 18%,transparent);font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+nav a{color:var(--ink-teal-deep);text-decoration:none}
+nav a:hover{color:var(--ink-red)}
+section{padding:72px 0 8px;border-bottom:1px solid color-mix(in srgb,var(--roast) 12%,transparent)}
+section:last-child{border-bottom:0}
+h2{font:400 40px/1.1 "Young Serif",serif;margin:0 0 28px}
+h3{font:400 28px/1.2 "Young Serif",serif;margin:40px 0 12px}
+.prose{max-width:720px}
+.prose strong{font-weight:600}
+.prose code,.sw code{font:13px/1 ui-monospace,monospace;background:color-mix(in srgb,var(--paper-shade) 80%,transparent);padding:2px 5px}
+.prose table{border-collapse:collapse;margin:20px 0 28px;width:100%;font-size:14px}
+.prose th{text-align:left;font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+.prose th,.prose td{padding:9px 12px 9px 0;border-bottom:1px solid color-mix(in srgb,var(--roast) 15%,transparent);vertical-align:top}
+.prose ol,.prose ul{padding-left:20px}
+.prose li{margin:6px 0}
+.card{margin:36px 0 0;background:var(--paper-shade);padding:14px;box-shadow:none}
+.card iframe{display:block;width:100%;border:0;background:var(--paper)}
+.card figcaption{font-size:14px;margin-top:10px;color:color-mix(in srgb,var(--roast) 78%,transparent)}
+.cover{margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 32px}
+.grid.two{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:24px 32px;margin-top:36px}
+.sw{display:grid;grid-template-columns:56px 1fr;grid-template-rows:auto auto 1fr;column-gap:14px;font-size:14px}
+.sw .chip{grid-row:1/4;width:56px;height:56px;outline:1px solid color-mix(in srgb,var(--roast) 15%,transparent)}
+.sw b{font-weight:600}
+.sw code{justify-self:start;margin:2px 0 4px}
+.sw small{font-size:12px;line-height:1.45;color:color-mix(in srgb,var(--roast) 75%,transparent)}
+@media (max-width:640px){header.top h1{font-size:44px}.grid.two{grid-template-columns:1fr}.wrap{padding:36px 18px 80px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+<h1>Mist &amp; Mill</h1>
+<p>A coffee tasting room in the Kodagu hills. The brand borrows from small-run riso printing: three faded inks on cream stock, slightly out of register, with hand-drawn leaves and mist lines. Everything should look printed, not rendered.</p>
+<div class="cover"><figure class="card"><iframe src="cards/cover.html" height="340" loading="lazy" title="cover"></iframe></figure></div>
+</header>
+<nav><a href="#principles">Principles</a><a href="#voice">Voice</a><a href="#colour">Colour</a><a href="#type">Type</a><a href="#texture">Texture</a><a href="#pattern">Pattern</a><a href="#motifs">Motifs</a><a href="#imagery">Imagery</a><a href="#not-this">Not this</a></nav>
+<section id="principles"><h2>Principles</h2><div class="prose"><ol type="1">
+<li><strong>Printed, not digital.</strong> Every surface is paper with
+grain. No flat fills, no gradients, no drop shadows. Depth comes from
+inks overlapping.</li>
+<li><strong>Three inks, one paper.</strong> Teal leads, red accents,
+mustard fills. Use at most two inks per surface plus roast for
+text.</li>
+<li><strong>Room to breathe.</strong> Patterns stay at least
+<code>space-8</code> (32px) clear of text. A display line gets
+<code>space-24</code> above and below.</li>
+<li><strong>Hand over machine.</strong> Shapes are printed solid with
+rough edges, lines wobble a little, inks drift up to
+<code>misreg-max</code>, cherries are never perfect circles. Body text
+stays crisp and readable.</li>
+</ol>
+</div></section><section id="voice"><h2>Voice</h2><div class="prose"><p>Calm, specific and local. Short sentences about the coffee, the hill
+and the hour. Name the lot, the altitude and the process. No exclamation
+marks and no "artisanal".</p>
+<ul>
+<li>Yes: "Three cups from the same hill, picked a week apart."</li>
+<li>No: "Experience our amazing handcrafted coffee journey!"</li>
+</ul>
+</div></section><section id="colour"><h2>Colour</h2><div class="prose"><p>The inks are faded versions of riso Teal, Warm Red and Mustard,
+printed on cream. Overprints are what the press makes where two inks
+meet (multiply), so they are part of the palette, not extra colours.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Role</th>
+<th>Tokens</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Paper</td>
+<td><code>paper</code>, <code>paper-shade</code></td>
+</tr>
+<tr class="even">
+<td>Text ink</td>
+<td><code>roast</code></td>
+</tr>
+<tr class="odd">
+<td>Inks</td>
+<td><code>ink-teal</code> (lead), <code>ink-red</code> (accent),
+<code>ink-mustard</code> (fill), <code>ink-teal-deep</code> (teal for
+text)</td>
+</tr>
+<tr class="even">
+<td>Tints</td>
+<td><code>tint-mist</code>, <code>tint-blush</code>,
+<code>tint-husk</code></td>
+</tr>
+<tr class="odd">
+<td>Overprints</td>
+<td><code>over-moss</code>, <code>over-rust</code>,
+<code>over-dark</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Rough share on any surface:</strong> paper and tints 60%,
+teal 20%, mustard 12%, red 8%.</p>
+<h3 id="text-contrast">Text contrast</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Text</th>
+<th>On</th>
+<th>Ratio</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>roast</code></td>
+<td><code>paper</code></td>
+<td>12.4:1</td>
+<td>All sizes</td>
+</tr>
+<tr class="even">
+<td><code>roast</code></td>
+<td><code>ink-mustard</code></td>
+<td>6.8:1</td>
+<td>All sizes</td>
+</tr>
+<tr class="odd">
+<td><code>ink-teal-deep</code></td>
+<td><code>paper</code></td>
+<td>6.1:1</td>
+<td>All sizes, links</td>
+</tr>
+<tr class="even">
+<td><code>paper</code></td>
+<td><code>ink-teal-deep</code></td>
+<td>6.1:1</td>
+<td>All sizes, buttons</td>
+</tr>
+<tr class="odd">
+<td><code>paper</code></td>
+<td><code>over-rust</code></td>
+<td>4.8:1</td>
+<td>All sizes</td>
+</tr>
+<tr class="even">
+<td><code>ink-teal</code></td>
+<td><code>paper</code></td>
+<td>3.3:1</td>
+<td>24px and up only</td>
+</tr>
+<tr class="odd">
+<td><code>ink-red</code></td>
+<td><code>paper</code></td>
+<td>3.2:1</td>
+<td>24px and up only</td>
+</tr>
+<tr class="even">
+<td><code>ink-mustard</code></td>
+<td><code>paper</code></td>
+<td>1.8:1</td>
+<td>Never as text</td>
+</tr>
+</tbody>
+</table>
+</div><div class="swatches"><div class="sw"><span class="chip" style="background:#f2e8d5"></span><b>paper</b><code>#f2e8d5</code><small>Page ground: uncoated cream stock. Always carries riso grain, never shown flat.</small></div><div class="sw"><span class="chip" style="background:#e8dac0"></span><b>paper-shade</b><code>#e8dac0</code><small>Cards, tasting sheets and panels laid on paper. Roast text 11:1, teal-deep 5.4:1.</small></div><div class="sw"><span class="chip" style="background:#2e2420"></span><b>roast</b><code>#2e2420</code><small>Text ink. Body and small type on paper (12.4:1), paper-shade (11:1), mustard (6.8:1) and the tints.</small></div><div class="sw"><span class="chip" style="background:#3e8c88"></span><b>ink-teal</b><code>#3e8c88</code><small>Lead ink, a faded riso teal. Big fields, the wave repeat, display type at 24px and up (3.3:1 on paper). Never body text.</small></div><div class="sw"><span class="chip" style="background:#1f5f5c"></span><b>ink-teal-deep</b><code>#1f5f5c</code><small>Teal for links and small text on paper (6.1:1). Paper text on it reads at 6.1:1.</small></div><div class="sw"><span class="chip" style="background:#d9574a"></span><b>ink-red</b><code>#d9574a</code><small>Accent ink, a faded riso warm red. Coffee cherries, stamps, one highlight per surface. Text only at 24px and up (3.2:1).</small></div><div class="sw"><span class="chip" style="background:#d9a534"></span><b>ink-mustard</b><code>#d9a534</code><small>Field and halftone ink. Carries roast text (6.8:1). Never text on paper (1.8:1).</small></div><div class="sw"><span class="chip" style="background:#ced5c5"></span><b>tint-mist</b><code>#ced5c5</code><small>Teal at 20% on paper. Quiet section grounds and the ground under the wave repeat. Roast text 10:1.</small></div><div class="sw"><span class="chip" style="background:#edcbb9"></span><b>tint-blush</b><code>#edcbb9</code><small>Red at 20% on paper. Tags, price chips, a warm panel. Roast text 9.6:1.</small></div><div class="sw"><span class="chip" style="background:#ecd7ad"></span><b>tint-husk</b><code>#ecd7ad</code><small>Mustard at 25% on paper. Menu panels and the leaf repeat ground. Roast text 10.4:1.</small></div><div class="sw"><span class="chip" style="background:#355b1c"></span><b>over-moss</b><code>#355b1c</code><small>Where teal prints over mustard (multiply). Leaves and hills. Paper text on it 6.5:1.</small></div><div class="sw"><span class="chip" style="background:#b9380f"></span><b>over-rust</b><code>#b9380f</code><small>Where red prints over mustard (multiply). Ripe cherries, sun. Paper text on it 4.8:1.</small></div><div class="sw"><span class="chip" style="background:#34302a"></span><b>over-dark</b><code>#34302a</code><small>Where teal prints over red (multiply). The darkest mark the press makes. Paper text on it 10.8:1.</small></div></div><figure class="card"><iframe src="cards/overprint.html" height="300" loading="lazy" title="Where two inks meet, the press makes a third"></iframe><figcaption>Where two inks meet, the press makes a third</figcaption></figure></section><section id="type"><h2>Type</h2><div class="prose"><ul>
+<li><strong>Display: Young Serif</strong> (Google Fonts, OFL). A soft,
+heavy old-print serif. One weight. Used for the name, headlines and
+coffee names, from <code>title</code> (28px) up. It is the only face
+that may take misregistration.</li>
+<li><strong>Body: Bricolage Grotesque</strong> (Google Fonts, OFL). A
+grotesque with a little ink-trap character, so it sits well next to
+printed shapes. Weights 400 and 600 only.</li>
+<li>Scale: <code>display-xl</code> 96, <code>display-l</code> 64,
+<code>display-m</code> 40, <code>title</code> 28, <code>lead</code> 20,
+<code>body</code> 16, <code>small</code> 14, <code>label</code> 12
+(capitals, 0.14em tracking).</li>
+<li>Headlines are sentence case. Labels are capitals. Never set body in
+Young Serif or headlines in Bricolage.</li>
+</ul>
+</div><figure class="card"><iframe src="cards/type.html" height="320" loading="lazy" title="Young Serif for display, Bricolage Grotesque for text"></iframe><figcaption>Young Serif for display, Bricolage Grotesque for text</figcaption></figure></section><section id="texture"><h2>Texture</h2><div class="prose"><ul>
+<li><strong>Grain</strong> on every surface: fine paper noise,
+multiplied at <code>grain-opacity</code>. Inks also get small speckles
+where the drum missed.</li>
+<li><strong>Misregistration</strong>: in a two-ink mark, shift the
+second layer by <code>misreg-offset</code> (2px), down and right, never
+past <code>misreg-max</code> (3px). Keep one direction across a whole
+piece. Only on display type, the name and illustrations, never on body
+text, buttons or UI.</li>
+<li><strong>Halftone</strong>: tints and fades are dots at
+<code>halftone-pitch</code> (6px), printed rough: uneven edges, slightly
+varied sizes, ink thinning across the sheet, paper tooth showing
+through. One screen angle per ink (mustard 15°, teal 75°). This replaces
+gradients everywhere. Never a clean vector dot grid.</li>
+<li><strong>Paper tooth</strong>: grounds get a soft mottle and faint
+fibres under the inks, so ink sits in the paper, not on top of it.</li>
+</ul>
+</div><div class="grid"><figure class="card"><iframe src="cards/grain.html" height="250" loading="lazy" title="Paper noise on every surface, speckle in every ink"></iframe><figcaption>Paper noise on every surface, speckle in every ink</figcaption></figure><figure class="card"><iframe src="cards/halftone.html" height="260" loading="lazy" title="Rough, unevenly inked dots that sit in the paper"></iframe><figcaption>Rough, unevenly inked dots that sit in the paper</figcaption></figure><figure class="card"><iframe src="cards/misregistration.html" height="260" loading="lazy" title="The second ink drifts 2px, never more than 3px"></iframe><figcaption>The second ink drifts 2px, never more than 3px</figcaption></figure></div></section><section id="pattern"><h2>Pattern</h2><div class="prose"><p>Two hand-drawn repeats. One pattern per surface, always with
+grain.</p>
+<ul>
+<li><strong>Leaf repeat</strong>: coffee leaves with cherry pairs,
+printed as solid ink shapes with the veins cut out to paper, like a riso
+stencil. No outline drawings. Leaves in teal or moss, cherries in red,
+printed slightly off the leaves. Use on <code>tint-husk</code> or
+<code>paper</code> for menu panels, packaging and post backgrounds.</li>
+<li><strong>Wave repeat</strong>: loose mist lines over hill contours,
+uneven spacing. Teal on <code>paper</code> or <code>tint-mist</code>.
+Use for hero grounds, section dividers and the bottom of social
+posts.</li>
+<li><strong>Density</strong>: a ground pattern covers at most
+<code>pattern-coverage</code> (12%) of its area. A narrow band (a
+divider, a post edge) may go to 30%.</li>
+<li><strong>Clear space</strong>: patterns stop <code>space-8</code>
+(32px) before any text block. Never run a pattern behind body text.
+Display type may sit over a tint with no pattern.</li>
+<li><strong>Inks</strong>: one ink per pattern, plus red for cherries
+only.</li>
+</ul>
+</div><div class="grid two"><figure class="card"><iframe src="cards/leaf-repeat.html" height="320" loading="lazy" title="Leaves and cherries printed as solid ink, veins cut out"></iframe><figcaption>Leaves and cherries printed as solid ink, veins cut out</figcaption></figure><figure class="card"><iframe src="cards/wave-repeat.html" height="300" loading="lazy" title="Mist lines over hill contours, uneven on purpose"></iframe><figcaption>Mist lines over hill contours, uneven on purpose</figcaption></figure></div></section><section id="motifs"><h2>Iconography and logo</h2><div class="prose"><p>No logo yet. The name is set in Young Serif, in teal with a red
+misregistered shadow, or in roast alone at small sizes.</p>
+<p><strong>Motifs</strong> replace an icon set: twelve small printed
+marks (three leaves, three bean groups, a cherry pair, a sprig, hills,
+sun and mist, a coffee picker and a farm signboard) in the Motifs asset
+group. Use them as heading marks (32 to 48px), bullet markers (16 to
+20px, simple ones only) and fillers in empty corners (64 to 160px). At
+most three on one surface.</p>
+</div><figure class="card"><iframe src="cards/motifs.html" height="480" loading="lazy" title="Small marks for headers, bullet points and empty corners"></iframe><figcaption>Small marks for headers, bullet points and empty corners</figcaption></figure></section><section id="imagery"><h2>Imagery</h2><div class="prose"><p>Photos are shown as they are, lightly warmed and grained, so they
+read at a glance. The printed riso look is an accent, kept for a few
+photos whose subject repeats. The brand comes through in the type, the
+inks and the motifs around a photo, not in a filter on it. Video follows
+the same rules and is built from stills.</p>
+<h3>What to shoot</h3><ul>
+<li><strong>The estate on a clear morning:</strong> sun on the slopes,
+thin mist only in the valleys, shade trees, rows of coffee. Wide, with a
+low horizon and lots of open sky for type.</li>
+<li><strong>Hands at work:</strong> picking and sorting cherries, raking
+beans on drying mats, weighing a lot. Hands and tools, rarely
+faces.</li>
+<li><strong>The tasting:</strong> a cupping table from above, cups in a
+row, a spoon breaking the crust, a pour into a glass server.</li>
+<li><strong>The room:</strong> wood, window light, a chalk menu, a cup
+on a sill. Calm and a little empty.</li>
+<li><strong>Close textures:</strong> beans, cherry skins, leaf veins,
+steam. Used small, beside text.</li>
+</ul>
+<p><strong>Light:</strong> bright and well lit. Sunny mornings, open
+sky, pale walls and counters, sun coming in from one side. Mostly light
+tones, with dark areas kept small (the coffee, one shadow), so the photo
+sits with the parchment instead of punching a hole in it. No flash, no
+dark or moody scenes. The one exception is a room shot whose own dark
+edges frame it, like F5; it always sits in a paper-margin frame. See the
+<code>LightGuidance</code> card for the same photo made with and without
+this rule.</p>
+<p><strong>People:</strong> working, not posing; never smiling at the
+camera.</p>
+<h3>Treatment: natural first, print as an accent</h3><p><strong>Natural, the default:</strong> keep the colour, pull
+saturation down about 20%, warm it slightly and add grain. Use it for
+single subjects (a pour, one cup, the room), for every reel and anywhere
+the photo has to be understood at a glance.</p>
+<p><strong>Printed, the accent:</strong> a photo becomes two riso inks
+with the <code>Duotones</code> sets. Only for photos with a repeating
+subject the eye can follow through the print: rows on the estate,
+cherries in a basket, cups on a cupping table. Crop in tight so the
+pattern fills the frame. Use it as a band, a print or a stamp, at most
+one per surface.</p>
+<p><strong>Print behind text:</strong> the print quiets a photo, so it
+makes a good backdrop for type. A static post may set a headline over a
+printed photo. On the website a printed photo clears to the natural
+photo on hover; reels stay natural.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Set</th>
+<th>Shadow ink</th>
+<th>Light ink</th>
+<th>Use for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Mist</td>
+<td><code>ink-teal</code></td>
+<td><code>ink-mustard</code></td>
+<td>Estate, landscapes, sky</td>
+</tr>
+<tr class="even">
+<td>Harvest</td>
+<td><code>ink-teal</code></td>
+<td><code>ink-red</code></td>
+<td>Cherries, hands, people</td>
+</tr>
+<tr class="odd">
+<td>Roast</td>
+<td><code>roast</code></td>
+<td><code>ink-mustard</code></td>
+<td>Cups, beans, brewing</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Paper shows through as the highlight. Never a white or flat
+highlight.</li>
+<li>Shadow ink is printed as a fine halftone (about 3.5px at 1x, finer
+than the 6px pattern screen so detail survives) in the darkest third
+only; the rest stays continuous.</li>
+<li>Light ink sits 1px off the shadow ink, half the usual
+<code>misreg-offset</code>, the same direction as the rest of the
+piece.</li>
+<li>Grain over the whole image at <code>grain-opacity</code>.</li>
+<li>One set per surface. A page or post never mixes Mist and Roast
+photos side by side.</li>
+</ul>
+<h3>Crops and frames</h3><table>
+<thead>
+<tr class="header">
+<th>Ratio</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>16:9</td>
+<td>Website hero, wide banners</td>
+</tr>
+<tr class="even">
+<td>4:5</td>
+<td>Instagram posts</td>
+</tr>
+<tr class="odd">
+<td>9:16</td>
+<td>Reels and stories</td>
+</tr>
+<tr class="even">
+<td>1:1</td>
+<td>Grids, small cards</td>
+</tr>
+<tr class="odd">
+<td>3:2</td>
+<td>Print, menus, the paper-margin frame</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Full bleed:</strong> only the hero and reels. The bottom
+edge fades into paper with halftone or the wave repeat, never a
+gradient.</li>
+<li><strong>Paper margin:</strong> a square-cut print with a 12 to 16px
+paper border and a caption under it in <code>small</code>. The default
+everywhere else.</li>
+<li><strong>Cut square,</strong> never rounded. The only round crop is a
+small portrait in a <code>radius-round</code> stamp, 64 to 96px.</li>
+<li>Leave <code>space-8</code> around a framed photo. At most one motif
+may overlap a frame's corner.</li>
+</ul>
+<h3>Placement on a sheet</h3><p>Four layouts cover almost every use. Pick one per surface and don't
+mix them.</p>
+<ol type="1">
+<li><strong>Print on paper:</strong> the default. The photo has a paper
+border (12 to 16px), sits on a tint or <code>paper-shade</code>, with a
+caption under it in <code>small</code>. Keep <code>space-8</code> (32px)
+to any text.</li>
+<li><strong>Offset ink block:</strong> a solid, speckled ink block the
+same size as the photo, shifted <code>space-4</code> (16px) down and
+right behind it. Use an ink that isn't in the photo's duotone set (teal
+behind a Harvest photo prints wrong; use mustard). One per surface.</li>
+<li><strong>Band:</strong> a full-width strip, top cut square, bottom
+edge waved into paper, optionally with two lines of the wave repeat
+under it. Text above or below, <code>space-8</code> clear. For heroes,
+section breaks and reel covers.</li>
+<li><strong>Corner crop:</strong> the photo bleeds off two edges of the
+sheet. One motif may overlap the photo's free corner, by at most a
+quarter of the motif. Text sits in the opposite corner.</li>
+</ol>
+<p><strong>Everywhere:</strong> photos are never centred and floating
+with even space all round; they're anchored to a margin, an edge or a
+block. Never more than two photos on one surface, and never text set
+over a photo except a single display line on a band, or a headline on a
+printed photo in a static post. Set it in paper colour or
+<code>roast</code>, whichever reads, over the photo's quietest area.</p>
+<h3>Motion (reels and stories)</h3><p>Reels are made from stills and the printed layers, not shot video or
+AI video.</p>
+<ul>
+<li><strong>Moves:</strong> one slow push-in or pan per shot, at most 5%
+over 4 to 6 seconds.</li>
+<li><strong>Boil:</strong> the grain redraws at 12 frames a second, and
+printed layers (motifs, display type) drift 1px every few frames, so the
+frame feels alive. The photo itself stays still.</li>
+<li><strong>Cuts:</strong> straight cuts on the beat, or a wipe made of
+the wave repeat. No zooms, spins or glows.</li>
+<li><strong>Type:</strong> comes on as a stamp (appears whole, settles
+2px) in Young Serif, never typed out letter by letter.</li>
+<li><strong>Sound:</strong> room tone, a pour, birds on the estate.
+Licensed music only.</li>
+</ul>
+</div><figure class="card"><iframe src="cards/duotones.html" height="300" loading="lazy" title="The three ink pairs for printed accent photos"></iframe><figcaption>The three ink pairs for printed accent photos</figcaption></figure><figure class="card"><iframe src="cards/image-frames.html" height="1060" loading="lazy" title="The first image set: natural by default, printed where the subject repeats"></iframe><figcaption>The first image set: natural by default, printed where the subject repeats</figcaption></figure><figure class="card"><iframe src="cards/image-placement.html" height="520" loading="lazy" title="Four ways a photo sits on a sheet"></iframe><figcaption>Four ways a photo sits on a sheet</figcaption></figure><figure class="card"><iframe src="cards/light.html" height="860" loading="lazy" title="The same two photos made with and without the light rule"></iframe><figcaption>The same two photos made with and without the light rule</figcaption></figure></section><section id="not-this"><h2>Not this</h2><div class="prose"><ul>
+<li>Flat cream or white backgrounds with nothing on them.</li>
+<li>Black, white and orange, or any colour outside the tokens.</li>
+<li>Gradients, glows, glass effects and drop shadows.</li>
+<li>Stock coffee-bean icons and coffee-cup clip art. Use the printed
+motifs instead.</li>
+<li>Rounded cards. Print is square.</li>
+</ul>
+<h3>In photos</h3><ul>
+<li>Latte art, laptops in cafés and posed smiling baristas.</li>
+<li>Saturated drone greens, HDR skies and glossy product shots.</li>
+<li>AI images that look too perfect: if it could be any café anywhere,
+reshoot it.</li>
+<li>Saturated, untreated colour: natural photos are always toned down
+and grained.</li>
+<li>Printing a single subject, like one cup or a pour; the print makes
+it hard to tell what you're looking at.</li>
+<li>Filters or effects on reels. Light, subject and the cut carry
+them.</li>
+<li>Dark, hazy or moody photos. On a light page they read as heavy
+holes.</li>
+</ul>
+</div></section>
+</div>
+</body>
+</html>

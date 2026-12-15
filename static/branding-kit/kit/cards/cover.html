@@ -1,0 +1,43 @@
+<!-- @dsCard height=340 -->
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600&family=Young+Serif&display=swap">
+<style>
+html,body{margin:0;background:var(--paper,#f2e8d5)}
+.cv{position:relative;width:960px;height:340px;overflow:hidden;background:var(--paper,#f2e8d5)}
+.cv svg.art{position:absolute;left:0;top:0}
+.teal{fill:var(--ink-teal,#3e8c88)}.mus{fill:var(--ink-mustard,#d9a534)}.red{fill:var(--ink-red,#d9574a)}.mist{fill:var(--tint-mist,#ced5c5)}
+.wave{stroke:var(--paper,#f2e8d5);fill:none;stroke-width:2;stroke-linecap:round}
+.mx{mix-blend-mode:multiply}.sq{rx:var(--radius-none,0)}
+.name{position:absolute;left:48px;bottom:40px;max-width:440px;font-family:"Young Serif",Georgia,serif;font-size:112px;line-height:.95;letter-spacing:-.01em;color:var(--roast,#2e2420);margin:0}
+.tag{display:block;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-size:14px;line-height:1.4;letter-spacing:0;color:var(--ink-teal-deep,#1f5f5c);margin-top:16px}
+.grain{position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;opacity:.16}
+</style><link rel="stylesheet" href="../tokens.css">
+</head><body><div class="cv">
+<svg class="art" width="960" height="340" viewBox="0 0 960 340">
+<!--
+blocks: ink-teal slab 256x256 (space-8 x8), ink-mustard band 448x96 (space-8 x14 / x3), ink-red disc r64 (space-16), tint-mist 96x96 (space-24); overlaps multiplied give over-dark and over-rust.
+arrangement: one tall teal slab bleeding off the top with satellites; mustard band bleeding off the right edge; red sun overprinting both.
+pattern: literal motif (mist over hills) -> five wave lines cut out of the teal slab in paper; chosen because the README's wave repeat is the brand's own mark.
+scales: space-8, space-16, space-24 for sides and gaps; radius-none for blocks, radius-round for the disc. Grain over all at grain-opacity.
+-->
+<defs>
+<filter id="spk" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="9" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  14 0 0 0 -3.3" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>
+<filter id="wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/></filter>
+</defs>
+<g filter="url(#spk)">
+<rect class="mist sq" x="864" y="32" width="96" height="96"/>
+<rect class="teal sq mx" x="544" y="-32" width="256" height="256"/>
+<rect class="mus sq mx" x="512" y="192" width="448" height="96"/>
+<circle class="red mx" cx="802" cy="194" r="64"/>
+</g>
+<g class="wave" filter="url(#wob)">
+<path d="M548 120 C590 104 620 132 664 116 S740 98 796 114"/>
+<path d="M548 142 C584 130 626 156 668 140 S744 124 796 138"/>
+<path d="M548 164 C592 152 630 176 672 162 S748 148 796 160"/>
+<path d="M548 184 C586 176 628 196 670 184 S744 172 796 182"/>
+<path d="M548 202 C590 196 626 212 668 204 S742 194 796 202"/>
+</g>
+</svg>
+<p class="name">Mist &amp;<br>Mill<span class="tag">A coffee tasting room in the Kodagu hills.</span></p>
+<svg class="grain" width="960" height="340" aria-hidden="true"><filter id="gr"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="960" height="340" filter="url(#gr)"/></svg>
+</div></body></html>

@@ -1,0 +1,29 @@
+<!-- @dsCard group="Texture" height=250 subtitle="Paper noise on every surface, speckle in every ink" -->
+<!doctype html><html><head><meta charset="utf-8"><link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600&family=Young+Serif&display=swap">
+<style>
+html,body{margin:0;background:var(--paper,#f2e8d5);color:var(--roast,#2e2420);font-family:"Bricolage Grotesque",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.root{position:relative;overflow:hidden;padding:24px 28px;box-sizing:border-box;min-height:100vh}
+.grain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply;opacity:.16;z-index:9}
+.lab{font-size:12px;line-height:1.3;letter-spacing:.14em;font-weight:600;text-transform:uppercase;color:var(--roast,#2e2420)}
+.cap{font-size:14px;line-height:1.55;color:var(--roast,#2e2420);margin-top:4px}
+.f-teal{fill:var(--ink-teal,#3e8c88)}.f-red{fill:var(--ink-red,#d9574a)}.f-mus{fill:var(--ink-mustard,#d9a534)}
+.f-paper{fill:var(--paper,#f2e8d5)}.f-mist{fill:var(--tint-mist,#ced5c5)}.f-husk{fill:var(--tint-husk,#ecd7ad)}.f-shade{fill:var(--paper-shade,#e8dac0)}
+.s-teal{stroke:var(--ink-teal,#3e8c88)}.s-moss{stroke:var(--over-moss,#355b1c)}.s-paper{stroke:var(--paper,#f2e8d5)}
+.mx{mix-blend-mode:multiply}
+</style><link rel="stylesheet" href="../tokens.css">
+</head><body><div class="root">
+
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:32px">
+<div><svg width="100%" height="150" viewBox="0 0 240 150" preserveAspectRatio="none"><rect width="240" height="150" class="f-shade"/></svg><div class="lab" style="margin-top:10px">Paper grain</div><div class="cap">Noise multiplied at grain-opacity (0.16). Always on.</div></div>
+<div><svg width="100%" height="150" viewBox="0 0 240 150" preserveAspectRatio="none"><defs>
+<filter id="wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="spk" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="9" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  14 0 0 0 -3.3" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>
+</defs><rect width="240" height="150" class="f-teal" filter="url(#spk)"/></svg><div class="lab" style="margin-top:10px">Ink speckle</div><div class="cap">Small gaps where the drum missed. Inks only.</div></div>
+<div><svg width="100%" height="150" viewBox="0 0 240 150" preserveAspectRatio="none"><defs>
+<filter id="wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="spk" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="9" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  14 0 0 0 -3.3" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>
+</defs><g filter="url(#spk)"><rect width="240" height="150" class="f-mus"/><rect x="60" y="30" width="180" height="120" class="f-teal mx"/></g></svg><div class="lab" style="margin-top:10px">Together</div><div class="cap">Two inks, speckled, then grain over all.</div></div>
+</div>
+<svg class="grain" aria-hidden="true"><filter id="gr"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#gr)"/></svg>
+</div></body></html>

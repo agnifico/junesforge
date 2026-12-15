@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mist &amp; Mill</title>
+<meta name="claude:search" content="A landing page for Mist & Mill, a coffee tasting room on an estate in the Kodagu hills. It shows the week's coffee menu, a Saturday cupping, how cherries become a cup, and visiting hours. The look is a riso-printed zine: faded teal, red and mustard inks on cream paper, hand-drawn leaves and mist lines, and printed photos that clear to natural colour under the cursor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600&family=Young+Serif&display=swap">
+<style>
+/* ---- Mist & Mill tokens (from the brand rules). Swap this block to rebrand. ---- */
+:root{
+  --paper:#f2e8d5;--paper-shade:#e8dac0;--roast:#2e2420;
+  --ink-teal:#3e8c88;--ink-teal-deep:#1f5f5c;--ink-red:#d9574a;--ink-mustard:#d9a534;
+  --tint-mist:#ced5c5;--tint-blush:#edcbb9;--tint-husk:#ecd7ad;
+  --over-moss:#355b1c;--over-rust:#b9380f;--over-dark:#34302a;
+  --space-2:8px;--space-4:16px;--space-8:32px;--space-16:64px;--space-24:96px;
+  --misreg:2px;--misreg-max:3px;--grain:.16;
+  --font-display:"Young Serif",Georgia,serif;
+  --font-body:"Bricolage Grotesque",system-ui,sans-serif;
+  --rail:56px;--max:1240px;
+  color-scheme:light;
+}
+@property --r{syntax:"<length>";inherits:true;initial-value:0px}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--roast);font:400 16px/1.65 var(--font-body);overflow-x:clip;-webkit-font-smoothing:antialiased}
+img{display:block;max-width:100%}
+a{color:var(--ink-teal-deep)}
+h1,h2,h3{font-family:var(--font-display);font-weight:400;margin:0}
+p{margin:0}
+.lab{font:600 12px/1.3 var(--font-body);letter-spacing:.14em;text-transform:uppercase}
+.small{font-size:14px;line-height:1.55}
+.lead{font-size:20px;line-height:1.5}
+.wrap{max-width:var(--max);margin-inline:auto;padding-inline:clamp(16px,4vw,48px)}
+.mx{mix-blend-mode:multiply}
+.defs{position:absolute;width:0;height:0;overflow:hidden}
+
+/* paper tooth under everything, grain over everything */
+.tooth{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.13;mix-blend-mode:multiply}
+.grain{position:fixed;inset:0;pointer-events:none;z-index:60;opacity:var(--grain);mix-blend-mode:multiply}
+main,header,footer,.strip{position:relative;z-index:1}
+
+/* ---- vertical rail ---- */
+.rail{position:fixed;left:0;top:0;bottom:0;width:var(--rail);background:var(--ink-teal-deep);color:var(--paper);z-index:50;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:18px 0}
+.rail .v{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap}
+.rail img{width:32px;filter:saturate(.9)}
+@media(min-width:900px){.rail{display:flex}body{padding-left:var(--rail)}}
+
+/* ---- ticket strip ---- */
+.strip{background:var(--tint-blush);border-bottom:2px dashed color-mix(in srgb,var(--roast) 35%,transparent);overflow:hidden}
+.strip .wrap{display:flex;gap:28px;align-items:center;justify-content:center;flex-wrap:wrap;padding-block:9px;text-align:center}
+.strip span{display:flex;align-items:center;gap:8px}
+.strip img{width:18px}
+
+/* ---- nav ---- */
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-block:18px;flex-wrap:wrap}
+.mark{font:400 26px/1 var(--font-display);color:var(--roast);text-decoration:none;display:flex;align-items:center;gap:10px}
+.mark img{width:34px}
+nav{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+nav a{color:var(--roast);text-decoration:none;font-weight:600;font-size:15px;padding:10px 0;border-bottom:2px solid transparent}
+nav a:hover{border-color:var(--ink-red)}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 20px;background:var(--ink-teal-deep);color:var(--paper);font:600 15px/1 var(--font-body);text-decoration:none;border:0;border-radius:0;cursor:pointer}
+.btn:hover{background:var(--over-dark)}
+.btn.ghost{background:transparent;color:var(--ink-teal-deep);box-shadow:inset 0 0 0 2px var(--ink-teal-deep)}
+.btn.ghost:hover{background:var(--tint-mist)}
+nav .btn{border-bottom:0}
+:focus-visible{outline:3px solid var(--ink-red);outline-offset:3px}
+
+/* ---- printed photo that clears under the cursor ---- */
+.print{position:relative;overflow:hidden;cursor:crosshair;touch-action:manipulation}
+.print img{width:100%;height:100%;object-fit:cover}
+.print .nat{filter:saturate(.95)}
+.print .ink{position:absolute;inset:0;
+  -webkit-mask:radial-gradient(circle var(--r) at var(--x,50%) var(--y,50%),transparent 0 calc(var(--r) - 1px),#000 var(--r));
+  mask:radial-gradient(circle var(--r) at var(--x,50%) var(--y,50%),transparent 0 calc(var(--r) - 1px),#000 var(--r));
+  transition:--r .45s cubic-bezier(.2,.7,.2,1)}
+.print.on{--r:170px}
+.print.clear{--r:2400px}
+.print .hint{position:absolute;z-index:3;background:var(--paper);color:var(--roast);padding:6px 10px;pointer-events:none}
+
+/* ---- hero ---- */
+.hero{position:relative}
+.band{position:relative;height:min(82vh,860px);min-height:520px}
+.band .print{position:absolute;inset:0}
+.band .ink,.band .nat{object-position:50% 70%}
+.name{position:absolute;z-index:4;left:clamp(16px,5vw,72px);top:clamp(40px,9vh,110px);font:400 clamp(72px,11vw,176px)/.9 var(--font-display);letter-spacing:-.01em;pointer-events:none;filter:url(#spk)}
+.name span{display:block;white-space:nowrap}
+.name .t{color:var(--ink-teal);mix-blend-mode:multiply;position:relative}
+.name .r{position:absolute;inset:0;color:var(--ink-red);transform:translate(var(--misreg-max),var(--misreg-max));mix-blend-mode:multiply}
+.name .r span,.name .t span{display:block}
+.coords{position:absolute;z-index:4;right:clamp(12px,2vw,28px);top:clamp(40px,9vh,110px);writing-mode:vertical-rl;color:var(--roast);pointer-events:none}
+.bandfoot{position:absolute;left:0;right:0;bottom:-1px;height:150px;z-index:3;pointer-events:none;width:100%}
+.stamp{position:absolute;z-index:5;right:clamp(20px,8vw,140px);bottom:40px;width:clamp(120px,13vw,168px);transform:rotate(-9deg);pointer-events:none}
+.hint-hero{left:clamp(16px,5vw,72px);bottom:150px}
+.intro{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(32px,6vw,96px);align-items:end;padding-block:24px var(--space-16)}
+.intro h2{font-size:clamp(40px,5.4vw,64px);line-height:1}
+.intro h2 .rd{color:var(--ink-red)}
+.intro .acts{display:flex;gap:12px;flex-wrap:wrap;margin-top:var(--space-8)}
+.intro .lab{color:var(--ink-teal-deep);margin-bottom:var(--space-4);display:flex;align-items:center;gap:10px}
+.intro .lab img{width:28px}
+@media(max-width:780px){.intro{grid-template-columns:minmax(0,1fr)}.coords{display:none}.band{height:70vh}}
+
+/* ---- wave divider ---- */
+.wave{display:block;width:100%;height:64px}
+
+/* ---- the table (menu) ---- */
+.table-sec{position:relative;display:grid;grid-template-columns:120px minmax(0,1fr) minmax(0,.62fr);gap:clamp(24px,4vw,56px);padding-block:var(--space-16) var(--space-24)}
+.leafcol{position:relative;background:var(--paper)}
+.leafcol svg{position:absolute;inset:0;width:100%;height:100%}
+.menu{position:relative;background:var(--tint-husk);padding:clamp(24px,4vw,48px);transform:rotate(-.6deg)}
+.menu::before{content:"";position:absolute;inset:0;background:inherit;filter:url(#tooth);opacity:.25;mix-blend-mode:multiply;pointer-events:none}
+.menu header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:var(--space-8);flex-wrap:wrap}
+.menu h2{font-size:clamp(32px,4vw,40px);line-height:1.1;display:flex;align-items:center;gap:14px}
+.menu h2 img{width:44px}
+.week{display:inline-block;border:2px solid var(--over-rust);color:var(--over-rust);padding:6px 10px;transform:rotate(3deg);filter:url(#spk)}
+.menu ol{list-style:none;margin:0;padding:0}
+.menu li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 20px;padding:18px 0;border-top:1px dashed color-mix(in srgb,var(--roast) 40%,transparent)}
+.menu li:first-child{border-top:0}
+.cof{display:flex;align-items:baseline;gap:12px}
+.cof h3{font-size:28px;line-height:1.2;white-space:nowrap}
+.cof .dots{flex:1;border-bottom:2px dotted color-mix(in srgb,var(--roast) 45%,transparent);transform:translateY(-6px)}
+.price{font:400 22px/1.2 var(--font-display);text-align:right;white-space:nowrap}
+.price small{display:block;font:400 13px/1.4 var(--font-body)}
+.meta{grid-column:1/-1;display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center}
+.chip{background:var(--tint-blush);padding:2px 8px;border-radius:3px;font-size:13px}
+.chip.t{background:var(--tint-mist)}
+.notes{color:var(--roast)}
+.menu .foot{margin-top:var(--space-8);display:flex;gap:10px;align-items:center}
+.menu .foot img{width:20px}
+.side{display:flex;flex-direction:column;gap:var(--space-8);padding-top:var(--space-16)}
+.frame{background:var(--paper);padding:14px;box-shadow:none;outline:1px solid color-mix(in srgb,var(--roast) 12%,transparent)}
+.frame figcaption{margin-top:10px}
+.side .frame{background:var(--paper);position:relative}
+.side .on-shade{background:var(--paper-shade);padding:22px}
+.side .sprig{position:absolute;width:64px;top:-24px;right:-18px;transform:rotate(18deg)}
+figure{margin:0}
+@media(max-width:1000px){.table-sec{grid-template-columns:56px minmax(0,1fr)}.side{grid-column:2;padding-top:0;flex-direction:row;flex-wrap:wrap}.side>*{flex:1 1 260px}}
+@media(max-width:600px){.table-sec{grid-template-columns:minmax(0,1fr)}.leafcol{height:90px}.side{grid-column:auto}.cof h3{font-size:24px;white-space:normal}.cof .dots{display:none}}
+
+/* ---- saturday cupping ---- */
+.cup{position:relative;background:var(--tint-mist);overflow:hidden}
+.cup .grid{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);min-height:640px}
+.cup .txt{padding:var(--space-24) clamp(16px,4vw,48px) var(--space-16) max(clamp(16px,4vw,48px),calc((100vw - var(--rail) - var(--max))/2 + 48px));display:flex;flex-direction:column;gap:var(--space-4);position:relative;z-index:2}
+.cup h2{font-size:clamp(44px,5.4vw,64px);line-height:1;margin:var(--space-2) 0 var(--space-4)}
+.cup .txt>p{max-width:46ch}
+.cup .photo{position:relative;align-self:end;height:100%;min-height:460px}
+.cup .photo .print{position:absolute;left:0;right:0;top:var(--space-16);bottom:0}
+.cup .beans{position:absolute;z-index:4;width:84px;left:-21px;top:calc(var(--space-16) - 21px);transform:rotate(-14deg);pointer-events:none}
+.ticket{display:flex;align-self:flex-start;margin-top:var(--space-8);background:var(--paper);filter:url(#tooth-none)}
+.ticket .stub{writing-mode:vertical-rl;transform:rotate(180deg);background:var(--over-rust);color:var(--paper);padding:16px 12px;text-align:center;border-left:2px dashed var(--paper)}
+.ticket dl{margin:0;padding:18px 22px;display:grid;grid-template-columns:auto auto;gap:6px 18px;align-content:center}
+.ticket dt{font-weight:600;font-size:13px;letter-spacing:.14em;text-transform:uppercase}
+.ticket dd{margin:0;font-family:var(--font-display);font-size:20px}
+.cup .acts{display:flex;gap:12px;flex-wrap:wrap;margin-top:var(--space-8)}
+.halfedge{position:absolute;left:0;right:0;top:0;height:80px;width:100%;z-index:1;pointer-events:none}
+@media(max-width:860px){.cup .grid{grid-template-columns:minmax(0,1fr)}.cup .txt{padding:var(--space-16) 16px var(--space-8)}.cup .photo{min-height:360px}.cup .photo .print{top:0}.cup .beans{left:auto;right:12px;top:-30px}}
+
+/* ---- perforated edge ---- */
+.perf{height:16px;background:radial-gradient(circle at 12px 0,var(--paper) 7px,transparent 7.5px) 0 0/24px 16px repeat-x,var(--tint-mist)}
+
+/* ---- cherry to cup ---- */
+.steps-sec{position:relative;padding-block:var(--space-24)}
+.steps-sec .head{display:flex;justify-content:space-between;align-items:end;gap:24px;flex-wrap:wrap;margin-bottom:var(--space-16)}
+.steps-sec h2{font-size:clamp(44px,5.4vw,64px);line-height:1}
+.steps-sec .head p{max-width:40ch}
+.steps{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,4vw,64px);align-items:start}
+.thread{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.step{position:relative;z-index:1}
+.step:nth-child(2){margin-top:120px}
+.step:nth-child(3){margin-top:48px}
+.step h3{font-size:28px;line-height:1.2;display:flex;align-items:center;gap:10px;margin:var(--space-4) 0 6px}
+.step h3 img{width:20px}
+.offset{position:relative;margin:0 16px 16px 0}
+.offset::before{content:"";position:absolute;inset:16px -16px -16px 16px;background:var(--ink-mustard);filter:url(#spk)}
+.offset .print{aspect-ratio:4/5}
+.sheet{background:var(--paper-shade);padding:24px;position:relative}
+.sheet .lab{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}
+.sheet h4{font:400 28px/1.2 var(--font-display);margin:0 0 var(--space-4)}
+.bar{display:grid;grid-template-columns:7.2em minmax(0,1fr) 2.6em;gap:10px;align-items:center;font-size:14px;padding:5px 0}
+.bar svg{width:100%;height:16px;display:block}
+.bar b{font:400 16px/1 var(--font-display);text-align:right}
+.sheet .tot{display:flex;justify-content:space-between;align-items:baseline;margin-top:var(--space-4);padding-top:12px;border-top:1px dashed color-mix(in srgb,var(--roast) 40%,transparent)}
+.sheet .tot b{font:400 40px/1 var(--font-display);color:var(--over-rust)}
+@media(max-width:860px){.steps{grid-template-columns:minmax(0,1fr)}.step:nth-child(n){margin-top:0}.thread{display:none}}
+
+/* ---- visit ---- */
+.visit{background:var(--tint-husk);position:relative}
+.visit::before{content:"";position:absolute;inset:0;filter:url(#tooth);opacity:.18;mix-blend-mode:multiply;pointer-events:none;background:var(--tint-husk)}
+.visit .grid{position:relative;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr) 64px;gap:clamp(24px,4vw,56px);padding-block:var(--space-24);align-items:start}
+.visit h2{font-size:clamp(44px,5.4vw,64px);line-height:1;margin-bottom:var(--space-8)}
+.visit .frame{background:var(--paper)}
+.board{position:relative;margin-top:var(--space-8);padding-bottom:110px}
+.board .face{position:relative;z-index:2;background:var(--ink-mustard);padding:26px 28px;transform:rotate(-2.2deg);filter:url(#spk)}
+.board .face h3{font-size:28px;margin-bottom:var(--space-4);color:var(--roast)}
+.board table{border-collapse:collapse;width:100%;font-size:16px}
+.board td{padding:6px 0;border-top:1px solid color-mix(in srgb,var(--roast) 25%,transparent)}
+.board td+td{text-align:right;font-weight:600}
+.board tr:first-child td{border-top:0}
+.post{position:absolute;z-index:1;top:40px;bottom:0;width:14px;background:var(--ink-teal);filter:url(#spk)}
+.post.a{left:16%}.post.b{right:16%}
+.ground{position:absolute;left:0;right:0;bottom:0;height:24px;width:100%}
+.addr{margin-top:var(--space-8);display:grid;gap:var(--space-4)}
+.addr .acts{display:flex;gap:12px;flex-wrap:wrap}
+.closed{writing-mode:vertical-rl;background:var(--ink-red);color:var(--paper);display:flex;align-items:center;justify-content:center;padding:22px 0;font:400 28px/1 var(--font-display);letter-spacing:.02em;align-self:stretch;filter:url(#spk)}
+.closed .lab{font-size:12px;margin-top:14px}
+@media(max-width:960px){.visit .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.closed{grid-column:1/-1;writing-mode:horizontal-tb;padding:14px;gap:12px}.closed .lab{margin:0}}
+@media(max-width:640px){.visit .grid{grid-template-columns:minmax(0,1fr)}}
+
+/* ---- footer ---- */
+.leafband{display:block;width:100%;height:150px}
+footer{background:var(--ink-teal-deep);color:var(--paper);position:relative}
+footer .wrap{padding-block:var(--space-16) var(--space-8);display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));gap:32px}
+footer .big{font:400 clamp(56px,8vw,96px)/.92 var(--font-display);position:relative;filter:url(#spk)}
+footer .big .r{position:absolute;inset:0;color:var(--over-rust);transform:translate(2px,2px);mix-blend-mode:normal;opacity:.9}
+footer .big .t{position:relative}
+footer h4{margin:0 0 10px}
+footer a{color:var(--paper)}
+footer ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+footer .base{grid-column:1/-1;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;border-top:1px solid color-mix(in srgb,var(--paper) 25%,transparent);padding-top:var(--space-4)}
+footer .topfade{position:absolute;left:0;right:0;top:-1px;height:70px;width:100%}
+@media(max-width:860px){footer .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}footer .wrap>div:first-child{grid-column:1/-1}}
+
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- shared print filters and pattern pieces -->
+<svg class="defs" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="spk" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="9" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  14 0 0 0 -3.3" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>
+    <filter id="wob" x="-5%" y="-20%" width="110%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="tooth" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="12"/><feColorMatrix type="saturate" values="0"/></filter>
+    <filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".45" numOctaves="2" seed="3" result="e"/>
+      <feDisplacementMap in="SourceGraphic" in2="e" scale="2.4" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="9" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  14 0 0 0 -3.3" result="m"/>
+      <feComposite in="d" in2="m" operator="in" result="s"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="2" seed="21" result="lo"/>
+      <feColorMatrix in="lo" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.2 0 0 0 -.35" result="starve"/>
+      <feComposite in="s" in2="starve" operator="in"/>
+    </filter>
+    <symbol id="lf1" viewBox="-2 -16 50 32" overflow="visible"><path d="M0 0 C9 -15 33 -16 47 0 C33 14 10 15 0 0 Z" fill="currentColor"/><path d="M4 0 Q24 -2 42 0 M14 -1 L18 -8 M24 -1 L29 -9 M33 -1 L36 -6 M14 1 L19 8 M24 1 L29 8 M33 1 L36 6" fill="none" stroke="#f2e8d5" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="lf2" viewBox="-2 -12 56 24" overflow="visible"><path d="M0 0 C12 -11 38 -11 54 0 C38 9 12 10 0 0 Z" fill="currentColor"/><path d="M4 0 Q28 -1.5 49 0 M18 -1 L22 -6 M30 -1 L34 -6 M18 1 L22 5 M30 1 L34 5" fill="none" stroke="#f2e8d5" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="ch" viewBox="-10 -8 20 16" overflow="visible"><path d="M-4.5 0 m-4.4 0 a4.4 4.1 0 1 0 8.8 0 a4.4 4.1 0 1 0 -8.8 0 M5 -1 m-4.1 0 a4.1 4.5 0 1 0 8.2 0 a4.1 4.5 0 1 0 -8.2 0" fill="#d9574a"/></symbol>
+  </defs>
+</svg>
+<svg class="tooth" aria-hidden="true"><rect width="100%" height="100%" filter="url(#tooth)"/></svg>
+<svg class="grain" aria-hidden="true"><filter id="gr"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#gr)"/></svg>
+
+<aside class="rail" aria-hidden="true">
+  <img src="m/sun-mist.svg" alt="">
+  <span class="v lab">Mist &amp; Mill &nbsp;·&nbsp; Tasting room &nbsp;·&nbsp; Madikeri, Kodagu &nbsp;·&nbsp; Est. 2019</span>
+  <img src="m/sprig.svg" alt="" style="filter:brightness(2.2) saturate(.3)">
+</aside>
+
+<div class="strip">
+  <div class="wrap small">
+    <span><img src="m/sun-mist.svg" alt="">Open today, 8 to 6</span>
+    <span><img src="m/bean-single.svg" alt="">Cupping on Saturday at 10</span>
+    <span><img src="m/cherry-pair.svg" alt="">Hill 14 is back on the table</span>
+  </div>
+</div>
+
+<header>
+  <div class="wrap">
+    <a class="mark" href="#top"><img src="m/leaf-curled.svg" alt="">Mist &amp; Mill</a>
+    <nav aria-label="Main">
+      <a href="#table">This week</a>
+      <a href="#cupping">Cupping</a>
+      <a href="#cherry">Cherry to cup</a>
+      <a href="#visit">Visit</a>
+      <a class="btn" href="#cupping">Hold a seat</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <!-- HERO: band layout, printed Mist photo that clears under the cursor -->
+  <section class="hero" aria-label="Mist and Mill">
+    <div class="band">
+      <div class="print" data-print>
+        <img class="nat" src="img/estate.jpg" alt="Coffee rows under tall shade trees on a hillside, with mist in the valley below">
+        <img class="ink" src="img/estate-print.jpg" alt="" aria-hidden="true">
+      </div>
+      <h1 class="name" aria-label="Mist and Mill">
+        <span class="r" aria-hidden="true"><span>Mist &amp;</span><span>Mill</span></span>
+        <span class="t" aria-hidden="true"><span>Mist &amp;</span><span>Mill</span></span>
+      </h1>
+      <span class="coords lab">N 12°25′ &nbsp;·&nbsp; E 75°44′ &nbsp;·&nbsp; 1,100 m</span>
+      <svg class="bandfoot" id="bandfoot" viewBox="0 0 1440 150" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <svg class="stamp" viewBox="0 0 200 200" aria-hidden="true">
+        <defs><path id="ring" d="M100 100 m-70 0 a70 70 0 1 1 140 0 a70 70 0 1 1 -140 0"/></defs>
+        <g filter="url(#spk)">
+          <circle cx="102" cy="102" r="94" fill="#d9574a" class="mx"/>
+          <circle cx="100" cy="100" r="94" fill="#b9380f"/>
+          <circle cx="100" cy="100" r="50" fill="none" stroke="#f2e8d5" stroke-width="2"/>
+          <text font-family="Bricolage Grotesque, sans-serif" font-weight="600" font-size="15" letter-spacing="3.2" fill="#f2e8d5"><textPath href="#ring">TASTING ROOM · KODAGU · SINCE 2019 ·</textPath></text>
+        </g>
+        <image href="m/cherry-pair.svg" x="68" y="64" width="64" height="64"/>
+      </svg>
+    </div>
+    <div class="wrap intro">
+      <div>
+        <p class="lab"><img src="m/hills.svg" alt="">A tasting room on a working estate</p>
+        <h2>Grown in the mists of Coorg, poured a short walk from where it was picked.</h2>
+      </div>
+      <div>
+        <p class="lead">Six coffees on the table each week, all from hills you can see out of the window. Come for one cup or sit through all six.</p>
+        <div class="acts">
+          <a class="btn" href="#table">See this week's table</a>
+          <a class="btn ghost" href="#visit">How to find us</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <svg class="wave" id="wave1" viewBox="0 0 1440 64" preserveAspectRatio="none" aria-hidden="true"></svg>
+
+  <!-- THIS WEEK'S TABLE: vertical leaf band + menu card + a print on paper -->
+  <section class="wrap table-sec" id="table" aria-labelledby="t-h">
+    <div class="leafcol" aria-hidden="true"><svg id="leafcol" viewBox="0 0 120 1400" preserveAspectRatio="xMidYMin slice"></svg></div>
+
+    <article class="menu">
+      <header>
+        <h2 id="t-h"><img src="m/bean-trio.svg" alt="">This week's table</h2>
+        <span class="week lab">Week 50 · 7 to 13 Dec</span>
+      </header>
+      <ol id="menu"></ol>
+      <p class="foot small"><img src="m/sprig.svg" alt="">Ask for any of them as a pour-over or a South Indian filter. Milk is fine on the last two.</p>
+    </article>
+
+    <div class="side">
+      <figure class="frame" style="position:relative">
+        <img src="m/sprig.svg" alt="" class="sprig">
+        <img src="img/pour.jpg" alt="A glass pour-over dripping into a carafe on a sunny window sill, steam rising" style="aspect-ratio:3/4;object-fit:cover;object-position:50% 80%">
+        <figcaption class="small">Every cup on the table is a filter, poured at the window.</figcaption>
+      </figure>
+      <div class="on-shade">
+        <p class="lab" style="color:var(--ink-teal-deep);margin-bottom:8px">How to read the table</p>
+        <p class="small">Each coffee is named for the patch it grew on. The grey tag is the height of that patch; the pink tag is how the cherry was dried.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SATURDAY CUPPING: corner crop with a vertical ticket -->
+  <section class="cup" id="cupping" aria-labelledby="c-h">
+    <svg class="halfedge" id="cupfade" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div class="grid">
+      <div class="txt">
+        <p class="lab" style="color:var(--ink-teal-deep)">Every Saturday, 10 in the morning</p>
+        <h2 id="c-h">Saturday cupping</h2>
+        <p class="lead">Three cups from the same hill, picked a week apart.</p>
+        <p>We break the crust together, taste without talking, then talk. You leave knowing which week you liked and why. No experience needed; bring a notebook if you like one.</p>
+        <div class="ticket">
+          <span class="stub lab">Admit one</span>
+          <dl>
+            <dt>When</dt><dd>10:00 to 11:30</dd>
+            <dt>Seats</dt><dd>8 at the long table</dd>
+            <dt>Fee</dt><dd>₹450 a seat</dd>
+            <dt>After</dt><dd>₹100 off a 250 g bag</dd>
+          </dl>
+        </div>
+        <div class="acts">
+          <a class="btn" href="#visit">Hold a seat</a>
+        </div>
+      </div>
+      <div class="photo">
+        <img class="beans" src="m/bean-pair.svg" alt="">
+        <div class="print" data-print>
+          <img class="nat" src="img/cupping.jpg" alt="Three white cupping bowls of coffee in a row on a pale wooden table, with a spoon and a few beans">
+          <img class="ink" src="img/cupping-print.jpg" alt="" aria-hidden="true">
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="perf" aria-hidden="true" style="transform:scaleY(-1)"></div>
+
+  <!-- CHERRY TO CUP: staggered steps joined by a hand-drawn thread -->
+  <section class="wrap steps-sec" id="cherry" aria-labelledby="s-h">
+    <div class="head">
+      <h2 id="s-h">Cherry to cup</h2>
+      <p>The same few people pick, sort and cup every lot. It takes about seven weeks from the branch to your table.</p>
+    </div>
+    <div class="steps">
+      <svg class="thread" id="thread" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="step">
+        <figure class="frame">
+          <img src="img/hands.jpg" alt="Hands holding freshly picked coffee cherries" style="aspect-ratio:1/1;object-fit:cover;object-position:50% 60%">
+        </figure>
+        <h3><img src="m/cherry-pair.svg" alt="">Picked</h3>
+        <p>Only the red cherries, by hand, from November to January. Each row gets walked four or five times a season.</p>
+      </div>
+      <div class="step">
+        <div class="offset">
+          <div class="print" data-print>
+            <img class="nat" src="img/cherries.jpg" alt="Hands sorting red and green coffee cherries on a woven bamboo tray">
+            <img class="ink" src="img/cherries-print.jpg" alt="" aria-hidden="true">
+          </div>
+        </div>
+        <h3><img src="m/leaf-narrow.svg" alt="">Sorted</h3>
+        <p>Floaters out, greens out. The rest dry on raised beds for three weeks under a tin roof.</p>
+      </div>
+      <div class="step">
+        <div class="sheet">
+          <p class="lab"><span>Cupping sheet</span><span>Lot 14</span></p>
+          <h4>Hill 14, washed</h4>
+          <div id="bars"></div>
+          <div class="tot"><span class="lab">Total</span><b>84.25</b></div>
+        </div>
+        <h3><img src="m/bean-single.svg" alt="">Cupped</h3>
+        <p>Every lot is cupped here before it reaches the table. Anything under 82 goes home with the pickers.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- VISIT: paper-margin room photo, a signboard of hours, a vertical red banner -->
+  <section class="visit" id="visit" aria-labelledby="v-h">
+    <div class="wrap grid">
+      <div>
+        <h2 id="v-h">Come up for a cup</h2>
+        <figure class="frame">
+          <img src="img/room.jpg" alt="A wood-panelled room with a cup on the window sill and two small tables" style="aspect-ratio:3/2;object-fit:cover;filter:saturate(.95)">
+          <figcaption class="small">The front room, a little after nine in the morning.</figcaption>
+        </figure>
+      </div>
+      <div>
+        <div class="board">
+          <div class="face">
+            <h3>Open hours</h3>
+            <table>
+              <tr><td>Monday</td><td>8 to 6</td></tr>
+              <tr><td>Wednesday to Friday</td><td>8 to 6</td></tr>
+              <tr><td>Saturday</td><td>7 to 7</td></tr>
+              <tr><td>Sunday</td><td>8 to 4</td></tr>
+            </table>
+          </div>
+          <span class="post a"></span><span class="post b"></span>
+          <svg class="ground" id="ground" viewBox="0 0 400 24" preserveAspectRatio="none" aria-hidden="true"></svg>
+        </div>
+        <div class="addr">
+          <p class="lab" style="color:var(--ink-teal-deep)">Find us</p>
+          <p>Old Mill Road, off the Abbey Falls road<br>Madikeri, Kodagu, Karnataka 571201</p>
+          <p class="small">From Madikeri town it is a 15 minute drive. Look for the yellow board after the second bend; park under the silver oaks.</p>
+          <div class="acts"><a class="btn" href="#cupping">Hold a Saturday seat</a></div>
+        </div>
+      </div>
+      <div class="closed" aria-label="Closed on Tuesdays">Closed Tuesdays<span class="lab">Picking day</span></div>
+    </div>
+  </section>
+</main>
+
+<svg class="leafband" id="leafband" viewBox="0 0 1440 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+<footer>
+  <svg class="topfade" id="footfade" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"></svg>
+  <div class="wrap">
+    <div>
+      <p class="big" aria-label="Mist and Mill"><span class="r" aria-hidden="true">Mist &amp; Mill</span><span class="t" aria-hidden="true">Mist &amp; Mill</span></p>
+      <p class="small" style="margin-top:16px;max-width:32ch">Printed in three inks in the Kodagu hills.</p>
+    </div>
+    <div><h4 class="lab">Visit</h4><ul class="small"><li>Old Mill Road, Madikeri</li><li>8 to 6, closed Tuesdays</li><li><a href="#visit">Directions</a></li></ul></div>
+    <div><h4 class="lab">This week</h4><ul class="small"><li><a href="#table">The table</a></li><li><a href="#cupping">Saturday cupping</a></li><li><a href="#cherry">Cherry to cup</a></li></ul></div>
+    <div><h4 class="lab">Elsewhere</h4><ul class="small"><li><a href="#top">Instagram</a></li><li><a href="#top">Bags by post</a></li><li><a href="#top">Wholesale</a></li></ul></div>
+    <div class="base small"><span>© 2026 Mist &amp; Mill</span><span>Kodagu, Karnataka</span></div>
+  </div>
+</footer>
+
+<script>
+{
+const NS="http://www.w3.org/2000/svg";
+const C={teal:"#3e8c88",tealDeep:"#1f5f5c",moss:"#355b1c",red:"#d9574a",mus:"#d9a534",paper:"#f2e8d5",mist:"#ced5c5",roast:"#2e2420",husk:"#ecd7ad"};
+const rnd=s=>()=>(s=(s*9301+49297)%233280)/233280;
+const el=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+
+/* menu */
+const coffees=[
+ ["Hill 14","Arabica SLN 795","1,150 m","Washed","Orange peel, jaggery, black tea.","220","780"],
+ ["Shade row","Arabica Chandragiri","1,080 m","Honey","Apricot, brown sugar, a little clove.","240","820"],
+ ["Mill pond","Arabica SLN 9","1,120 m","Natural","Plum, cocoa nib, ripe cherry.","260","880"],
+ ["Pepper vine","Robusta Kaapi Royale","900 m","Washed","Dark chocolate, cedar, a peppery finish.","180","620"],
+ ["Second bend","Robusta peaberry","860 m","Natural","Malt, dates, a heavy body.","180","640"],
+ ["Picker's cup","House blend of Hill 14 and Pepper vine","","","Our everyday filter, the one the pickers drink.","150","560"]
+];
+document.getElementById("menu").innerHTML=coffees.map(c=>`<li>
+ <div class="cof"><h3>${c[0]}</h3><span class="dots"></span></div>
+ <div class="price">₹${c[5]}<small>₹${c[6]} for 250 g</small></div>
+ <div class="meta small"><span>${c[1]}</span>${c[2]?`<span class="chip t">${c[2]}</span>`:""}${c[3]?`<span class="chip">${c[3]}</span>`:""}<span class="notes">${c[4]}</span></div>
+</li>`).join("");
+
+/* wave repeat */
+function waves(svg,w,y0,y1,n,amp,seed,grow,stroke,sw){
+  const g=el("g",{fill:"none",stroke,"stroke-width":sw||1.6,"stroke-linecap":"round",filter:"url(#wob)"},svg);
+  const r=rnd(seed);let y=y0;
+  for(let i=0;i<n;i++){const f=.006+r()*.006,ph=r()*6.28,a=amp*(.6+r()*.8);let d="";
+    for(let x=-10;x<=w+10;x+=12){const yy=y+Math.sin(x*f+ph)*a+Math.sin(x*f*2.7+ph)*a*.25+(r()-.5)*1.2;d+=(x<0?"M":"L")+x+" "+yy.toFixed(1)+" ";}
+    el("path",{d},g);y+=grow?(10+i*1.4+r()*4):(9+r()*4);if(y>y1)break;}
+}
+/* rough halftone fade, dots grow toward `to` */
+function fade(svg,w,h,fill,to,pitch,ang,seed,max){
+  const r=rnd(seed),g=el("g",{fill,filter:"url(#ink)"},svg),a=ang*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),R=Math.hypot(w,h);
+  for(let v=-R;v<R;v+=pitch)for(let u=-R;u<R;u+=pitch){
+    const x=w/2+u*ca-v*sa,y=h/2+u*sa+v*ca;if(x<-pitch||x>w+pitch||y<-pitch||y>h+pitch)continue;
+    let t=y/h;if(to==="up")t=1-t;t=Math.max(0,Math.min(1,t));t=t**1.3*(max||1);
+    const rad=t*pitch*.62*(.8+r()*.4);if(rad<.5)continue;
+    el("ellipse",{cx:(x+(r()-.5)*.8).toFixed(1),cy:(y+(r()-.5)*.8).toFixed(1),rx:rad.toFixed(2),ry:(rad*(.9+r()*.2)).toFixed(2)},g);
+  }
+  return g;
+}
+/* leaf repeat */
+function leaves(svg,w,h,cell,keep,seed,chance,color){
+  const r=rnd(seed),lv=el("g",{color,class:"mx",filter:"url(#ink)"},svg),cr=el("g",{class:"mx",filter:"url(#ink)",transform:"translate(2 2)"},svg);
+  for(let y=-cell/2;y<h+cell;y+=cell)for(let x=-cell/2;x<w+cell;x+=cell){if(r()>keep)continue;
+    const px=x+(r()-.5)*cell*.6,py=y+(r()-.5)*cell*.6,ang=Math.floor(r()*360),sc=.8+r()*.4,two=r()<.4;
+    el("use",{href:"#"+(two?"lf2":"lf1"),width:two?56:50,height:two?24:32,transform:`translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${ang}) scale(${sc.toFixed(2)}) translate(-25 -16)`},lv);
+    if(r()<chance)el("use",{href:"#ch",width:20,height:16,transform:`translate(${(px+cell*.3).toFixed(1)} ${(py+cell*.28).toFixed(1)}) rotate(${ang%50-25}) translate(-10 -8)`},cr);
+  }
+}
+
+/* hero foot: halftone dissolving into paper, then a wavy paper edge with mist lines cut in */
+const bf=document.getElementById("bandfoot");
+fade(bf,1440,120,C.paper,"down",6,75,5,1.05);
+el("path",{d:"M0 118 C160 104 300 126 470 112 S820 96 1000 114 S1300 104 1440 110 L1440 150 L0 150 Z",fill:C.paper,filter:"url(#wob)"},bf);
+waves(document.getElementById("wave1"),1440,10,58,5,5,8,false,C.teal,1.6);
+
+/* leaf column (vertical band) and footer band */
+leaves(document.getElementById("leafcol"),120,1400,52,.85,23,.3,C.moss);
+leaves(document.getElementById("leafband"),1440,150,56,.8,31,.3,C.moss);
+
+/* cupping section: mustard halftone settling from the top edge */
+fade(document.getElementById("cupfade"),1440,80,C.mus,"up",6,15,11,.9);
+/* footer: teal halftone rising out of the leaf band */
+fade(document.getElementById("footfade"),1440,70,C.paper,"up",6,75,17,1);
+
+/* hills under the signboard */
+waves(document.getElementById("ground"),400,8,20,2,3,3,false,C.moss,2.2);
+
+/* cupping sheet bars as rough halftone */
+const scores=[["Fragrance",8],["Acidity",7.5],["Sweetness",8.25],["Body",7.25],["Finish",7.75],["Balance",7.75]];
+const bars=document.getElementById("bars");
+bars.innerHTML=scores.map(s=>`<div class="bar"><span>${s[0]}</span><svg viewBox="0 0 300 16" preserveAspectRatio="none" aria-hidden="true"></svg><b>${s[1].toFixed(2)}</b></div>`).join("");
+bars.querySelectorAll("svg").forEach((svg,i)=>{
+  const r=rnd(40+i*7),w=300*(scores[i][1]-5)/5,g=el("g",{fill:i%2?C.teal:C.mus,class:"mx",filter:"url(#ink)"},svg);
+  for(let y=3;y<16;y+=5)for(let x=3;x<w;x+=5){const rad=2.1*(.75+r()*.4)*(x>w-20?(w-x)/20+.3:1);el("ellipse",{cx:x+(y%2?2.5:0),cy:y,rx:rad.toFixed(2),ry:(rad*(.9+r()*.2)).toFixed(2)},g);}
+});
+
+/* hand-drawn thread joining the three steps */
+const th=document.getElementById("thread");
+const drawThread=()=>{
+  const b=th.getBoundingClientRect();if(!b.width)return;th.setAttribute("viewBox",`0 0 ${b.width} ${b.height}`);th.innerHTML="";
+  const s=[...th.parentNode.querySelectorAll(".step")].map(e=>{const q=e.getBoundingClientRect();return[q.left-b.left+q.width/2,q.top-b.top+Math.min(q.height*.42,260)]});
+  if(s.length<3)return;
+  const d=`M${s[0][0]} ${s[0][1]} C${s[0][0]+120} ${s[0][1]-90}, ${s[1][0]-140} ${s[1][1]-120}, ${s[1][0]} ${s[1][1]} S${s[2][0]-60} ${s[2][1]+160}, ${s[2][0]} ${s[2][1]}`;
+  el("path",{d,fill:"none",stroke:C.red,"stroke-width":2,"stroke-dasharray":"2 9","stroke-linecap":"round",filter:"url(#wob)"},th);
+};
+const ro=new ResizeObserver(drawThread);ro.observe(th.parentNode);
+
+/* printed photos clear to natural under the cursor; a tap clears the whole print */
+document.querySelectorAll("[data-print]").forEach(p=>{
+  const at=e=>{const b=p.getBoundingClientRect();p.style.setProperty("--x",(e.clientX-b.left)+"px");p.style.setProperty("--y",(e.clientY-b.top)+"px")};
+  p.addEventListener("pointerenter",e=>{if(e.pointerType==="mouse"){at(e);p.classList.add("on")}});
+  p.addEventListener("pointermove",e=>{if(e.pointerType==="mouse")at(e)});
+  p.addEventListener("pointerleave",()=>p.classList.remove("on"));
+  p.addEventListener("click",e=>{at(e);p.classList.toggle("clear")});
+});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<defs>
+<filter id="i" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="37" result="e"></feTurbulence>
+<feDisplacementMap in="SourceGraphic" in2="e" scale="1.8" xChannelSelector="R" yChannelSelector="G" result="d"></feDisplacementMap>
+<feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="1" seed="9" result="n"></feTurbulence>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  14 0 0 0 -3.1" result="m"></feColorMatrix>
+<feComposite in="d" in2="m" operator="in"></feComposite>
+</filter>
+<mask id="b" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><g fill="#fff"><path d="M31 20 L49 18 L47 40 L33 41 Z"></path></g><g fill="none" stroke="#000" stroke-linecap="round"><path d="M32 26 L48 25 M33 32 L47 31 M38 20 L38 40 M43 19 L42 40" stroke-width="1.4"></path></g></mask>
+</defs>
+<g filter="url(#i)">
+<circle cx="26" cy="14" r="6.5" fill="#3e8c88"></circle><rect width="64" height="64" fill="#d9a534" mask="url(#b)" style="mix-blend-mode:multiply"></rect><path d="M20 23 Q26 20 32 23 L38 54 L14 54 Z" fill="#d9574a" style="mix-blend-mode:multiply"></path><path d="M14 56 L38 56" stroke="#355b1c" stroke-width="2.2" stroke-linecap="round"></path>
+</g>
+</svg>

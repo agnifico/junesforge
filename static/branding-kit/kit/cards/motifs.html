@@ -1,0 +1,38 @@
+<!-- @dsCard group="Pattern" height=480 subtitle="Small marks for headers, bullet points and empty corners" -->
+<!doctype html><html><head><meta charset="utf-8"><link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600&family=Young+Serif&display=swap">
+<style>
+html,body{margin:0;background:var(--paper,#f2e8d5);color:var(--roast,#2e2420);font-family:"Bricolage Grotesque",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.root{position:relative;overflow:hidden;padding:24px 28px;box-sizing:border-box;min-height:100vh}
+.grain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply;opacity:.16;z-index:9}
+.lab{font-size:12px;line-height:1.3;letter-spacing:.14em;font-weight:600;text-transform:uppercase;color:var(--roast,#2e2420)}
+.cap{font-size:14px;line-height:1.55;color:var(--roast,#2e2420);margin-top:4px}
+.f-teal{fill:var(--ink-teal,#3e8c88)}.f-red{fill:var(--ink-red,#d9574a)}.f-mus{fill:var(--ink-mustard,#d9a534)}
+.f-paper{fill:var(--paper,#f2e8d5)}.f-mist{fill:var(--tint-mist,#ced5c5)}.f-husk{fill:var(--tint-husk,#ecd7ad)}.f-shade{fill:var(--paper-shade,#e8dac0)}
+.s-teal{stroke:var(--ink-teal,#3e8c88)}.s-moss{stroke:var(--over-moss,#355b1c)}.s-paper{stroke:var(--paper,#f2e8d5)}
+.mx{mix-blend-mode:multiply}
+</style><link rel="stylesheet" href="../tokens.css">
+</head><body><div class="root">
+
+<style>
+.row{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:16px 24px}
+.m{text-align:center}.m img{width:56px;height:56px;display:block;margin:0 auto 6px}
+.m span{font-size:12px;color:var(--roast,#2e2420)}
+.use{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:32px;margin-top:28px}
+.panel{position:relative;overflow:hidden;background:var(--paper-shade,#e8dac0);padding:16px;min-height:150px}
+.hd{display:flex;align-items:center;gap:10px;font-family:"Young Serif",Georgia,serif;font-size:28px;line-height:1.2;margin:8px 0 0}
+.hd img{width:40px;height:40px}
+ul{list-style:none;margin:8px 0 0;padding:0}li{display:flex;gap:10px;align-items:center;font-size:15px;line-height:1.5;margin:6px 0}li img{width:18px;height:18px;flex:none}
+.fill img{position:absolute}
+</style>
+<div class="row">
+<div class="m"><img src="../assets/f5951f27365a66772ef006dec5c5aa16.svg" alt=""><span>leaf-broad</span></div><div class="m"><img src="../assets/c1132de5835f12445936094ff8d504f9.svg" alt=""><span>leaf-narrow</span></div><div class="m"><img src="../assets/56397970afa81140296fb00a0dc6e31e.svg" alt=""><span>leaf-curled</span></div><div class="m"><img src="../assets/09834b1fe6432d17e90244ec1907edc0.svg" alt=""><span>bean-single</span></div><div class="m"><img src="../assets/ed04c5e6bfbbdb9582843b2496e7461c.svg" alt=""><span>bean-pair</span></div><div class="m"><img src="../assets/c19144f204913e8aa639efa4a8fedbdc.svg" alt=""><span>bean-trio</span></div><div class="m"><img src="../assets/b9ed427e9382292df1e8cb006159351a.svg" alt=""><span>cherry-pair</span></div><div class="m"><img src="../assets/46a659f2727fc478303433fa82cf5aa8.svg" alt=""><span>sprig</span></div><div class="m"><img src="../assets/b94a87cbf66abca9a2f83d11728c7943.svg" alt=""><span>hills</span></div><div class="m"><img src="../assets/94b09e8cf39e6566c1795cd1ef0f5ec1.svg" alt=""><span>sun-mist</span></div><div class="m"><img src="../assets/95b361a5bfd3197423a7542d9f5b1c1f.svg" alt=""><span>picker</span></div><div class="m"><img src="../assets/2584fcfdd0ed00849238ffd776763367.svg" alt=""><span>signboard</span></div>
+</div>
+<div class="use">
+<div class="panel"><div class="lab">Header · 32–48px</div><div class="hd"><img src="../assets/56397970afa81140296fb00a0dc6e31e.svg" alt="">This week's lot</div><div class="cap">One motif, left of the heading, space-2 apart.</div></div>
+<div class="panel"><div class="lab">Bullets · 16–20px</div><ul><li><img src="../assets/09834b1fe6432d17e90244ec1907edc0.svg" alt="">Washed Arabica, 1,100 m</li><li><img src="../assets/09834b1fe6432d17e90244ec1907edc0.svg" alt="">Honey Robusta, 900 m</li><li><img src="../assets/46a659f2727fc478303433fa82cf5aa8.svg" alt="">Three-cup flight</li></ul></div>
+<div class="panel fill" style="min-height:210px"><div class="lab">Fillers · 64–160px</div><div class="cap" style="max-width:11em">Empty corners and edges, cropped by the frame, 32px clear of text.</div>
+<img src="../assets/b94a87cbf66abca9a2f83d11728c7943.svg" alt="" style="width:132px;height:132px;right:-18px;bottom:-34px"><img src="../assets/c19144f204913e8aa639efa4a8fedbdc.svg" alt="" style="width:44px;height:44px;left:16px;bottom:16px;transform:rotate(18deg)"></div>
+</div>
+<svg class="grain" aria-hidden="true"><filter id="gr"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#gr)"/></svg>
+</div></body></html>

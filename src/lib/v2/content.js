@@ -729,7 +729,15 @@ export const packages = {
 			from: null
 		}
 	],
-	priceFallback: 'Fixed quote after a 20-minute call'
+	priceFallback: 'Fixed quote after a 20-minute call',
+	// the smaller, fixed offer: a slim band under the four packages
+	miniKit: {
+		tag: 'New',
+		title: 'Get your custom mini branding kit',
+		line: 'A brand book, plus the rules and files your AI tools can follow.',
+		cta: 'See an example',
+		href: '/branding-kit/'
+	}
 };
 
 /* ---- 07 · PROCESS + ABOUT ---------------------------------- */

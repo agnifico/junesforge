@@ -393,7 +393,7 @@ export const enquiry = {
 };
 
 export const studioMeta = {
-	title: 'Junesforge — Websites and web apps, designed and built by one person',
+	title: 'Junesforge — Solo Studio',
 	description:
 		'Junesforge is an independent design and development studio in Bengaluru. Websites, brands and web apps for small businesses, from first call to launch.'
 };

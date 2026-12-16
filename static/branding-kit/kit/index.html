@@ -38,7 +38,7 @@ h3{font:400 28px/1.2 "Young Serif",serif;margin:40px 0 12px}
 .card iframe{display:block;width:100%;border:0;background:var(--paper)}
 .card figcaption{font-size:14px;margin-top:10px;color:color-mix(in srgb,var(--roast) 78%,transparent)}
 .cover{margin:0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 32px}
+.grid{display:grid;grid-template-columns:1fr;gap:0 32px} /* texture: one card per row, each holds three samples */
 .grid.two{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
 .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:24px 32px;margin-top:36px}
 .sw{display:grid;grid-template-columns:56px 1fr;grid-template-rows:auto auto 1fr;column-gap:14px;font-size:14px}
@@ -432,5 +432,14 @@ holes.</li>
 </ul>
 </div></section>
 </div>
+<script>
+/* Fit each card frame to its content, so no card scrolls inside itself */
+(function(){
+  function fit(f){try{var d=f.contentDocument;if(!d||!d.body)return;f.style.height='0px';f.style.height=Math.ceil(d.documentElement.scrollHeight)+'px'}catch(e){}}
+  var fs=[].slice.call(document.querySelectorAll('.card iframe'));
+  fs.forEach(function(f){f.setAttribute('scrolling','no');f.addEventListener('load',function(){fit(f);try{f.contentDocument.fonts.ready.then(function(){fit(f)})}catch(e){}})});
+  var t;window.addEventListener('resize',function(){clearTimeout(t);t=setTimeout(function(){fs.forEach(fit)},120)});
+})();
+</script>
 </body>
 </html>

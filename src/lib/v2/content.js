@@ -433,14 +433,15 @@ export const hero = {
 };
 
 /* ---- THE CHIP (the home scene) -----------------------------
-   The home scene (panels/Board.svelte) opens on two words, then the
-   chip's name (chip.name below), which flies onto the processor as
-   the page scrolls; then it takes the circuit apart beside the hero's
-   claim above (panels/Claim.svelte). Pillar names and their cards
+   The home scene (panels/Board.svelte) opens on the title (words)
+   over the processor, its lid already marked (chip.lid below); then
+   it takes the circuit apart beside the hero's claim above (panels/Claim.svelte). Pillar names and their cards
    are in brand-graph.js. */
 export const board = {
 	// Over the resting board, as large as the page allows.
-	words: ['Integrated', 'Unified'],
+	// One line each; the line at `accent` takes the green.
+	words: ['Cross-domain', 'design', 'thinking.'],
+	accent: 0,
 	// The button bottom right that opens the whole circuit, and closes it.
 	// `cta`/`shut`: the words on the button; open/close: its full name
 	// (which starts with those words, so voice control can say them)
@@ -468,9 +469,9 @@ export const board = {
 		part: 'MK-1090',
 		name: 'Marketing',
 		does: 'Turns attention into revenue',
-		lid: 'name' // 'name' | 'logo'
+		lid: 'logo' // 'name' | 'logo'
 	},
-	alt: 'Marketing as one integrated circuit: the brand at its core, wired to its substance, material, rules, form and signal.'
+	alt: 'Cross-domain design thinking, drawn as one integrated circuit: a processor marked with the Junesforge logo, the brand at its core, wired to its substance, material, rules, form and signal.'
 };
 
 /* ---- 05 · WORK ---------------------------------------------
@@ -875,7 +876,7 @@ export const faq = {
 			'I am Agni. I spent four years at Juniper Networks building internal AI tools, including a language model for network engineers.',
 			'Before that I studied computer engineering at MIT Manipal and edited the student media body, MTTN, with 150 writers, artists and photographers.'
 		],
-		link: { label: 'More about me on Agnifico', href: 'https://agnifico.vercel.app/' }
+		link: { label: 'Agnifico [Personal Portfolio]', href: 'https://agnifico.vercel.app/' }
 	},
 	items: [
 		{

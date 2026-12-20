@@ -17,6 +17,7 @@
 		<p class="jf-s-lede">{c.lede}</p>
 		<div class="ctas">
 			<a class="jf-s-btn primary" href={enquiry.href}>{enquiry.label} <span class="arr">→</span></a>
+			<a class="jf-s-btn ghost" href={c.agencies.href}>{c.agencies.label} <span class="arr">→</span></a>
 		</div>
 		<p class="place">{c.place}</p>
 	</div>

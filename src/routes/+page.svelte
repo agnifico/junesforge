@@ -25,21 +25,31 @@
 	const PARALLAX = 1;
 
 	/* `frame`: composed for exactly one viewport (the locked split panels).
-	   `auto`: as tall as its content. Neither: at least one screenful. */
-	const SCREENS = [
+	   `auto`: as tall as its content. Neither: at least one screenful.
+	   `hidden`: off the page for now; the panel is kept.
+	   `props`: extra settings for that one panel. */
+	const ALL = [
 		// the hero and the circuit taken apart, one pinned scroll scene
 		{ Panel: Board, ground: 'jf-s-dark', light: false },
-		{ Panel: Design, ground: 'jf-light', light: true, frame: true },
-		{ Panel: Code, ground: 'jf-dark', light: false, frame: true },
+		// one dark surface with the mark's orange accents (tried brick, then black,
+		// 2026-12-20); /legacy2 keeps cream
+		{ Panel: Design, ground: 'jf-s-dark', light: false, frame: true, props: { tone: 'dark' } },
+		// the side shows Four animals in ASCII, looping, instead of the cube
+		{ Panel: Code, ground: 'jf-dark', light: false, frame: true, props: { art: 'ascii', grid: false, beside: true } },
 		// a dark brick ground, the Design mark's rust taken down, so the white cards stand out
-		{ Panel: Work, ground: 'jf-s-brick', light: false, auto: true },
-		// the agencies argument: the receipt, the charges answered, the close
-		{ Panel: Why, ground: 'jf-s-dark', light: false, auto: true },
-		{ Panel: Process, ground: 'jf-s-light', light: true, auto: true },
-		// ways to work together and the questions, one screen
+		// black since 2026-12-20 (it was brick); the whole page shares the hero's grain
+		{ Panel: Work, ground: 'jf-s-dark', light: false, auto: true },
+		// the agencies argument: off since 2026-12-19; screen 02 links to /agencies instead
+		{ Panel: Why, ground: 'jf-s-dark', light: false, auto: true, hidden: true },
+		// the steps, with the packages inside them. Dark since 2026-12-20, like
+		// the Questions after it: Agni doesn't want a white screen then a black one.
+		{ Panel: Process, ground: 'jf-s-dark', light: false, auto: true },
+		// the questions, with who is behind it (the file is still Packages.svelte)
 		{ Panel: Packages, ground: 'jf-s-dark', light: false, auto: true },
 		{ Panel: Contact, ground: 'jf-forest', light: false, pad: true }
 	];
+	// STUDIO_LABELS names every screen above, hidden ones too, in the same order
+	const SCREENS = ALL.map((s, k) => ({ ...s, label: STUDIO_LABELS[k] })).filter((s) => !s.hidden);
 	const N = SCREENS.length;
 
 	let i = $state(0); // the screen under the middle of the viewport
@@ -63,10 +73,14 @@
 		return ready && seen[k] ? 'active' : 'after';
 	}
 
-	// `anchor`: an id inside screen k to land on instead of the screen's top
+	/* `k`: a screen's index, or its id ('work', 'process'…), which stays
+	   right when screens are hidden or moved. `anchor`: an id inside the
+	   screen to land on instead of its top. */
 	function go(k, anchor) {
 		const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		const el = (anchor && document.getElementById(anchor)) || els[k];
+		const el =
+			(anchor && document.getElementById(anchor)) ||
+			(typeof k === 'string' ? document.getElementById(k) : els[k]);
 		el?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
 	}
 
@@ -147,23 +161,23 @@
 		{@const Panel = s.Panel}
 		<section
 			bind:this={els[k]}
-			id={STUDIO_LABELS[k].toLowerCase()}
+			id={s.label.toLowerCase()}
 			class="jf-screen {s.ground}"
 			class:jf-frame={s.frame}
 			class:jf-s-auto={s.auto}
 			class:jf-pad={s.pad}
 			data-state={stateOf(k)}
-			aria-label={STUDIO_LABELS[k]}
+			aria-label={s.label}
 		>
-			<Panel goto={go} active={k === i} {ready} />
+			<Panel goto={go} active={k === i} {ready} {...s.props} />
 		</section>
 	{/each}
 
 	<nav class="jf-rail" class:on-light={onLight} aria-label="Sections">
 		<span class="jf-rail-label" style="color:{onLight ? '#0e0e0e' : 'var(--em)'}">
-			0{i + 1} — {STUDIO_LABELS[i]}
+			0{i + 1} — {SCREENS[i].label}
 		</span>
-		{#each STUDIO_LABELS as label, k (k)}
+		{#each SCREENS as { label }, k (k)}
 			<button
 				type="button"
 				aria-label={label}

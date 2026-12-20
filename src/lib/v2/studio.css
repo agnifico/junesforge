@@ -2,8 +2,9 @@
    STUDIO — stylesheet for the scrolling home at /.
    Loaded after theme.css. Two jobs:
    1. Re-seat the deck's screens in normal document flow, so the
-      locked Design / Code / Contact panels render exactly as they
-      do in the deck, just one after another down the page.
+      locked Design / Code / Contact panels render as they do in
+      the deck, just one after another down the page. (Design and
+      Code's split is retuned for this page; see below.)
    2. The new sections' own system: one grotesk, black and white,
       a single emerald accent taken from the logo. Prefixed `jf-s-`.
    ============================================================= */
@@ -45,9 +46,86 @@
 	min-height: 0;
 	overflow: hidden;
 }
+/* Code's ground (the deck's warm --ink, #14110e) takes the hero's
+   black here, so the dark screens read as one surface. Its cream
+   type stays as it is. */
+.jf-studio .jf-screen.jf-dark {
+	background: var(--s-black);
+}
+/* One texture for the whole page: the hero's grain (Board.svelte's
+   vignette), laid into every other screen's ground, under its content,
+   so photos, previews and the animals stay clean. The hero keeps its
+   own, which sits over its scene. Same tile, with the hero's 0.16
+   opacity baked into the alpha. */
+.jf-root.jf-studio {
+	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .16 0 0 0 -.064'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.jf-studio .jf-screen:not(#home) {
+	background-image: var(--grain);
+}
 /* New sections are as tall as their content, not a forced screenful. */
 .jf-studio .jf-screen.jf-s-auto {
 	min-height: 0;
+}
+
+/* ---- Design / Code split, retuned for this page --------------
+   theme.css sets these up for the deck, which /legacy2 still uses
+   untouched: copy 62%, art 38%, copy pinned to the top. Here the
+   art gets an equal half and the copy sits in the middle of its
+   column, clear of the floating enquiry pill. */
+
+/* What the pill takes from the bottom of the screen: its own height
+   (15px padding twice, 16px text, 1.5px border twice) plus the gap
+   under it. Copy is kept above this. */
+.jf-root.jf-studio {
+	--float-clear: calc(49px + clamp(14px, 2vw, 24px) + env(safe-area-inset-bottom, 0px));
+}
+/* Centred by auto margins rather than justify-content: when the copy
+   is taller than its column they fall to zero, so its top can still
+   be scrolled to instead of being pushed out of reach. */
+.jf-studio .jf-split-text > :first-child {
+	margin-top: auto;
+}
+.jf-studio .jf-split-text > :last-child {
+	margin-bottom: auto;
+}
+@media (min-width: 761px) {
+	.jf-studio .jf-split-text,
+	.jf-studio .jf-split .jf-side {
+		flex: 1 1 0;
+	}
+	/* Only Code's copy sits under the pill; Design's has the art there. */
+	.jf-studio .jf-split.reverse .jf-split-text {
+		padding-bottom: max(var(--pad-y), calc(var(--float-clear) + 16px));
+	}
+}
+/* On a short screen the frame grows past one viewport and the page
+   scrolls, instead of the copy scrolling, unseen, inside a fixed box. */
+.jf-studio .jf-screen.jf-frame {
+	height: auto;
+	min-height: 100dvh;
+}
+.jf-studio .jf-split {
+	position: relative;
+	inset: auto;
+	flex: 1 0 auto;
+	min-height: 100dvh;
+}
+@media (max-width: 760px) {
+	/* The art fills whatever height the copy leaves (never under
+	   30dvh), so there's no dead gap between the two. */
+	.jf-studio .jf-split .jf-side {
+		flex: 1 0 auto;
+		height: auto;
+		min-height: 30dvh;
+	}
+	/* The copy keeps its own height: room above, and below it clears
+	   the pill by the same amount. */
+	.jf-studio .jf-split .jf-split-text {
+		flex: 0 0 auto;
+		padding-top: clamp(28px, 8vw, 44px);
+		padding-bottom: calc(var(--float-clear) + clamp(28px, 8vw, 44px));
+	}
 }
 
 .jf-s-dark {

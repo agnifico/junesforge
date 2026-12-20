@@ -153,7 +153,16 @@ export const design = {
 	// The mark is inlined as a component (BrandMark.svelte), not loaded from a
 	// file — see the note in there. All that is left to configure is its
 	// accessible label.
-	art: { caption: 'Future Wellbeing Congress — brand mark' }
+	art: { caption: 'Future Wellbeing Congress — brand mark' },
+	// the smaller, fixed offer: one more row under the three, at Agni's
+	// request (2026-12-20), so it's seen sooner than down by the steps
+	kit: {
+		tag: 'New',
+		title: 'Get your custom mini branding kit',
+		line: 'A brand book, plus the rules and files your AI tools can follow.',
+		cta: 'See an example',
+		href: '/branding-kit/'
+	}
 };
 
 /* ---- 03 · CODE --------------------------------------------- */
@@ -366,7 +375,8 @@ export const contact = {
 			icon: '/images/linkedin.svg'
 		},
 		{ label: 'Dribbble', href: 'https://dribbble.com/jxnesforge', icon: '/images/dribbble.svg' },
-		{ label: 'Instagram', href: 'https://www.instagram.com/jxnesforge/', icon: '/images/insta.svg' }
+		{ label: 'Instagram', href: 'https://www.instagram.com/jxnesforge/', icon: '/images/insta.svg' },
+		{ label: 'YouTube', href: 'https://www.youtube.com/@junesforge', icon: '/images/youtube.svg' }
 	],
 	footLeft: 'Junesforge · Bengaluru · 2026',
 	footRight: 'Designed & built by Agni'
@@ -380,7 +390,7 @@ export const contact = {
    only Agni can confirm.
    ============================================================= */
 
-export const STUDIO_LABELS = ['Home', 'Design', 'Code', 'Work', 'Why', 'Process', 'Packages', 'Contact'];
+export const STUDIO_LABELS = ['Home', 'Design', 'Code', 'Work', 'Why', 'Process', 'Questions', 'Contact'];
 
 const EMAIL = 'junesforge@proton.me';
 
@@ -403,14 +413,17 @@ export const studioMeta = {
    sit beside the exploded chip on the second screen. */
 export const hero = {
 	nav: [
-		// in page order; Process covers how a project runs and the ways to work together
-		{ label: 'Work', goto: 3 },
-		{ label: 'Process', goto: 5 },
-		{ label: 'FAQ', goto: 6, anchor: 'faq' }, // the FAQ sits under the packages
-		{ label: 'Contact', goto: 7 }
+		// in page order; `goto` is the screen's id, its label in lower case
+		// `href` instead: a link off the site, opened in a new tab
+		{ label: 'Work', goto: 'work' },
+		{ label: 'Process & FAQ', goto: 'process' }, // the two screens run together
+		{ label: 'Contact', goto: 'contact' },
+		{ label: 'About me', href: 'https://agnifico.vercel.app/' }
 	],
 	// Rendered as two lines; the second takes the accent.
 	headline: ['Agency-grade work.', 'Without the agency.'],
+	// Beside Start a project: the whole argument, now that the Why screen is off the home page.
+	agencies: { label: 'Why not an agency', href: '/agencies' },
 	/* "works from the whole map", not "holds every part": which parts
 	   of the circuit Agni owns, directs or brings a partner in for is
 	   still to be marked (see the board). */
@@ -429,7 +442,14 @@ export const board = {
 	// Over the resting board, as large as the page allows.
 	words: ['Integrated', 'Unified'],
 	// The button bottom right that opens the whole circuit, and closes it.
-	expand: { open: 'Open the full circuit', close: 'Close the full circuit' },
+	// `cta`/`shut`: the words on the button; open/close: its full name
+	// (which starts with those words, so voice control can say them)
+	expand: {
+		cta: 'See how I think',
+		shut: 'Close',
+		open: 'See how I think: open the full circuit',
+		close: 'Close the full circuit'
+	},
 	// Read out to screen readers when it opens.
 	keys: 'Arrow keys step through the parts. Escape closes.',
 	// The chip readout: what a part takes its values from.
@@ -454,59 +474,99 @@ export const board = {
 };
 
 /* ---- 05 · WORK ---------------------------------------------
-   `kind` drives the tag: concept work is always labelled as such.
-   Visuals: `image` wins; otherwise `preview` renders the live page
-   as a thumbnail; with neither, a labelled slot holds the space.
-   Drop screenshots into /static/images/work/ and set `image`.
+   `kind` is the tag on the tile and the card.
    `hidden: true` keeps an item out of the page (and out of the
    prerender crawl) without deleting it. */
 export const work = {
 	heading: 'Work',
-	// The carousel's arrows, read out to screen readers.
-	prev: 'Previous project',
-	next: 'Next project',
+	/* Websites come first, in the biggest boxes: each one is the live
+	   page, which scrolls through itself on hover and opens full-screen
+	   on a click. In threes: one big beside two stacked. `site` is the
+	   page in static/; point at its index.html, not the folder, so the
+	   prerender takes it for a file.
+	   REVIEW: the lines are placeholders until Agni's card.md lands. */
+	sites: [
+		{
+			kind: 'Landing page',
+			title: 'Lowlight',
+			type: 'A nighttime photo walk',
+			site: '/work/lowlight/index.html'
+		},
+		{
+			kind: 'Landing page',
+			title: 'Mist & Mill',
+			type: 'A coffee tasting room in Coorg',
+			site: '/branding-kit/site/index.html'
+		},
+		{
+			kind: 'Personal',
+			title: 'Manipal Archive',
+			type: 'An ode to my time in college',
+			site: '/work/manipal-archive/index.html'
+		}
+	],
+	// The full-screen view of a website.
+	view: { newTab: 'Open in a new tab', close: 'Close' },
 	items: [
+		/* `images`, in order: the first is the wall tile; the first three
+		   are the card's feature carousel; the rest fill the framed
+		   gallery below it. The wall runs in this order. */
 		{
-			kind: 'Concept',
-			title: 'Halden Physio',
-			type: 'Website and booking flow',
-			brief: 'A neighbourhood clinic losing patients to phone tag and a booking form nobody finishes.',
-			did: 'Brand, a five-section site, and a booking flow that goes from treatment to confirmed slot in four taps.',
-			hidden: true, // off for now: the prerender can't resolve /concepts/*/
-			links: [{ label: 'Open the prototype', href: '/concepts/halden/' }],
-			preview: '/concepts/halden/',
-			image: null,
-			wide: true
-		},
-		{
-			kind: 'Concept',
-			title: 'Mise',
-			type: 'Web app · onboarding and dashboard',
-			brief: 'A cloud kitchen running stock on a notebook and a WhatsApp group.',
-			did: 'Onboarding that builds the kitchen as you answer, then a dashboard for orders, stock alerts and the morning prep list.',
-			hidden: true, // off for now: the prerender can't resolve /concepts/*/
-			links: [{ label: 'Open the prototype', href: '/concepts/mise/' }],
-			preview: '/concepts/mise/#dashboard',
-			image: null,
-			wide: true
-		},
-		/* `images`: with three or more, the card shows the first large
-		   and the next two stacked beside it; with fewer, just the
-		   first. Order them for that. */
-		{
-			kind: 'Client',
-			title: 'GCC Conference on Energy Communication',
-			type: 'Event logo',
-			brief: 'An international conference, needing a mark that works on a lanyard and on a stage screen.',
-			did: 'The logo: a GCEC monogram over the full name.',
-			links: [
-				{
-					label: 'See it on Dribbble',
-					href: 'https://dribbble.com/shots/27290153-Event-Logos-5-GCC-Conference-on-Energy-Communication'
-				}
-			],
+			kind: 'Product',
+			title: 'Solve the Cube',
+			type: '3D learning site · live',
+			brief: "An interactive 3D guide that teaches anyone to solve the Rubik's Cube, one real cube at a time.",
+			did: 'Concept, information design, visual design and solvers, directed in fewer than ten prompts.',
+			links: [{ label: 'Open the guide', href: 'https://solve-the-cube-rho.vercel.app' }],
 			images: [
-				{ src: '/images/work/logos/gcc-energy.webp', alt: 'GCEC monogram over the words GCC Conference on Energy Communication.' }
+				{
+					src: '/images/work/cube/cube-home-poster.jpg',
+					alt: 'A glossy 3D Rubik\'s Cube floating between the two lines of the headline "Every scramble has a way home."'
+				},
+				{
+					src: '/images/work/cube/cube-notation-turn.jpg',
+					alt: 'The right face of the cube turning, with a curved arrow, a label, and the move "R" shown in a box beside the caption.'
+				},
+				{
+					src: '/images/work/cube/cube-finish-compare.jpg',
+					alt: "The solved cube beside a summary of moves per step and the same scramble's move count in Beginner, CFOP and ZZ."
+				},
+				{
+					src: '/images/work/cube/cube-anatomy-exploded.jpg',
+					alt: 'The cube exploded around its core, with an edge piece highlighted and labelled "Edge × 12".'
+				},
+				{
+					src: '/images/work/cube/cube-solve-guided-step.jpg',
+					alt: 'A guided step card for "White corners" next to the cube, with the step rail along the bottom.'
+				},
+				{
+					src: '/images/work/cube/cube-slow-motion-player.jpg',
+					alt: 'The slow-motion player replaying a step move by move, with the current move highlighted and a turn arrow on the cube.'
+				},
+				{
+					src: '/images/work/cube/cube-free-play.jpg',
+					alt: 'Free play mode with a scrambled cube, a move pad and an algorithm input.'
+				},
+				{
+					src: '/images/work/cube/cube-skin-macaron.jpg',
+					alt: 'The cube in a matte pastel skin, with the solved layers lit and the rest dimmed.'
+				},
+				{
+					src: '/images/work/cube/cube-mobile-notation.jpg',
+					alt: 'The notation chapter on a phone, with the cube, the current move and the caption stacked.'
+				},
+				{
+					src: '/images/work/cube/cube-mobile-anatomy.jpg',
+					alt: 'The exploded cube on a phone, highlighting the eight corners above a caption card.'
+				},
+				{
+					src: '/images/work/cube/cube-mobile-solve.jpg',
+					alt: 'A guided step on a phone, with the cube above the step card and the step rail.'
+				},
+				{
+					src: '/images/work/cube/cube-mobile-free-play.jpg',
+					alt: 'Free play on a phone, with the move history, algorithm input and move pad.'
+				}
 			]
 		},
 		{
@@ -651,6 +711,22 @@ export const work = {
 			]
 		},
 		{
+			kind: 'Client',
+			title: 'GCC Conference on Energy Communication',
+			type: 'Event logo',
+			brief: 'An international conference, needing a mark that works on a lanyard and on a stage screen.',
+			did: 'The logo: a GCEC monogram over the full name.',
+			links: [
+				{
+					label: 'See it on Dribbble',
+					href: 'https://dribbble.com/shots/27290153-Event-Logos-5-GCC-Conference-on-Energy-Communication'
+				}
+			],
+			images: [
+				{ src: '/images/work/logos/gcc-energy.webp', alt: 'GCEC monogram over the words GCC Conference on Energy Communication.' }
+			]
+		},
+		{
 			kind: 'Game',
 			title: 'Chessboard Battlefield',
 			type: 'Tactics game · playable',
@@ -675,9 +751,12 @@ export const work = {
    The page shows each one's name, who it is for and how long it
    takes. `includes`, `from` and `priceFallback` are not on the page
    any more; they are kept for the call. REVIEW all of it. */
+/* Since 2026-12-20 the packages have no screen of their own: "How a
+   project runs" shows each one's name and time under the step it
+   belongs to (`packs` on the steps below). `for` and `includes` are
+   kept here but not shown. */
 export const packages = {
-	// "Packages" stays only as the screen's id: on the page it reads as a price list.
-	heading: 'Ways to work together',
+	heading: 'Ways to work together', // not shown
 	items: [
 		{
 			name: 'Launch',
@@ -729,35 +808,26 @@ export const packages = {
 			from: null
 		}
 	],
-	priceFallback: 'Fixed quote after a 20-minute call',
-	// the smaller, fixed offer: a slim band under the four packages
-	miniKit: {
-		tag: 'New',
-		title: 'Get your custom mini branding kit',
-		line: 'A brand book, plus the rules and files your AI tools can follow.',
-		cta: 'See an example',
-		href: '/branding-kit/'
-	}
+	priceFallback: 'Fixed quote after a 20-minute call'
 };
 
-/* ---- 07 · PROCESS + ABOUT ---------------------------------- */
+/* ---- 07 · PROCESS (the packages sit inside the steps) ------- */
 export const process = {
 	heading: 'How a project runs',
 	steps: [
 		{ title: 'A 20-minute call', blurb: 'Free. What you need, and whether I’m the right fit.' },
 		{ title: 'A written proposal', blurb: 'Scope, timeline and a fixed price in two working days.' },
-		{ title: 'Design, then build', blurb: 'A live preview link from the first week.' },
-		{ title: 'Launch and handover', blurb: 'The code, domain and accounts are yours, with notes.' }
-	],
-	about: {
-		heading: 'Who is behind it',
-		photo: null, // REVIEW: a real photo does more here than anything else on the page
-		body: [
-			'I am Agni. I spent four years at Juniper Networks building internal AI tools, including a language model for network engineers.',
-			'Before that I studied computer engineering at MIT Manipal and edited the student paper, MTTN, with 150 writers, artists and photographers. Junesforge is where both halves meet.'
-		],
-		link: { label: 'More about me on Agnifico', href: '' } // REVIEW: Agnifico URL
-	}
+		{
+			title: 'Design, then build',
+			blurb: 'A live preview link from the first week.',
+			packs: ['Launch', 'Brand + Site', 'Web app'] // names from `packages`
+		},
+		{
+			title: 'Launch and handover',
+			blurb: 'The code, domain and accounts are yours, with notes.',
+			packs: ['Care']
+		}
+	]
 };
 
 /* ---- WHY (screen 06) ----------------------------------------
@@ -792,10 +862,21 @@ export const why = {
 	more: { label: 'Read the whole argument', href: '/agencies' }
 };
 
-/* ---- 07 · PACKAGES + FAQ (one screen) ----------------------- */
+/* ---- 08 · QUESTIONS (with who is behind it) ----------------- */
 export const faq = {
 	heading: 'Questions',
 	lede: 'Anything else, ask me directly.',
+	// "Who is behind it", now a signature under the Email me button.
+	// REVIEW: Agni will go over all the wording later.
+	who: {
+		label: 'Who is behind it',
+		photo: null, // REVIEW: a real photo does more here than anything else on the page
+		body: [
+			'I am Agni. I spent four years at Juniper Networks building internal AI tools, including a language model for network engineers.',
+			'Before that I studied computer engineering at MIT Manipal and edited the student media body, MTTN, with 150 writers, artists and photographers.'
+		],
+		link: { label: 'More about me on Agnifico', href: 'https://agnifico.vercel.app/' }
+	},
 	items: [
 		{
 			q: 'Should I hire an agency instead?',
@@ -806,20 +887,12 @@ export const faq = {
 			a: 'It depends on the pages, the features and whether you need a brand first. After a short call you get a fixed quote in writing, and that is the price.'
 		},
 		{
-			q: 'How long will it take?',
-			a: 'A Launch site usually takes two to three weeks, a brand and site four to six. Web apps are scoped individually. You will have a date before we start.'
-		},
-		{
 			q: 'I do not have my content ready. Is that a problem?',
 			a: 'No. Most clients do not. I help write and structure the copy, and I can source or create the imagery.'
 		},
 		{
 			q: 'What do you build with?',
 			a: 'A modern web stack: SvelteKit or React, three.js when something needs to be 3D, and a simple editor if you want to update content yourself.'
-		},
-		{
-			q: 'Will I own the site?',
-			a: 'Yes. The code, the domain and the hosting account are in your name from day one.'
 		},
 		{
 			q: 'What happens after launch?',

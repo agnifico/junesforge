@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lowlight</title>
+<link rel="preload" as="image" href="images/hero.webp" imagesrcset="images/hero-1200.webp 1200w, images/hero.webp 2000w" imagesizes="100vw">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;1,6..96,400&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0B0B}
+a{color:#E9E7E1}a:hover{color:#FFFFFF}
+.grain{background-image:url(images/grain.png);background-size:200px 200px}
+.rules{background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,transparent 1px 120px)}
+.ph{transition:filter .7s ease}
+.bw .ph{filter:grayscale(1) contrast(1.12) brightness(.92)}
+.bw .ph:hover{filter:none}
+@property --r{syntax:'<length>';inherits:true;initial-value:0px}
+.lenshost{--x:50%;--y:50%;transition:--r .35s ease}
+.lens{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:68% 50%;filter:grayscale(1) contrast(1.5) brightness(.72);-webkit-mask-image:radial-gradient(circle at var(--x) var(--y),#000 calc(var(--r) * .55),transparent var(--r));mask-image:radial-gradient(circle at var(--x) var(--y),#000 calc(var(--r) * .55),transparent var(--r));pointer-events:none}
+.um-ready .unmask{clip-path:inset(100% 0 0 0);transform:translateY(40px);transition:clip-path 1.3s cubic-bezier(.7,0,.2,1),transform 1.3s cubic-bezier(.2,.7,.2,1),filter .7s ease}
+.um-ready .unmask.in{clip-path:inset(0 0 0 0);transform:none}
+@media (prefers-reduced-motion:reduce){.lenshost{transition:none}}
+@media (hover:none){.lens{display:none}}
+@media (max-width:760px){.g12>*{grid-column:1 / -1 !important;padding-top:0 !important}}
+</style>
+</head>
+<body>
+<div class="bw" style="position: relative; overflow: hidden; background: #0B0B0B; color: #E9E7E1; font-family: 'Space Mono', monospace">
+<section class="lenshost" style="position: relative; min-height: 640px; overflow: hidden; background: #0B0B0B">
+<img fetchpriority="high" decoding="async" src="images/hero.webp" srcset="images/hero-1200.webp 1200w, images/hero.webp 2000w" sizes="100vw" width="2000" height="1125" alt="A walker leaning out of a car window, hair in the wind, a quiet street behind" style="width: 100%; height: auto; aspect-ratio: 16 / 9; min-height: 640px; object-fit: cover; object-position: 68% 50%; display: block">
+<img class="lens" aria-hidden="true" decoding="async" src="images/hero.webp" alt="">
+<div style="position: absolute; inset: 0; background: linear-gradient(90deg, rgba(11,11,11,.72) 0%, rgba(11,11,11,.25) 38%, rgba(11,11,11,0) 58%), linear-gradient(180deg, rgba(11,11,11,.55) 0%, rgba(11,11,11,0) 22%, rgba(11,11,11,0) 70%, rgba(11,11,11,.7) 100%); pointer-events: none"></div>
+<header style="position: absolute; top: 0; left: 0; right: 0; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding: 22px clamp(20px, 4.5vw, 64px); font-size: 11px; letter-spacing: .18em; text-transform: uppercase">
+<span>Issue 03 · Bengaluru</span>
+<nav style="display: flex; flex-wrap: wrap; gap: 28px; align-items: center">
+<a href="#walk" style="text-decoration: none">The night</a>
+<a href="#next" style="text-decoration: none">Next walk</a>
+<a href="#next" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 1px solid #E9E7E1; text-decoration: none">Join issue 04</a>
+</nav>
+</header>
+<h1 style="position: absolute; left: clamp(20px, 4.5vw, 64px); top: clamp(96px, 9vw, 132px); margin: 0; font-family: 'Bodoni Moda', serif; font-weight: 400; font-size: clamp(80px, 13vw, 200px); line-height: .82; letter-spacing: -.03em; pointer-events: none">Lowlight</h1>
+<div style="position: absolute; left: clamp(20px, 4.5vw, 64px); bottom: clamp(32px, 4vw, 56px); max-width: 420px; pointer-events: none">
+<p style="margin: 0; font-family: 'Bodoni Moda', serif; font-style: italic; font-size: clamp(24px, 2.4vw, 34px); line-height: 1.2">The city, after dark, in good company.</p>
+<p style="margin: 16px 0 0; font-size: 12px; line-height: 1.8; letter-spacing: .1em; text-transform: uppercase; color: #C9C7C1">A night photo walk · Issue 03 · 22:00 to 02:00</p>
+</div>
+</section>
+<section id="walk" class="grain" style="position: relative; background-color: #111110; padding: 112px clamp(20px, 4.5vw, 64px) 128px; border-top: 1px solid rgba(233,231,225,.16)">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 72px">
+<h2 style="margin: 0; font-family: 'Bodoni Moda', serif; font-weight: 400; font-style: italic; font-size: clamp(48px, 6vw, 88px); line-height: .95">The night, in order</h2>
+<p style="margin: 0; font-size: 12px; line-height: 1.8; letter-spacing: .1em; color: #C9C7C1">[NUMBER] walkers · [NUMBER] km · one flash each</p>
+</div>
+<div class="g12" style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 96px 16px; align-items: start">
+<figure style="grid-column: 1 / span 5; margin: 0; padding-top: 0px">
+<img class="ph unmask" loading="lazy" decoding="async" src="images/tech-park-road.webp" width="750" height="1000" alt="A walker in a leather jacket and tie breathing out smoke on an empty road" style="width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; display: block">
+<figcaption style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #C9C7C1"><span>01 · Tech park road</span><span>22:14</span></figcaption>
+</figure>
+<figure style="grid-column: 7 / span 5; margin: 0; padding-top: 140px">
+<img class="ph unmask" loading="lazy" decoding="async" src="images/poster-wall.webp" width="750" height="1000" alt="A walker leaning on a poster-covered wall under a red lantern" style="width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; display: block">
+<figcaption style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #C9C7C1"><span>02 · Poster wall</span><span>22:30</span></figcaption>
+</figure>
+<figure style="grid-column: 2 / span 5; margin: 0; padding-top: 140px">
+<img class="ph unmask" loading="lazy" decoding="async" src="images/flyover.webp" srcset="images/flyover-640.webp 640w, images/flyover.webp 1050w" sizes="(max-width: 760px) 92vw, 40vw" width="750" height="1000" alt="A walker in a leather jacket leaning on a flyover railing" style="width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; display: block">
+<figcaption style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #C9C7C1"><span>03 · The flyover</span><span>22:47</span></figcaption>
+</figure>
+<figure style="grid-column: 8 / span 5; margin: 0; padding-top: 0px">
+<img class="ph unmask" loading="lazy" decoding="async" src="images/same-railing.webp" srcset="images/same-railing-640.webp 640w, images/same-railing.webp 1050w" sizes="(max-width: 760px) 92vw, 40vw" width="750" height="1000" alt="The same walker, jacket off, head tipped back above the traffic" style="width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; display: block">
+<figcaption style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #C9C7C1"><span>04 · Same railing</span><span>22:55</span></figcaption>
+</figure>
+<figure style="grid-column: 1 / span 5; margin: 0; padding-top: 0px">
+<img class="ph unmask" loading="lazy" decoding="async" src="images/crossing.webp" width="750" height="1000" alt="A walker on a zebra crossing at night" style="width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; display: block">
+<figcaption style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #C9C7C1"><span>05 · The crossing</span><span>23:20</span></figcaption>
+</figure>
+<figure style="grid-column: 7 / span 5; margin: 0; padding-top: 140px">
+<img class="ph unmask" loading="lazy" decoding="async" src="images/neon-wall.webp" width="750" height="1000" alt="A walker smoking beside a neon-lit wall" style="width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; display: block">
+<figcaption style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #C9C7C1"><span>06 · Neon wall</span><span>23:42</span></figcaption>
+</figure>
+<figure style="grid-column: 2 / span 5; margin: 0; padding-top: 140px">
+<img class="ph unmask" loading="lazy" decoding="async" src="images/tunnel.webp" width="750" height="1000" alt="A walker leaning out of a car window in a graffiti tunnel" style="width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; display: block">
+<figcaption style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #C9C7C1"><span>07 · The tunnel</span><span>00:05</span></figcaption>
+</figure>
+<figure style="grid-column: 8 / span 5; margin: 0; padding-top: 0px">
+<img class="ph unmask" loading="lazy" decoding="async" src="images/red-door.webp" width="750" height="1000" alt="A walker lounging in an open car door under red light" style="width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; display: block">
+<figcaption style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #C9C7C1"><span>08 · Red door</span><span>00:24</span></figcaption>
+</figure>
+<figure style="grid-column: 1 / span 5; margin: 0; padding-top: 0px">
+<img class="ph unmask" loading="lazy" decoding="async" src="images/side-mirror.webp" width="750" height="1000" alt="A face caught in a car side mirror" style="width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; display: block">
+<figcaption style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #C9C7C1"><span>09 · Side mirror</span><span>00:31</span></figcaption>
+</figure>
+<figure style="grid-column: 7 / span 5; margin: 0; padding-top: 140px">
+<img class="ph unmask" loading="lazy" decoding="async" src="images/market-street.webp" width="750" height="1000" alt="Two walkers strolling down a market street" style="width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; display: block">
+<figcaption style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #C9C7C1"><span>10 · Market street</span><span>00:58</span></figcaption>
+</figure>
+<figure style="grid-column: 2 / span 5; margin: 0; padding-top: 140px">
+<img class="ph unmask" loading="lazy" decoding="async" src="images/back-lane.webp" width="750" height="1000" alt="A walker smoking under a green lamp in a back lane" style="width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; display: block">
+<figcaption style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #C9C7C1"><span>11 · Back lane</span><span>01:20</span></figcaption>
+</figure>
+<figure style="grid-column: 8 / span 5; margin: 0; padding-top: 0px">
+<img class="ph unmask" loading="lazy" decoding="async" src="images/parked.webp" width="750" height="1000" alt="Two walkers by an old motorbike" style="width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; display: block">
+<figcaption style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #C9C7C1"><span>12 · Parked</span><span>01:37</span></figcaption>
+</figure>
+<figure style="grid-column: 2 / span 5; margin: 0; padding-top: 0px">
+<img class="ph unmask" loading="lazy" decoding="async" src="images/chai.webp" width="750" height="1000" alt="A walker in a sweater at a chai stall" style="width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; display: block">
+<figcaption style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #C9C7C1"><span>13 · Chai, last stop</span><span>02:00</span></figcaption>
+</figure>
+<div style="grid-column: 8 / span 4; align-self: center">
+<p style="margin: 0; font-family: 'Bodoni Moda', serif; font-style: italic; font-size: clamp(30px, 3vw, 44px); line-height: 1.2">“[A short line from a walker about the night.]”</p>
+<p style="margin: 20px 0 0; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #C9C7C1">[Name], issue 03</p>
+</div>
+</div>
+</section>
+<section id="next" class="rules" style="padding: 112px clamp(20px, 4.5vw, 64px); border-top: 1px solid rgba(233,231,225,.16)">
+<figure style="margin: 0 auto; max-width: 1120px">
+<img class="ph unmask" loading="lazy" decoding="async" src="images/group.webp" srcset="images/group-900.webp 900w, images/group.webp 1600w" sizes="(max-width: 1180px) 92vw, 1120px" width="1600" height="900" alt="Everyone from issue 03 together with their cameras" style="width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; object-position: 50% 40%; display: block">
+<figcaption style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #C9C7C1"><span>Everyone, issue 03</span><span>02:10</span></figcaption>
+</figure>
+<div style="max-width: 1120px; margin: 72px auto 0; display: flex; flex-wrap: wrap; gap: 32px 48px; align-items: flex-end; justify-content: space-between">
+<h2 style="margin: 0; font-family: 'Bodoni Moda', serif; font-weight: 400; font-size: clamp(56px, 7vw, 104px); line-height: .9">Issue 04,<br><span style="font-style: italic">[date]</span></h2>
+<div style="display: flex; flex-direction: column; gap: 20px; max-width: 340px">
+<p style="margin: 0; font-size: 13px; line-height: 1.8; color: #C9C7C1">Meet at [MEET POINT], 22:00. Bring a camera, any camera.</p>
+<a href="#next" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 52px; padding: 0 26px; background: #E9E7E1; color: #0B0B0B; font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; text-decoration: none">Save a spot</a>
+</div>
+</div>
+</section>
+<footer style="display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: center; padding: 28px clamp(20px, 4.5vw, 64px); border-top: 1px solid rgba(233,231,225,.16); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: #C9C7C1">
+<span style="font-family: 'Bodoni Moda', serif; font-size: 24px; letter-spacing: -.01em; text-transform: none; color: #E9E7E1">Lowlight</span>
+<span>[@HANDLE] · Bengaluru</span>
+</footer>
+</div>
+<script>
+(function(){
+var host=document.querySelector('.lenshost');
+if(host){
+host.addEventListener('mousemove',function(e){var r=host.getBoundingClientRect();host.style.setProperty('--x',(e.clientX-r.left)+'px');host.style.setProperty('--y',(e.clientY-r.top)+'px');host.style.setProperty('--r','260px');});
+host.addEventListener('mouseleave',function(){host.style.setProperty('--r','0px');});
+}
+if(!('IntersectionObserver' in window))return;
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+var imgs=document.querySelectorAll('.unmask');if(!imgs.length)return;
+document.documentElement.classList.add('um-ready');
+var io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}});},{threshold:0.15});
+imgs.forEach(function(el){io.observe(el);});
+})();
+</script>
+</body>
+</html>

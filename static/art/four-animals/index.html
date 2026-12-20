@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Four animals in ASCII</title>
+<meta name="robots" content="noindex">
+<!-- Agni's "Four animals in ASCII" (the original is in extras/Four animals in ASCII/),
+     cut down to fill the Code panel's side on the home page: no landscape pictures,
+     no title card, no scrolling. The four animals loop on their own (badger, snake,
+     eagle, lion, and the lion dissolves back into the badger), and the loop stops
+     while the page is off screen. With reduced motion it holds still on the badger. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* Transparent, so the page that frames it shows through. The
+   color-scheme must match the framing page's (dark, in app.html):
+   when they differ the browser paints the frame opaque white. */
+:root{color-scheme:dark;--bg:transparent;--ink:#e9eef2;--dim:#7d8790;--acc:#86e1ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink)}
+body{font:15px/1.4 "Archivo",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;z-index:1;display:block}
+.cap{position:fixed;left:clamp(18px,4vw,48px);bottom:clamp(20px,5vh,44px);z-index:3;margin:0;font-size:15px;color:var(--ink);opacity:0;display:flex;align-items:center;gap:10px}
+.cap{display:none} /* the animal's name: dropped on the home page, for quiet */
+.cap::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--acc)}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Animated ASCII art: a badger, a snake, an eagle and a lion, one after another" role="img"></canvas>
+<p class="cap" id="cap"></p>
+<script>
+{
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+const mk=()=>{const c=document.createElement('canvas');return[c,c.getContext('2d',{willReadFrequently:true})]};
+const [cA,gA]=mk(),[cB,gB]=mk();
+const cap=document.getElementById('cap');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const RAMP=' .·:-=+*o#%@',SCR='<>/\\|{}[]#%&*+=?!01';
+const COL=['#56606a','#a9b3bc','#eef2f5'],ACC='#86e1ff';
+let W,H,dpr,fs,cw,ch,cols,rows,S,rnd,fur,V,A,T,mix;
+
+function size(){
+  W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);
+  cv.width=W*dpr|0;cv.height=H*dpr|0;
+  fs=Math.round(Math.max(9,Math.min(14,W/118)));
+  cx.setTransform(dpr,0,0,dpr,0,0);
+  cx.font=`${fs}px "JetBrains Mono",ui-monospace,monospace`;cx.textBaseline='top';
+  cw=cx.measureText('M').width;ch=Math.round(fs*1.2);
+  cols=Math.ceil(W/cw);rows=Math.ceil(H/ch);
+  cA.width=cB.width=cols;cA.height=cB.height=rows;
+  S=Math.min(W*(W<700?.4:.31),H*.4);
+  const n=cols*rows;rnd=new Float32Array(n);fur=new Float32Array(n);
+  for(let i=0;i<n;i++){rnd[i]=Math.random();fur[i]=.82+.18*Math.random()}
+  V=new Float32Array(n);A=new Uint8Array(n);T=new Float32Array(n);mix=new Float32Array(n);
+}
+
+const sh=v=>{v=Math.max(0,Math.min(1,v))*255|0;return`rgb(${v},${v},${v})`};
+const ac=v=>`rgb(0,0,${Math.max(0,Math.min(1,v))*255|0})`;
+function el(g,x,y,rx,ry,r,v){g.beginPath();g.ellipse(x,y,rx,ry,r,0,7);g.fillStyle=v;g.fill()}
+function leg(g,x,y,ph,L,w,v,back){
+  const a=Math.sin(ph)*.75,bend=(.55+.45*Math.cos(ph))*.9*(back?1:-1),b=a+bend;
+  const kx=x+Math.sin(a)*L*.55,ky=y+Math.cos(a)*L*.55,fx=kx+Math.sin(b)*L*.5,fy=ky+Math.cos(b)*L*.5;
+  g.strokeStyle=v;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';
+  g.beginPath();g.moveTo(x,y);g.lineTo(kx,ky);g.lineTo(fx,fy);g.stroke();
+}
+function ground(g,t,y,sp){g.fillStyle=sh(.3);for(let i=0;i<14;i++){const x=((i*.31-t*sp)%3.2+3.2)%3.2-1.6;g.fillRect(x,y,.1+.06*(i%3),.028)}}
+
+const scenes=[
+  ()=>{},
+  function badger(g,t,k){
+    const ph=t*9;g.translate((k-.5)*.3,Math.sin(ph*2)*.025);
+    ground(g,t,.44,1.6);
+    leg(g,.3,.1,ph+.7,.3,.1,sh(.3));leg(g,-.4,.08,ph+Math.PI+.7,.3,.11,sh(.3),1);
+    el(g,-.7,-.05,.11,.05,-.35+Math.sin(ph)*.25,sh(.78));
+    el(g,-.05,0,.6,.24,-.04,sh(.58));
+    el(g,-.15,-.07,.46,.18,0,sh(.7));
+    el(g,0,.14,.42,.09,0,sh(.36));
+    leg(g,.34,.12,ph,.3,.11,sh(.46));leg(g,-.36,.1,ph+Math.PI,.3,.12,sh(.46),1);
+    g.save();g.translate(.48,-.04);g.rotate(.12+Math.sin(ph*2)*.04);
+    g.beginPath();g.moveTo(-.1,-.17);g.quadraticCurveTo(.25,-.17,.44,.02);g.quadraticCurveTo(.45,.08,.37,.09);g.quadraticCurveTo(.12,.17,-.1,.15);g.closePath();g.fillStyle=sh(.96);g.fill();
+    g.beginPath();g.moveTo(-.04,-.1);g.quadraticCurveTo(.2,-.09,.38,.03);g.lineTo(.35,.065);g.quadraticCurveTo(.18,.03,-.04,.05);g.closePath();g.fillStyle=sh(.16);g.fill();
+    el(g,.42,.05,.04,.035,0,sh(.32));
+    el(g,.12,-.035,.022,.022,0,ac(1));
+    el(g,-.02,-.16,.055,.04,0,sh(.9));
+    g.restore();
+  },
+  function snake(g,t,k){
+    g.translate((k-.5)*.25,.03);
+    const N=120,P=[];
+    for(let i=0;i<=N;i++){const s=i/N;P.push([-1.05+s*1.9,.17*Math.sin(s*10.5-t*4.2)*(1-.6*s**3),s])}
+    for(const [x,y,s] of P){
+      const r=.012+.07*s**.55*(s>.9?.85:1),band=Math.sin(s*46)>.25;
+      el(g,x,y,r,r,0,sh(band?.86:.5));
+    }
+    const [hx,hy]=P[N],[px,py]=P[N-3],a=Math.atan2(hy-py,hx-px);
+    g.save();g.translate(hx,hy);g.rotate(a);
+    if(Math.sin(t*3.1)>.55){g.strokeStyle=sh(.85);g.lineWidth=.02;g.lineCap='round';g.beginPath();g.moveTo(.15,0);g.lineTo(.28,0);g.lineTo(.34,-.035);g.moveTo(.28,0);g.lineTo(.34,.035);g.stroke()}
+    el(g,.05,0,.14,.09,0,sh(.82));
+    el(g,.13,0,.06,.055,0,sh(.92));
+    el(g,.08,-.042,.022,.02,0,ac(1));
+    g.restore();
+  },
+  function eagle(g,t,k){
+    const f=Math.sin(t*3.3);g.translate(0,-f*.05+(k-.5)*-.12);
+    for(const sd of[-1,1]){
+      const P0=[.08*sd,-.14],P1=[.55*sd,-.3-f*.3],P2=[1.18*sd,-.08-f*.62];
+      const L=s=>{const u=1-s;return[u*u*P0[0]+2*u*s*P1[0]+s*s*P2[0],u*u*P0[1]+2*u*s*P1[1]+s*s*P2[1]]};
+      const wing=(dep,v)=>{const N=26;g.beginPath();
+        for(let i=0;i<=N;i++){const p=L(i/N);i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])}
+        for(let i=N;i>=0;i--){const s=i/N,p=L(s);let d=dep(s);g.lineTo(p[0]-sd*.05*s,p[1]+d)}
+        g.closePath();g.fillStyle=sh(v);g.fill()};
+      wing(s=>.34*(1-s*.72)+(s>.55?(s*26%2<1?.09:-.02)*(s-.4)*2:0),.52);
+      wing(s=>.14*(1-s*.8),.8);
+    }
+    g.beginPath();g.moveTo(-.07,.3);g.lineTo(-.17,.64);g.quadraticCurveTo(0,.7,.17,.64);g.lineTo(.07,.3);g.closePath();g.fillStyle=sh(.93);g.fill();
+    el(g,0,.08,.15,.3,0,sh(.5));
+    g.strokeStyle=sh(.75);g.lineWidth=.03;g.lineCap='round';g.beginPath();g.moveTo(-.05,.33);g.lineTo(-.07,.43);g.moveTo(.05,.33);g.lineTo(.07,.43);g.stroke();
+    el(g,0,-.3,.12,.13,0,sh(.97));
+    g.beginPath();g.moveTo(.06,-.33);g.quadraticCurveTo(.21,-.34,.2,-.24);g.quadraticCurveTo(.15,-.27,.06,-.25);g.closePath();g.fillStyle=sh(.72);g.fill();
+    el(g,.045,-.33,.022,.022,0,ac(1));
+  },
+  function lion(g,t,k){
+    const ph=t*7;g.translate((k-.5)*.3-.08,Math.sin(ph*2)*.02);
+    ground(g,t,.5,1.9);
+    leg(g,.3,.1,ph+.7,.4,.1,sh(.36));leg(g,-.42,.08,ph+Math.PI+.7,.4,.11,sh(.36),1);
+    const sw=Math.sin(t*2.4);
+    g.strokeStyle=sh(.6);g.lineWidth=.04;g.lineCap='round';g.beginPath();g.moveTo(-.62,-.06);g.quadraticCurveTo(-.92,-.06+sw*.06,-1,-.3+sw*.1);g.stroke();
+    {const x=-1,y=-.3+sw*.1;g.beginPath();for(let i=0;i<14;i++){const a=i/14*6.283,r=i%2?.045:.075;g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}g.fillStyle=sh(.86);g.fill()}
+    el(g,-.05,0,.62,.22,-.03,sh(.62));
+    el(g,-.46,0,.21,.2,0,sh(.68));
+    leg(g,.34,.12,ph,.4,.11,sh(.54));leg(g,-.38,.1,ph+Math.PI,.4,.12,sh(.54),1);
+    const mx=.47,my=-.14;
+    for(const [R,v] of[[.36,.74],[.27,.9]]){g.beginPath();for(let i=0;i<34;i++){const a=i/34*6.283,r=R*(i%2?.86:1.08)+Math.sin(a*5+t*3)*.02;g.lineTo(mx+Math.cos(a)*r,my+Math.sin(a)*r*1.05)}g.closePath();g.fillStyle=sh(v);g.fill()}
+    el(g,.63,-.1,.16,.19,.15,sh(.52));
+    el(g,.77,-.01,.09,.08,0,sh(.86));
+    el(g,.84,-.055,.03,.025,0,sh(.22));
+    el(g,.67,-.17,.022,.02,0,ac(1));
+  }
+];
+// Where each scene holds still, in the original's scroll units (one unit = one screen).
+const holds=[[0,.6],[1.2,2],[2.6,3.4],[4,4.8],[5.4,6.2]];
+const names=['','badger','snake','eagle','lion'];
+
+/* The loop runs the same units on a clock: from the badger's hold to the
+   end of the lion's, then a dissolve as long as the others back into the
+   badger. At .16 units a second each animal holds for 5 s, each dissolve
+   takes about 4, and one round is 35 s. */
+const START=holds[1][0],GAP=holds[2][0]-holds[1][1],END=holds[4][1]+GAP,SPAN=END-START,SPEED=.16;
+
+function draw(g,i,t,u){
+  g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.fillStyle='#000';g.fillRect(0,0,cols,rows);
+  g.setTransform(1/cw,0,0,1/ch,0,0);
+  const [h0,h1]=holds[i],k=Math.max(-.8,Math.min(1.8,(u-h0)/(h1-h0)));
+  g.save();g.translate(W/2,H*.47);g.scale(S,S);scenes[i](g,t,k);g.restore();
+  g.setTransform(1/cw,0,0,1/ch,0,0);g.globalCompositeOperation='multiply';
+  const lg=g.createLinearGradient(0,H*.2,0,H*.8);lg.addColorStop(0,'#fff');lg.addColorStop(1,'#8a8a8a');g.fillStyle=lg;g.fillRect(0,0,W,H);
+  g.globalCompositeOperation='source-over';
+  return g.getImageData(0,0,cols,rows).data;
+}
+// [the scene going, the scene coming, how far between them]
+function state(u){
+  for(let i=1;i<holds.length;i++){const[a,b]=holds[i];if(u<=b){if(u>=a)return[i,i,0];const pa=holds[i-1][1];return[i-1,i,(u-pa)/(a-pa)]}}
+  return[4,1,(u-holds[4][1])/GAP]; // past the lion: into the badger
+}
+const ss=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
+const hash=(i,s)=>{const x=Math.sin(i*12.9898+s*78.233)*43758.5453;return x-Math.floor(x)};
+
+let clock=0,last=null,raf=0,on=false,lastCap='';
+const rowsBuf=[[],[],[],[]];
+function frame(now){
+  if(!still){
+    raf=requestAnimationFrame(frame);
+    // a long gap (a hidden tab) counts as one frame, so it picks up where it stopped
+    if(last!==null)clock+=Math.min(.1,(now-last)/1000);
+    last=now;
+  }
+  const t=still?2:clock;
+  const us=still?1.6:START+(clock*SPEED)%SPAN;
+  let[a,b,p]=state(us);p=ss(0,1,p);
+  // the badger coming round again is placed as it was at the start of the loop
+  const ub=a===4&&b===1?us-SPAN:us;
+  const n=cols*rows,dA=draw(gA,a,t,us),dB=p>0&&b!==a?draw(gB,b,t,ub):null;
+  for(let i=0,c=0;i<n;i++,c++){
+    if(c===cols)c=0;
+    let va=Math.max(dA[i*4],dA[i*4+2])/255,aa=dA[i*4+2]>dA[i*4]+60,s=0;
+    if(dB){
+      const vb=Math.max(dB[i*4],dB[i*4+2])/255,ab=dB[i*4+2]>dB[i*4]+60;
+      s=ss(0,1,(p-(rnd[i]*.35+c/cols*.3))/.35);
+      va=va*(1-s)+vb*s;aa=s<.5?aa:ab;
+    }
+    V[i]=va;A[i]=aa?1:0;mix[i]=s;
+  }
+  cx.clearRect(0,0,W,H);
+  const step=Math.floor(t*14),L=RAMP.length-1;
+  for(let r=0;r<rows;r++){
+    for(const R of rowsBuf){R.length=cols;R.fill(' ')}
+    for(let c=0;c<cols;c++){
+      const i=r*cols+c,v=V[i];if(v<.05)continue;
+      const m=mix[i],mid=1-Math.abs(2*m-1);
+      if(dB&&mid>0&&!still&&hash(i,step)<mid*.55){rowsBuf[3][c]=SCR[(hash(i,step+7)*SCR.length)|0];continue}
+      if(A[i]){rowsBuf[3][c]=v>.5?'@':'o';continue}
+      const vl=c>0?V[i-1]:0,vr=c<cols-1?V[i+1]:0,vu=r>0?V[i-cols]:0,vd=r<rows-1?V[i+cols]:0;
+      const gx=(vr-vl)/cw,gy=(vd-vu)/ch,mg=Math.hypot(gx*cw,gy*ch);
+      if(mg>.55&&Math.min(vl,vr,vu,vd)<.08){
+        let ang=Math.atan2(-gx,-gy)*57.3;ang=((ang%180)+180)%180;
+        rowsBuf[2][c]=ang<22.5||ang>=157.5?'-':ang<67.5?'/':ang<112.5?'|':'\\';continue;
+      }
+      const f=v*fur[i];rowsBuf[f<.36?0:f<.66?1:2][c]=RAMP[Math.max(1,Math.round(f*L))];
+    }
+    const y=r*ch;
+    for(let k=0;k<3;k++){cx.fillStyle=COL[k];cx.fillText(rowsBuf[k].join(''),0,y)}
+    cx.fillStyle=ACC;cx.fillText(rowsBuf[3].join(''),0,y);
+  }
+  const dom=p<.5?a:b,o=dom===a?1-p*2:p*2-1,nm=names[dom];
+  if(nm!==lastCap){cap.textContent=nm;lastCap=nm}
+  cap.style.opacity=nm?Math.max(0,o):0;
+}
+
+// Runs only while it's on screen (in an iframe, while the iframe is in view).
+function start(){if(on)return;on=true;last=null;document.documentElement.classList.remove('paused');raf=requestAnimationFrame(frame)}
+function stop(){on=false;cancelAnimationFrame(raf);document.documentElement.classList.add('paused')}
+function resize(){size();if(still&&on)frame()}
+
+size();
+addEventListener('resize',()=>{if(innerWidth!==W||innerHeight!==H)resize()});
+document.fonts.load('14px "JetBrains Mono"').then(resize).catch(()=>{});
+if('IntersectionObserver' in window)new IntersectionObserver(([e])=>e.isIntersecting?start():stop()).observe(document.documentElement);
+else start();
+}
+</script>
+</body>
+</html>

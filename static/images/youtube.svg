@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn to match the other contact icons: 24px grid, 2px #33363F stroke. -->
+<svg width="800px" height="800px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect x="2" y="5" width="20" height="14" rx="4" stroke="#33363F" stroke-width="2"/>
+<path d="M10 9.2V14.8L15 12L10 9.2Z" fill="#33363F" stroke="#33363F" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>

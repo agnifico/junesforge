@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manipal archive</title>
+<meta name="claude:search" content="An illustrated archive page of flat vector drawings from college years in Manipal: place badges, a 3D glass display box with sunglasses that tilts with the pointer, city posters as perforated postage stamps, a handheld console, a bag of everyday things and fest logos. Pixel-art landscape banners of beaches, hills and mountains divide the sections, and pieces animate in as you scroll. Colourful, nostalgic scrapbook or travel-patch collection.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Graduate&family=DM+Sans:opsz,wght@9..40,400;9..40,600&family=Silkscreen&family=Permanent+Marker&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+:root{
+ --cream:#fbf3df;--plum:#3d1f2e;--ink:#14223f;
+ --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ink);color:var(--cream);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+img{display:block;max-width:100%;height:auto}
+h1,h2{font-family:Graduate,Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+h2{font-size:clamp(32px,5vw,48px);text-align:center;margin-bottom:56px}
+h3{font:600 17px/1.3 "DM Sans",sans-serif;margin:0 0 28px;text-align:center;opacity:.8}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px;position:relative;z-index:1}
+figure{margin:0}
+figcaption{font-size:14px;text-align:center;margin-top:14px;opacity:.85}
+
+/* film grain on every section, so no colour field reads flat */
+section{padding:104px 0 128px;position:relative;isolation:isolate}
+section::after{content:"";position:absolute;inset:0;background:var(--grain);opacity:.16;mix-blend-mode:overlay;pointer-events:none;z-index:0}
+
+/* pixel banners: his generated art, trimmed to the area the page shows */
+.px{position:relative;margin:0;line-height:0;overflow:hidden}
+.px img{width:100%;height:auto;display:block;object-fit:cover;object-position:50% 50%}
+.px.band img{aspect-ratio:4/1;min-height:150px}
+.px video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;opacity:0;transition:opacity .8s ease}
+.px video.on{opacity:1}
+.chip{z-index:1;position:absolute;right:16px;bottom:14px;font:12px/1 Silkscreen,monospace;color:#fff;background:rgba(10,25,45,.55);padding:7px 9px 6px;border-radius:3px}
+
+/* hero */
+.hero{position:relative}
+.hero .px img{aspect-ratio:1280/584;min-height:440px;max-height:90vh;object-position:60% 100%}
+.hero .px video{object-position:60% 100%}
+.hero-text{position:absolute;inset:0;padding:clamp(24px,5vw,64px) clamp(20px,5vw,72px);pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;
+ background:radial-gradient(ellipse 55% 60% at 0% 0%,rgba(6,45,62,.5),transparent 70%),radial-gradient(ellipse 45% 50% at 100% 100%,rgba(6,45,62,.55),transparent 70%)}
+.hero h1,.hero p{color:#fffdf3;margin:0}
+.hero .intro{--h1:clamp(58px,12.5vw,152px)}
+.hero h1{font-size:var(--h1);margin-left:-.055em;letter-spacing:.01em;color:#fffdf3;text-shadow:2px 2px 0 #ffd166,4px 4px 0 #ffb347,6px 6px 0 #f0743e,8px 8px 0 #d9483b,10px 10px 0 #a3313f,12px 12px 0 #5c2140,15px 15px 0 #0b4a60}
+.hero .lede{font-size:clamp(18px,2.3vw,24px);line-height:1.35;margin-top:22px;margin-left:calc(var(--h1) * .1);font-weight:600;text-shadow:2px 2px 0 #0b4a60,0 0 14px rgba(2,30,42,.55)}
+.hero .chaos{color:#ffe27a}
+.sig{align-self:flex-end;text-align:right;max-width:min(480px,90%);position:relative;isolation:isolate}
+.sig p{font-size:clamp(14px,1.4vw,16px);line-height:1.45;text-shadow:1px 1px 0 #0b4a60,0 0 10px rgba(2,30,42,.7)}
+.sig .name{position:absolute;z-index:-1;right:-.1em;top:50%;margin:0;font:clamp(64px,8vw,112px)/1 "Permanent Marker",cursive;color:#fff;opacity:.8;text-shadow:none;transform:translateY(-62%) rotate(-7deg);pointer-events:none;white-space:nowrap}
+.sig .note{white-space:nowrap}
+@media(max-width:600px){.sig .note{white-space:normal}}
+.sig .batch{font-size:13px;margin-top:8px;opacity:.95}
+.hero .chip{right:auto;left:16px}
+
+/* places: sea teal with scalloped wave bands and water dashes, from the badges */
+.places{background:
+ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='260'%3E%3Cpath d='M0 28a28 28 0 0 1 56 0V260H0Z' fill='%230a3b49'/%3E%3C/svg%3E") repeat-x 0 100%/56px 260px,
+ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='360'%3E%3Cpath d='M0 28a28 28 0 0 1 56 0V360H0Z' fill='%230c4756'/%3E%3C/svg%3E") repeat-x 28px 100%/56px 360px,
+ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='470'%3E%3Cpath d='M0 28a28 28 0 0 1 56 0V470H0Z' fill='%230f5463'/%3E%3C/svg%3E") repeat-x 0 100%/56px 470px,
+ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='220'%3E%3Cg stroke='%23bfe8ec' stroke-opacity='.22' stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M30 40h38M112 118h26M196 70h44M60 180h30M248 160h22'/%3E%3C/g%3E%3Cg fill='%23bfe8ec' fill-opacity='.22'%3E%3Ccircle cx='18' cy='40' r='3'/%3E%3Ccircle cx='100' cy='118' r='3'/%3E%3Ccircle cx='184' cy='70' r='3'/%3E%3Ccircle cx='48' cy='180' r='3'/%3E%3C/g%3E%3C/svg%3E") 0 0/300px 220px,
+ linear-gradient(180deg,#1f7c93,#176777 45%,#11586a)}
+.stickers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,5vw,72px);max-width:1000px;margin:0 auto}
+.sticker img{filter:drop-shadow(0 14px 18px rgba(0,20,30,.45));transition:transform .35s}
+.sticker:nth-child(1) img{transform:rotate(-4deg)}
+.sticker:nth-child(3) img{transform:rotate(3deg)}
+.sticker:hover img{transform:rotate(0) translateY(-6px) scale(1.03)}
+.kaup{max-width:960px;margin:104px auto 0}
+
+/* the glass display box */
+.case{perspective:1100px}
+.box{--rx:0deg;--ry:0deg;--mx:50%;--my:50%;position:relative;transform-style:preserve-3d;transform:rotateX(var(--rx)) rotateY(var(--ry));border-radius:16px;padding:clamp(14px,2vw,22px);background:linear-gradient(145deg,#6a3a3f,#3d1f2e 60%,#2a141f);box-shadow:0 30px 60px rgba(0,15,25,.5),inset 0 1px 0 rgba(255,255,255,.18)}
+.inner{position:relative;transform-style:preserve-3d;border-radius:8px;padding:clamp(18px,4vw,48px);background:radial-gradient(rgba(61,31,46,.1) 1px,transparent 1.4px) 0 0/14px 14px,linear-gradient(160deg,#fff8e8,#f2dfba);box-shadow:inset 0 10px 22px rgba(40,15,25,.45),inset 0 -2px 6px rgba(40,15,25,.2),inset 10px 0 18px rgba(40,15,25,.18),inset -10px 0 18px rgba(40,15,25,.18)}
+.art{position:relative;transform:translateZ(46px);transform-style:preserve-3d}
+.art img{filter:drop-shadow(calc(var(--sx,0) * 1px) calc(var(--sy,10) * 1px) 10px rgba(40,15,25,.35))}
+.lens{position:absolute;top:.5%;width:44.1%;height:79.8%;border-radius:50%;overflow:hidden;pointer-events:none;mix-blend-mode:screen}
+.lens::before{content:"";position:absolute;inset:-40%;background:radial-gradient(ellipse 30% 22% at var(--mx) var(--my),rgba(255,255,255,.55),rgba(255,255,255,0) 70%),linear-gradient(115deg,transparent 42%,rgba(255,255,255,.22) 46%,transparent 52%,transparent 58%,rgba(255,255,255,.14) 61%,transparent 65%);transform:translate(var(--gx,0),var(--gy,0))}
+.lens.l{left:1.45%}.lens.r{left:54.45%}
+.pane{position:absolute;inset:clamp(14px,2vw,22px);border-radius:8px;transform:translateZ(80px);pointer-events:none;background:linear-gradient(120deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.16) 38%,rgba(255,255,255,0) 44%,rgba(255,255,255,0) 52%,rgba(255,255,255,.1) 56%,rgba(255,255,255,0) 60%) var(--px,50%) 0/260% 100% no-repeat;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+
+/* shared: mustard kraft envelope with airmail stripes and faint cancellation waves */
+.shared{color:var(--plum);background:
+ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='90'%3E%3Cpath d='M0 15q30-14 60 0t60 0 60 0 60 0M0 45q30-14 60 0t60 0 60 0 60 0M0 75q30-14 60 0t60 0 60 0 60 0' fill='none' stroke='%237a3b1f' stroke-opacity='.09' stroke-width='3'/%3E%3C/svg%3E") 0 0/240px 90px,
+ radial-gradient(ellipse at 20% 10%,rgba(255,240,200,.55),transparent 55%),
+ linear-gradient(180deg,#f3d27c,#ecbd62 55%,#e3a74e)}
+.shared::before{content:"";position:absolute;left:0;right:0;top:0;height:14px;z-index:1;background:repeating-linear-gradient(135deg,#c8413a 0 16px,#fbf3df 16px 26px,#2c5aa0 26px 42px,#fbf3df 42px 52px);box-shadow:0 0 0 1px rgba(0,0,0,.04)}
+.shared .wrap::after{content:"";position:absolute;left:-100vw;right:-100vw;bottom:-128px;height:14px;background:repeating-linear-gradient(135deg,#c8413a 0 16px,#fbf3df 16px 26px,#2c5aa0 26px 42px,#fbf3df 42px 52px)}
+.cities{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(18px,3vw,40px);margin-bottom:104px}
+.stamp{position:relative}
+.stamp img{filter:drop-shadow(0 10px 14px rgba(90,40,10,.35));transition:transform .35s}
+.stamp:nth-child(1) img{transform:rotate(-3deg)}
+.stamp:nth-child(2) img{transform:rotate(2deg) translateY(14px)}
+.stamp:nth-child(3) img{transform:rotate(-1.5deg)}
+.stamp:nth-child(4) img{transform:rotate(3deg) translateY(10px)}
+.stamp:hover img{transform:rotate(0) translateY(-6px)}
+.pm{position:absolute;width:78%;top:-10%;right:-40%;z-index:2;pointer-events:none;mix-blend-mode:multiply;color:#3d1f2e;opacity:.6}
+.pm *{fill:none;stroke:currentColor;stroke-width:2.4}
+.pm text{fill:currentColor;stroke:none;font:600 11px "DM Sans",sans-serif;letter-spacing:2px}
+.stamp.has-pm{z-index:2}
+.things{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:clamp(20px,4vw,56px);align-items:center;max-width:1080px;margin:0 auto}
+.card img{border-radius:6px;box-shadow:0 16px 30px rgba(90,40,10,.35)}
+
+/* fests: night ink with halftone dots and soft colour glows */
+.fests{background:radial-gradient(circle at 88% 8%,rgba(200,65,58,.35),transparent 38%),radial-gradient(circle at 6% 92%,rgba(33,160,120,.28),transparent 40%),linear-gradient(180deg,#1f3c5e,#14223f 70%)}
+.fests::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.14) 1.6px,transparent 2.2px) 0 0/16px 16px;-webkit-mask-image:linear-gradient(180deg,transparent 10%,#000 85%);mask-image:linear-gradient(180deg,transparent 10%,#000 85%)}
+.festgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+.festgrid .tt{grid-column:1/-1;background:var(--grain),linear-gradient(135deg,#8199a8,#5e7686);background-blend-mode:soft-light,normal;border-radius:18px;padding:clamp(24px,5vw,64px)}
+.festgrid .fc{border-radius:18px;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,.35)}
+.festgrid .rv{background:#fff;display:grid;place-items:center;padding:24px}
+.festgrid .rv img{max-height:520px;width:auto}
+
+/* deetee: the scribbled wall under green light */
+.deetee{padding:0 0 120px;background:linear-gradient(180deg,#14223f,#0d1712 22%,#0b120e)}
+.deetee::after{opacity:.22}
+.room{position:relative;overflow:hidden;min-height:clamp(520px,62vw,820px);background:
+ radial-gradient(ellipse 34% 40% at 46% 40%,rgba(150,255,70,.55),rgba(120,220,60,.18) 55%,transparent 75%),
+ radial-gradient(ellipse 90% 80% at 50% 40%,#d9d3ad,#b3ad86 55%,#57583e 85%,#202619);
+ box-shadow:inset 0 60px 80px rgba(5,10,5,.75),inset 0 -40px 60px rgba(5,10,5,.6)}
+.room .scrib{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:multiply}
+.scrib path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.js .room .scrib path{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .9s ease var(--sd,0s)}
+.js .room.in .scrib path{stroke-dashoffset:0}
+.tag{position:absolute;left:7%;top:9%;font:clamp(44px,8vw,96px)/1 "Permanent Marker",cursive;color:#1f1a2e;opacity:.82;transform:rotate(-6deg);mix-blend-mode:multiply}
+.flyer{position:absolute;left:9%;top:32%;width:9%;aspect-ratio:3/4;background:#151515;box-shadow:2px 3px 0 rgba(0,0,0,.25);transform:rotate(1.5deg)}
+.flyer::before{content:"";position:absolute;inset:18% 14%;background:repeating-linear-gradient(180deg,rgba(255,255,255,.55) 0 2px,transparent 2px 9px);opacity:.5}
+.frame{position:absolute;left:0;right:0;margin:0 auto;top:13%;width:min(46%,640px);padding:clamp(8px,1.2vw,16px);background:linear-gradient(145deg,#2b2b22,#0f0f0b);box-shadow:0 18px 30px rgba(0,0,0,.55),inset 0 0 0 2px #3a3a2e}
+.frame img{width:100%;filter:sepia(.25) saturate(.9) brightness(.92)}
+.frame::after{content:"";position:absolute;inset:clamp(8px,1.2vw,16px);background:radial-gradient(circle at 38% 46%,rgba(170,255,80,.75),rgba(120,230,60,.25) 18%,transparent 40%),linear-gradient(180deg,rgba(60,140,30,.28),rgba(60,140,30,.28));mix-blend-mode:screen;pointer-events:none;animation:flick 7s infinite steps(1)}
+@keyframes flick{0%,100%{opacity:1}46%{opacity:.82}47%{opacity:1}71%{opacity:.9}72%{opacity:1}}
+.frame figcaption{position:absolute;left:0;right:0;top:100%;margin-top:14px;font:15px/1.3 "Permanent Marker",cursive;color:#2a2418;opacity:.85;transform:rotate(-1.5deg)}
+.roundel{position:absolute;right:9%;top:24%;width:clamp(80px,11vw,150px);aspect-ratio:1;border-radius:50%;border:clamp(4px,.6vw,7px) solid #1c2846;box-shadow:2px 4px 0 rgba(0,0,0,.25);background:
+ radial-gradient(ellipse 24% 48% at 50% 100%,#e7b53a 98%,transparent 100%) 0 0/100% 50% no-repeat,
+ radial-gradient(ellipse 34% 68% at 50% 100%,rgba(231,181,58,.35) 98%,transparent 100%) 0 0/100% 50% no-repeat,
+ linear-gradient(180deg,#efe8cf 0 50%,transparent 50%),
+ repeating-linear-gradient(180deg,#1c2846 0 9%,#efe8cf 9% 15%);transform:rotate(-4deg)}
+.socket{position:absolute;left:19%;bottom:23%;width:44px;height:30px;background:#e8e3cf;border-radius:3px;box-shadow:1px 2px 0 rgba(0,0,0,.3)}
+.socket::before,.socket::after{content:"";position:absolute;top:9px;width:6px;height:10px;background:#3b3a33;border-radius:2px}
+.socket::before{left:12px}.socket::after{right:12px}
+.dado{position:absolute;left:0;right:0;bottom:0;height:20%;background:linear-gradient(180deg,#3a2622,#1c1310);clip-path:polygon(0 8%,6% 4%,11% 10%,18% 3%,26% 7%,33% 2%,41% 6%,52% 3%,60% 8%,69% 4%,78% 9%,86% 3%,93% 7%,100% 4%,100% 100%,0 100%)}
+.page{position:relative;z-index:2;max-width:760px;margin:-90px auto 0;padding:clamp(28px,5vw,64px);color:#2a2219;background:var(--grain),linear-gradient(170deg,#fbf5e4,#efe3c4);background-blend-mode:soft-light,normal;border-radius:4px;box-shadow:0 30px 60px rgba(0,0,0,.5)}
+.page::before,.page::after{content:"";position:absolute;top:-14px;width:120px;height:30px;background:rgba(235,225,190,.75);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.page::before{left:8%;transform:rotate(-5deg)}.page::after{right:8%;transform:rotate(4deg)}
+.page h2{font-family:Literata,Georgia,serif;font-weight:600;font-size:clamp(22px,3vw,28px);text-align:left;margin:0 0 10px;color:#2a2219;text-wrap:balance}
+@media(min-width:700px){.page h2{white-space:nowrap}}
+.byline{font-size:14px;margin:0 0 32px;color:#6a5a45}
+.page p{font:17px/1.7 Literata,Georgia,serif;margin:0 0 1.1em;max-width:65ch}
+.page p:last-child{margin:0}
+.page p.hl{font:italic 600 clamp(20px,2.4vw,24px)/1.45 Literata,Georgia,serif;margin:.4em 0 1em}
+.page mark{color:inherit;background:linear-gradient(180deg,transparent 52%,rgba(232,181,58,.6) 52%,rgba(232,181,58,.6) 92%,transparent 92%);box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:0 .1em}
+.pages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;align-items:flex-start}
+.pages::-webkit-scrollbar{display:none}
+.pages:focus-visible{outline:2px dashed #8a6a45;outline-offset:6px}
+.pg{flex:0 0 100%;min-width:0;scroll-snap-align:start}
+.turn{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:28px;padding-top:18px;border-top:1px dashed rgba(42,34,25,.3);font:600 14px "DM Sans",sans-serif;color:#6a5a45}
+.turn button{all:unset;cursor:pointer;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#2a2219;color:#fbf3df;font-size:20px;transition:transform .2s,opacity .2s}
+.turn button:hover{transform:scale(1.08)}
+.turn button:focus-visible{outline:3px solid #c8413a;outline-offset:3px}
+.turn button:disabled{opacity:.25;cursor:default;transform:none}
+@media(max-width:760px){.frame{width:80%;top:22%}.flyer{display:none}.roundel{right:6%;top:auto;bottom:24%;width:70px}.tag{top:5%}.socket{left:8%}.page{margin:-60px 14px 0}}
+@media(prefers-reduced-motion:reduce){.frame::after{animation:none}.js .room .scrib path{stroke-dashoffset:0}}
+
+footer .credit{background:#0d1a30;text-align:center;font-size:14px;padding:28px 20px;color:#cfd8e3}
+
+/* scroll choreography: only hides things once the script has run */
+.js [data-r]{opacity:0;transform:var(--from,translateY(40px));transition:opacity .8s ease var(--d,0s),transform 1s cubic-bezier(.2,.85,.25,1) var(--d,0s)}
+.js [data-r].in{opacity:1;transform:none}
+.js [data-r=drop]{--from:translateY(-60px) rotate(-10deg) scale(.9)}
+.js [data-r=stamp]{--from:scale(1.35) rotate(-9deg);transition:opacity .25s linear var(--d,0s),transform .55s cubic-bezier(.3,1.5,.5,1) var(--d,0s)}
+.js [data-r=left]{--from:translateX(-70px) rotate(-4deg)}
+.js [data-r=right]{--from:translateX(70px) rotate(4deg)}
+.js [data-r=zoom]{--from:translateY(50px) scale(.92)}
+.js [data-r=wall]{--from:none;transition-duration:1.2s}
+.js [data-r=wipe]{opacity:1;transform:none;clip-path:inset(0 100% 0 0);transition:clip-path 1.1s steps(16) var(--d,0s)}
+.js [data-r=wipe].in{clip-path:inset(0 0 0 0)}
+.js .pm path,.js .pm circle{stroke-dasharray:400;stroke-dashoffset:400;transition:stroke-dashoffset 1.2s ease var(--pd,1s)}
+.js .pm text{opacity:0;transition:opacity .6s ease var(--pd,1s)}
+.js .in .pm path,.js .in .pm circle{stroke-dashoffset:0}
+.js .in .pm text{opacity:1}
+.js .hero h1,.js .hero .lede,.js .hero .sig{opacity:0;translate:0 24px;animation:rise .9s cubic-bezier(.2,.85,.25,1) forwards}
+.js .hero .lede{animation-delay:.25s}
+.js .hero .sig{animation-delay:.6s}
+@keyframes rise{to{opacity:1;translate:0 0}}
+
+@media(max-width:760px){
+ .stickers{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .stickers .sticker:nth-child(3){grid-column:1/-1;max-width:60%;margin:0 auto}
+ .things,.festgrid{grid-template-columns:minmax(0,1fr)}
+ .cities{grid-template-columns:repeat(2,minmax(0,1fr))}
+ section{padding:76px 0 92px}
+ .shared .wrap::after{bottom:-92px}
+}
+@media(prefers-reduced-motion:reduce){
+ *{transition:none!important;animation:none!important}
+ .js [data-r],.js .hero h1,.js .hero .lede,.js .hero .sig{opacity:1;transform:none;translate:none;clip-path:none}
+ .js .pm path,.js .pm circle{stroke-dashoffset:0}.js .pm text{opacity:1}
+}
+</style>
+</head>
+<body>
+<script>document.documentElement.classList.add('js')</script>
+
+<header class="hero">
+  <figure class="px" data-scene="malpe"><img src="img/banner-malpe.webp" alt="Pixel art beach with clouds, sea, sand and palms" width="1280" height="584"><video muted loop playsinline preload="none" aria-hidden="true" data-webm="img/malpe.webm" data-mp4="img/malpe.mp4"></video><span class="chip">Malpe Beach</span></figure>
+  <div class="hero-text">
+    <div class="intro">
+      <h1>Manipal</h1>
+      <p class="lede">Hills on one side, sea to the other,<br><span class="chaos">some memories in between.</span></p>
+    </div>
+    <div class="sig">
+      <p class="name" aria-label="Signed, Agni">Agni</p>
+      <p class="note">A dump of art and writing I made in college.</p>
+      <p class="batch">B.Tech, batch of 2015–2019</p>
+    </div>
+  </div>
+</header>
+
+<section class="places">
+  <div class="wrap">
+    <h2 data-r>The places</h2>
+    <div class="stickers" data-stagger="160">
+      <figure class="sticker" data-r="drop"><img loading="lazy" src="img/railway-bridge.webp" alt="Railway Bridge, Manipal badge" width="665" height="665"></figure>
+      <figure class="sticker" data-r="drop"><img loading="lazy" src="img/end-point.webp" alt="End Point, Manipal badge" width="662" height="662"></figure>
+      <figure class="sticker" data-r="drop"><img loading="lazy" src="img/st-marys-island.webp" alt="St. Mary's Island badge" width="376" height="376"></figure>
+    </div>
+    <div class="kaup">
+      <div class="case" data-r="zoom">
+        <div class="box" id="box">
+          <div class="inner">
+            <div class="art">
+              <img loading="lazy" src="img/kaup-glasses.webp" alt="Kaup Beach seen through round glasses, day and night" width="1400" height="774">
+              <span class="lens l"></span><span class="lens r"></span>
+            </div>
+          </div>
+          <div class="pane"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<figure class="px band" data-scene="agumbe" data-r="wipe"><img loading="lazy" src="img/banner-agumbe.webp" alt="Pixel art forested hills at sunset with mist" width="1280" height="320"><video muted loop playsinline preload="none" aria-hidden="true" data-webm="img/agumbe.webm" data-mp4="img/agumbe.mp4"></video><span class="chip">Agumbe Hills</span></figure>
+
+<section class="shared">
+  <div class="wrap">
+    <h2 data-r>What tied us together</h2>
+    <h3 data-r>Where we came from</h3>
+    <div class="cities" data-stagger="180">
+      <figure class="stamp has-pm" data-r="stamp"><img loading="lazy" src="img/stamp-calcutta.webp" alt="Calcutta, Victoria Memorial poster as a stamp" width="616" height="616">
+        <svg class="pm" viewBox="0 0 220 110" aria-hidden="true"><defs><path id="pa" d="M18 55a37 37 0 1 1 74 0"/></defs><circle cx="55" cy="55" r="44"/><circle cx="55" cy="55" r="30"/><text><textPath href="#pa" startOffset="50%" text-anchor="middle">MANIPAL</textPath></text><path d="M105 30q14-10 28 0t28 0 28 0 28 0M105 48q14-10 28 0t28 0 28 0 28 0M105 66q14-10 28 0t28 0 28 0 28 0M105 84q14-10 28 0t28 0 28 0 28 0"/></svg></figure>
+      <figure class="stamp" data-r="stamp"><img loading="lazy" src="img/stamp-delhi.webp" alt="New Delhi, Lotus Temple poster as a stamp" width="616" height="616"></figure>
+      <figure class="stamp has-pm" data-r="stamp"><img loading="lazy" src="img/stamp-hyderabad.webp" alt="Hyderabad, Charminar poster as a stamp" width="616" height="616">
+        <svg class="pm" viewBox="0 0 220 110" aria-hidden="true"><defs><path id="pb" d="M18 55a37 37 0 1 1 74 0"/></defs><circle cx="55" cy="55" r="44"/><circle cx="55" cy="55" r="30"/><text><textPath href="#pb" startOffset="50%" text-anchor="middle">MANIPAL</textPath></text><path d="M105 30q14-10 28 0t28 0 28 0 28 0M105 48q14-10 28 0t28 0 28 0 28 0M105 66q14-10 28 0t28 0 28 0 28 0M105 84q14-10 28 0t28 0 28 0 28 0"/></svg></figure>
+      <figure class="stamp" data-r="stamp"><img loading="lazy" src="img/stamp-mumbai.webp" alt="Mumbai, Gateway of India poster as a stamp" width="616" height="616"></figure>
+    </div>
+    <h3 data-r>My stuff</h3>
+    <div class="things">
+      <figure class="card" data-r="left"><img loading="lazy" src="img/gameboy.webp" alt="Yellow handheld console with a pixel heart" width="600" height="600"><figcaption>GameBoy</figcaption></figure>
+      <figure class="card" data-r="right" style="--d:.15s"><img loading="lazy" src="img/gear.webp" alt="Shirt, wallet, notebook, phone, pizza slice, sunglasses, sneaker and a Pokeball" width="1000" height="566"><figcaption>In the bag</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<figure class="px band" data-scene="delta" data-r="wipe"><img loading="lazy" src="img/banner-delta.webp" alt="Pixel art river meeting the sea along a sand spit with palms" width="1120" height="280"><video muted loop playsinline preload="none" aria-hidden="true" data-webm="img/delta.webm" data-mp4="img/delta.mp4"></video><span class="chip">Delta Point</span></figure>
+
+<section class="fests">
+  <div class="wrap">
+    <h2 data-r>The fests</h2>
+    <div class="festgrid" data-stagger="160">
+      <figure class="tt" data-r="zoom"><img loading="lazy" src="img/techtatva-text.webp" alt="TechTatva '16 logo, passionately curious" width="1100" height="684"></figure>
+      <figure class="fc" data-r="left"><img loading="lazy" src="img/techtatva-dark.webp" alt="TechTatva '16 torch mark on dark" width="900" height="746"></figure>
+      <figure class="fc rv" data-r="right"><img loading="lazy" src="img/revels18.webp" alt="Revels '18 logo with two patterned footprints" width="800" height="914"></figure>
+    </div>
+  </div>
+</section>
+
+<section class="deetee">
+  <div class="room" data-r="wall">
+    <svg class="scrib" id="scrib" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+    <span class="tag" aria-hidden="true">DeeTee</span>
+    <div class="flyer" aria-hidden="true"></div>
+    <figure class="frame" data-r="zoom"><img loading="lazy" src="img/deetee-poster.webp" alt="Pixel art version of a Pink Floyd poster: six women seated at a pool's edge, seen from behind, each back painted with album art" width="1400" height="936"><figcaption>Pink Floyd poster by Phyllis Cohen, in pixels</figcaption></figure>
+    <div class="roundel" aria-hidden="true"></div>
+    <div class="socket" aria-hidden="true"></div>
+    <div class="dado" aria-hidden="true"></div>
+  </div>
+  <article class="page" data-r>
+    <h2>A Not-So-Objective Dissection of DeeTee</h2>
+    <p class="byline">Manipal The Talk Network, March 29, 2017</p>
+    <div class="pages" id="pages" tabindex="0" aria-label="Article pages">
+    <div class="pg" role="group" aria-label="Page 1 of 3">
+    <p>It is often observed that social groups evolve and revolve around a particular place. Quintessentially, the friends from Friends met at Central Perk. Similarly, McLaren’s bar happened to be the regular haunt of Ted Mosby and his friends. The trope stands true even in Manipal. Except, the life of almost half the student population revolves around this certain curious place.</p>
+<p class="hl"><mark>Curious, because to the Manipal-unacquainted or the casual visitor, this is just another pub.</mark></p>
+<p>But, look closely and you’ll find every brick of this institution narrating stories from over the last 20 years. Yes, this place is DeeTee.</p>
+    <p>Of the several watering holes that dot the Manipal terrain, perhaps none could ever command the same degree of affinity from the ones who frequent them, as DeeTee does. The newly refurbished façade of the establishment stands in stark contrast with the interiors – old, and dilapidated. Not that anyone cares; the pub doubles up as a little nostalgia shop, with memories borne out of blurry nights on display. But mind you, DeeTee is not just the typical drinkers’ paradise. Even several teetotallers cite the place as a favourite for the food, music, or the sheer nonchalance that tinctures the atmosphere.</p>
+    </div>
+    <div class="pg" role="group" aria-label="Page 2 of 3">
+    <p>The stigmas and stereotypes attached to Manipal are often amplified, for awful reasons. For the unacquainted outsider, especially parents, we are a brand of college students for whom a pub is a talisman. But that indeed is the truth on a sentimental level that an outsider will never understand. Why, after his address at the Conclave, Biswapati Sarkar decided to pay his respects to the establishment and joined several MITians for a drink or two. Even when you ask an outstation participant in Revels about the town, mentions of DeeTee are bound to pop up a couple of times. Most of us come to know about DeeTee while researching on Manipal during the heart-breaking pre-college months. It is like a spiritual refuge for us Manipalites in our grimmest failures and our glorious successes.</p>
+    <p class="hl"><mark>This place is more than just a pub with a shady, unappealing ambiance, lit dimly only by the sparse incandescent lights near the tables.</mark></p>
+<p>It is a breeding ground for ideas that are outcomes of a slightly alcohol-wet brain and relaxed nerves. Of course, the only requisite is that memory stays loyal the morning after. One would have quite a compilation if they collected all the literature that this place is responsible for. This includes the kind of poetry that, perhaps, only an inebriated mind and shaky hands can write.</p>
+    </div>
+    <div class="pg" role="group" aria-label="Page 3 of 3">
+    <p>Where else would you celebrate your category party, after a successful Revels? Or the end of the tech week by IE-&lt;insert your department&gt;? A wild guess would lead to the idea that half the MoUs signed in the college are drafted here. Slight exaggeration there, but the idea isn’t far off. In recent times there have been rumours indicating the closure of DeeTee at some point, with a lot of ensuing discussion. If DeeTee is indeed shut down, if the “wall” full of sketchy scribbles is taken down, future batches of MIT will surely be missing out on a lot.</p>
+    <p>There are nights when fuelled by liquid courage you ask your crush out. Or overspend on cheap spirits and dance till five-minutes-to-perm-time, and end up with an incomplete assignment. The sign in the late register, the stamp mark smeared on your shirt, or the friend who got lost in the crowd – these are parts of the nights DeeTee offers; the experiences you can never have elsewhere.</p>
+<p class="hl"><mark>That’s why the town needs this shady little corner down the road.</mark></p>
+    </div>
+    </div>
+    <nav class="turn" aria-label="Turn pages">
+      <button id="pgprev" aria-label="Previous page">&larr;</button>
+      <span id="pgnum">1 of 3</span>
+      <button id="pgnext" aria-label="Next page">&rarr;</button>
+    </nav>
+  </article>
+</section>
+
+<footer>
+  <figure class="px band" data-scene="kudremukh" data-r="wipe"><img loading="lazy" src="img/banner-kudremukh.webp" alt="Pixel art grassy mountain ridges at night" width="1280" height="320"><video muted loop playsinline preload="none" aria-hidden="true" data-webm="img/kudremukh.webm" data-mp4="img/kudremukh.mp4"></video><span class="chip">Kudremukh</span></figure>
+</footer>
+
+<script>
+{
+/* deetee wall: illegible handwriting and doodles, drawn on when the wall scrolls in */
+{
+  const svg = document.getElementById('scrib'), ns = 'http://www.w3.org/2000/svg';
+  let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const inks = ['#1d1c2b', '#1c2c5a', '#5a1d22', '#203321', '#2b2b2b', '#3a2a5c'];
+  const add = (d, ink, wdt, rot, x, y, delay) => {
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', d); p.setAttribute('pathLength', '1'); p.setAttribute('stroke', ink);
+    p.setAttribute('stroke-width', wdt); p.setAttribute('opacity', (.45 + R() * .45).toFixed(2));
+    p.setAttribute('transform', `translate(${x.toFixed(0)} ${y.toFixed(0)}) rotate(${rot.toFixed(1)})`);
+    p.style.setProperty('--sd', delay.toFixed(2) + 's'); svg.appendChild(p);
+  };
+  const line = () => { // a scrawled line of cursive loops, tall strokes and descenders
+    const len = 50 + R() * 160, a = 3 + R() * 3; let x = 0, d = 'M0 0', dots = '';
+    const f = v => v.toFixed(1);
+    while (x < len) { const st = 4 + R() * 5, k = R(), y0 = (R() - .5) * 1.5;
+      if (k < .42) d += ` C${f(x + st * 1.2)} ${f(-a * 1.3)} ${f(x - st * .2)} ${f(-a * 1.3)} ${f(x + st * .9)} ${f(y0)}`;
+      else if (k < .58) d += ` C${f(x + st * 1.3)} ${f(-a * 3.4)} ${f(x - st * .3)} ${f(-a * 3.4)} ${f(x + st * .8)} ${f(y0)}`;
+      else if (k < .68) d += ` C${f(x + st * .9)} ${f(a * 3)} ${f(x - st * .2)} ${f(a * 3)} ${f(x + st)} ${f(y0)}`;
+      else if (k < .9) d += ` C${f(x + st * .1)} ${f(-a * 1.4)} ${f(x + st * .9)} ${f(-a * 1.4)} ${f(x + st)} ${f(y0)}`;
+      else { d += ` L${f(x + st)} ${f(y0)}`; dots += ` M${f(x + st * .5)} ${f(-a * 2.4)} l1 -.5`; }
+      x += st * .9; if (R() < .1) { x += 7 + R() * 9; d += ` M${f(x)} 0`; } }
+    if (R() < .2) d += ` M0 ${f(a + 3)} L${f(len * (.4 + R() * .6))} ${f(a + 2 + R() * 3)}`;
+    return d + dots; };
+  const doodles = ['M0 4C-6-4-12 6 0 14C12 6 6-4 0 4', 'M0-9L3-2 10-2 4 3 6 10 0 6-6 10-4 3-10-2-3-2Z', 'M-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M-4-3h1M3-3h1M-4 3q4 4 8 0', 'M0 0h34M28-5l6 5-6 5', 'M-10 0a10 10 0 1 0 20 0a10 10 0 1 0-20 0M-10 0h20'];
+  for (let i = 0; i < 230; i++) {
+    const x = R() * 1240 - 20, y = 30 + R() * 520;
+    const rot = (R() - .5) * (R() < .7 ? 30 : 80), ink = inks[Math.floor(R() * inks.length)];
+    if (R() < .1) add(doodles[Math.floor(R() * doodles.length)], ink, 1.6, rot, x, y, R() * 1.8);
+    else { const lines = R() < .35 ? 2 + Math.floor(R() * 3) : 1, sc = .7 + R() * .8;
+      for (let j = 0; j < lines; j++) add(line(), ink, (.9 + R() * .9).toFixed(1), rot, x + Math.sin(rot * Math.PI / 180) * -j * 14 * sc, y + j * 16 * sc, R() * 1.8 + j * .15); }
+  }
+}
+
+/* article pages: two paragraphs a page, arrows and keys turn them */
+{
+  const box = document.getElementById('pages'), pgs = [...box.children], num = document.getElementById('pgnum'),
+        prev = document.getElementById('pgprev'), next = document.getElementById('pgnext');
+  let cur = 0;
+  const go = i => { cur = Math.max(0, Math.min(pgs.length - 1, i)); box.scrollTo({left: pgs[cur].offsetLeft - box.offsetLeft, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); sync(); };
+  const sync = () => { num.textContent = (cur + 1) + ' of ' + pgs.length; prev.disabled = cur === 0; next.disabled = cur === pgs.length - 1; };
+  prev.addEventListener('click', () => go(cur - 1));
+  next.addEventListener('click', () => go(cur + 1));
+  box.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); } if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); } });
+  let t; box.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { cur = Math.round(box.scrollLeft / box.clientWidth); sync(); }, 80); }, {passive: true});
+  sync();
+}
+
+/* banner loops: silent clips load only when a banner comes near, pause when it leaves */
+{
+  const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.connection && navigator.connection.saveData);
+  const vids = [...document.querySelectorAll('.px video')];
+  if (!quiet && 'IntersectionObserver' in window) {
+    const vo = new IntersectionObserver(es => es.forEach(e => {
+      const v = e.target;
+      if (e.isIntersecting) {
+        if (!v.dataset.loaded) {
+          v.dataset.loaded = 1; v.muted = true;
+          [['webm', 'video/webm'], ['mp4', 'video/mp4']].forEach(([k, type]) => { const src = document.createElement('source'); src.src = v.dataset[k]; src.type = type; v.appendChild(src); });
+          v.addEventListener('playing', () => v.classList.add('on'), {once: true});
+          v.load();
+        }
+        const pl = v.play(); if (pl) pl.catch(() => {});
+      } else if (v.dataset.loaded) v.pause();
+    }), {rootMargin: '300px 0px'});
+    vids.forEach(v => vo.observe(v));
+  }
+}
+
+/* scroll choreography */
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.querySelectorAll('[data-stagger]').forEach(g => [...g.children].forEach((el, i) => {
+  el.style.setProperty('--d', (i * +g.dataset.stagger / 1000) + 's');
+  el.style.setProperty('--pd', (i * +g.dataset.stagger / 1000 + .55) + 's');
+}));
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), {threshold: .18, rootMargin: '0px 0px -6% 0px'});
+document.querySelectorAll('[data-r]').forEach(el => still ? el.classList.add('in') : io.observe(el));
+
+/* glass box: tilts toward the pointer, the pane and lenses catch the light */
+const box = document.getElementById('box');
+let tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
+const paint = () => {
+  cx += (tx - cx) * .08; cy += (ty - cy) * .08;
+  const s = box.style;
+  s.setProperty('--rx', (-cy * 9).toFixed(2) + 'deg');
+  s.setProperty('--ry', (cx * 12).toFixed(2) + 'deg');
+  s.setProperty('--px', (50 - cx * 45).toFixed(1) + '%');
+  s.setProperty('--mx', (50 - cx * 30).toFixed(1) + '%');
+  s.setProperty('--my', (40 - cy * 25).toFixed(1) + '%');
+  s.setProperty('--gx', (-cx * 12).toFixed(1) + '%');
+  s.setProperty('--gy', (-cy * 8).toFixed(1) + '%');
+  s.setProperty('--sx', (-cx * 14).toFixed(1));
+  s.setProperty('--sy', (10 - cy * 8).toFixed(1));
+  raf = Math.abs(tx - cx) + Math.abs(ty - cy) > .001 ? requestAnimationFrame(paint) : 0;
+};
+const aim = (x, y) => { tx = Math.max(-1, Math.min(1, x)); ty = Math.max(-1, Math.min(1, y)); if (!raf) raf = requestAnimationFrame(paint); };
+if (!still) {
+  if (matchMedia('(hover: hover)').matches) {
+    addEventListener('pointermove', e => {
+      const b = box.getBoundingClientRect();
+      aim((e.clientX - (b.left + b.width / 2)) / (innerWidth / 2), (e.clientY - (b.top + b.height / 2)) / (innerHeight / 2));
+    }, {passive: true});
+  } else {
+    addEventListener('scroll', () => { const b = box.getBoundingClientRect(); aim(Math.sin(b.top / 260) * .5, (b.top + b.height / 2 - innerHeight / 2) / (innerHeight / 2)); }, {passive: true});
+  }
+}
+}
+</script>
+</body>
+</html>

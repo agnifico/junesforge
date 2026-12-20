@@ -709,7 +709,13 @@
 		</a>
 		<nav class="links" aria-label="Page">
 			{#each hero.nav as n}
-				<button type="button" onclick={() => goto(n.goto, n.anchor)}>{n.label}</button>
+				{#if n.href}
+					<a href={n.href} target="_blank" rel="noopener noreferrer"
+						>{n.label} <span aria-hidden="true">↗</span><span class="sr">(opens in a new tab)</span></a
+					>
+				{:else}
+					<button type="button" onclick={() => goto(n.goto, n.anchor)}>{n.label}</button>
+				{/if}
 			{/each}
 		</nav>
 		<a class="jf-s-btn primary small" href={enquiry.href}>{enquiry.label}</a>
@@ -781,9 +787,9 @@
 			aria-haspopup="dialog"
 			aria-expanded={open}
 			aria-label={open ? c.expand.close : c.expand.open}
-			title={open ? c.expand.close : c.expand.open}
 			onclick={() => (open ? shut() : show())}
 		>
+			<span class="xl">{open ? c.expand.shut : c.expand.cta}</span>
 			<svg viewBox="0 0 24 24" aria-hidden="true">
 				{#if open}
 					<!-- four arrows in -->
@@ -1109,8 +1115,10 @@
 		display: flex;
 		gap: 4px;
 	}
-	.links button {
+	.links button,
+	.links a {
 		padding: 10px 12px;
+		text-decoration: none;
 		background: none;
 		border: 0;
 		border-radius: 8px;
@@ -1121,7 +1129,8 @@
 		cursor: pointer;
 		transition: color 0.2s ease;
 	}
-	.links button:hover {
+	.links button:hover,
+	.links a:hover {
 		color: var(--s-white);
 	}
 	.small {
@@ -1136,11 +1145,17 @@
 		right: var(--pad-r);
 		bottom: var(--pad-y);
 		z-index: 6;
-		display: grid;
-		place-items: center;
-		width: 48px;
+		/* words, then the icon: the icon alone didn't say what it does */
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
 		height: 48px;
-		padding: 0;
+		padding: 0 13px 0 18px;
+		font-family: var(--grotesk);
+		font-size: 14.5px;
+		font-weight: 600;
+		letter-spacing: 0;
+		white-space: nowrap;
 		background: rgba(5, 5, 6, 0.6);
 		border: 1px solid var(--s-line);
 		border-radius: 10px;

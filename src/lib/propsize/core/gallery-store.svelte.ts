@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { docStore } from './document.svelte';
 import { editorStore } from './editor.svelte';
-import { GEO_DEFS } from './geometry';
+import { GEO_DEFS, buildShape } from './geometry';
 import { buildThreeMaterial, defaultMaterial } from './materials';
 import { dataUrlToPayload, payloadToGeometry } from './mesh-geom';
 import { normalizeDoc } from './normalize';
@@ -347,7 +347,7 @@ async function buildDocument(doc: PropsizeDoc, live: LiveModels | null) {
 	for (const node of doc.nodes) {
 		let obj: THREE.Object3D;
 		if (isPrimitive(node)) {
-			const geo = GEO_DEFS[node.type].build(node.geometry);
+			const geo = buildShape(node);
 			cleanup.push(() => geo.dispose());
 			obj = new THREE.Mesh(geo, materialFor(node.materialId));
 		} else if (isAuthoredMesh(node)) {
@@ -687,7 +687,8 @@ class GalleryStore {
 	suggestName(): string {
 		const roots = docStore.children(null);
 		const only = roots.length === 1 ? roots[0].name.trim() : '';
-		const generic = !only || /^(group|cube|sphere|object)( \d+)?$/i.test(only);
+		const plain = only.replace(/ \d+$/, '');
+		const generic = !only || plain === 'Group' || Object.values(GEO_DEFS).some((d) => d.label === plain);
 		const base = this.current?.name.replace(/ \d+$/, '') ?? (generic ? 'Untitled' : only);
 		const taken = new Set(this.props.map((p) => p.name));
 		let name = base;

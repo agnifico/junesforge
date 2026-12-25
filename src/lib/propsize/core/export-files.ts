@@ -14,7 +14,7 @@
  */
 import * as THREE from 'three';
 import { docStore } from './document.svelte';
-import { GEO_DEFS } from './geometry';
+import { buildShape, shapeKey } from './geometry';
 import { buildThreeMaterial, defaultMaterial } from './materials';
 import { dataUrlToPayload, payloadToGeometry } from './mesh-geom';
 import type { SceneEngine } from './scene-engine.svelte';
@@ -225,8 +225,8 @@ class ExportBuilder {
 		if (isPrimitive(node)) {
 			const spec = docStore.doc.materials[node.materialId] ?? defaultMaterial();
 			const geo = this.#geometry(
-				`${node.type}:${JSON.stringify(node.geometry)}`,
-				() => GEO_DEFS[node.type].build(node.geometry),
+				shapeKey(node),
+				() => buildShape(node),
 				spec.flatShading,
 				spec.side === 'back'
 			);

@@ -8,7 +8,7 @@
  * level: the pattern textures draw on a canvas, which doesn't exist while a
  * page is being rendered on a server.
  */
-import { fileConstants, fileNote, indent, shadows, transformArgs } from './emit-three';
+import { fileConstants, fileNote, indent, shadows, transformArgs, extraImports } from './emit-three';
 import type { EmitNode, EmitPlan } from './emit-three';
 
 /** `name="Table top"`, or braces when the name has something in it that a
@@ -41,7 +41,7 @@ export function emitR3F(plan: EmitPlan): string {
 	const out: string[] = [`// Made with Propsize. Put <${plan.name} /> inside your <Canvas>.`];
 	const note = fileNote(plan);
 	if (note) out.push(note);
-	if (own) out.push(`import * as THREE from 'three';`, `import { useMemo } from 'react';`);
+	if (own) out.push(`import * as THREE from 'three';`, ...extraImports(plan), `import { useMemo } from 'react';`);
 	if (loads) out.push(`import { Clone, useGLTF } from '@react-three/drei';`);
 	const consts = fileConstants(plan);
 	if (consts.length) out.push('', ...consts);
@@ -84,7 +84,7 @@ export function emitThrelte(plan: EmitPlan): string {
 	const script: string[] = [`// Made with Propsize. Put <${plan.name} /> inside your <Canvas>.`];
 	const note = fileNote(plan);
 	if (note) script.push(note);
-	if (own) script.push(`import * as THREE from 'three';`);
+	if (own) script.push(`import * as THREE from 'three';`, ...extraImports(plan));
 	script.push(`import { T } from '@threlte/core';`);
 	if (loads) script.push(`import { useGltf } from '@threlte/extras';`);
 	script.push('', `let props = $props();`);

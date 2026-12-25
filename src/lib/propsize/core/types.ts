@@ -14,7 +14,8 @@ export type Vec3 = { x: number; y: number; z: number };
 export type PrimitiveType =
 	| 'box' | 'sphere' | 'cylinder' | 'cone' | 'torus' | 'torusKnot'
 	| 'tetra' | 'octa' | 'icosa' | 'dodeca' | 'plane'
-	| 'circle' | 'ring' | 'capsule' | 'lathe' | 'extrude';
+	| 'circle' | 'ring' | 'capsule' | 'lathe' | 'extrude'
+	| 'wedge' | 'stairs' | 'tube' | 'pipe' | 'star';
 
 export type Vec2 = { x: number; y: number };
 

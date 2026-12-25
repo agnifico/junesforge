@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { GeometryParams, PrimitiveType, Profile } from './types';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import type { GeometryParams, PrimitiveNode, PrimitiveType, Profile, Vec3 } from './types';
 import { isProfile } from './types';
 import { degToRadCode, f } from './utils';
 import { ICONS } from './icons';
@@ -22,8 +23,10 @@ export type GeoDef = {
 	icon: string;
 	defaults: GeometryParams;
 	fields: GeoField[];
-	build: (p: GeometryParams) => THREE.BufferGeometry;
-	code: (p: GeometryParams) => string;
+	/** `s` is how far the object is stretched, for shapes with a detail that has
+	 *  to keep its own size: a rounded edge stays round on a long box. */
+	build: (p: GeometryParams, s?: Vec3) => THREE.BufferGeometry;
+	code: (p: GeometryParams, s?: Vec3) => string;
 	/** Authored from a 2D outline — the inspector shows the profile editor. */
 	profile?: boolean;
 	/** Lathe silhouettes are radii; extrude outlines are a closed XY shape. */
@@ -37,6 +40,106 @@ const rad = (p: GeometryParams, key: string) => ((p[key] as number) * Math.PI) /
 const prof = (p: GeometryParams): Profile => (isProfile(p.profile) ? p.profile : defaultProfile());
 const shapeProf = (p: GeometryParams): Profile =>
 	isProfile(p.profile) ? p.profile : defaultShapeProfile();
+
+const ONE: Vec3 = { x: 1, y: 1, z: 1 };
+
+/** Real width, height, depth and corner radius of a box stretched by `s`. */
+function roundedBox(p: GeometryParams, s: Vec3): [number, number, number, number] {
+	const w = n(p, 'width') * Math.abs(s.x), h = n(p, 'height') * Math.abs(s.y), d = n(p, 'depth') * Math.abs(s.z);
+	const r = Math.min(n(p, 'round') || 0, Math.min(w, h, d) / 2 - 1e-4);
+	return [w, h, d, r > 1e-4 ? r : 0];
+}
+
+/** Corner points of the shapes that are a flat outline pushed straight back. */
+const OUTLINES = {
+	wedge: (p: GeometryParams) => {
+		const w = n(p, 'width') / 2, h = n(p, 'height') / 2;
+		return [[-w, -h], [w, -h], [w, h]];
+	},
+	stairs: (p: GeometryParams) => {
+		const w = n(p, 'width'), h = n(p, 'height'), steps = Math.max(1, n(p, 'steps'));
+		const pts = [[-w / 2, -h / 2], [w / 2, -h / 2]];
+		for (let i = steps; i > 0; i--) pts.push([-w / 2 + (w * i) / steps, -h / 2 + (h * i) / steps], [-w / 2 + (w * (i - 1)) / steps, -h / 2 + (h * i) / steps]);
+		return pts;
+	},
+	star: (p: GeometryParams) => {
+		const tips = Math.max(3, n(p, 'tips')), r = n(p, 'radius');
+		return Array.from({ length: tips * 2 }, (_, i) => {
+			const a = Math.PI / 2 + (i / tips) * Math.PI, d = i % 2 ? r * n(p, 'inner') : r;
+			return [Math.cos(a) * d, Math.sin(a) * d];
+		});
+	}
+};
+const pushed = (kind: keyof typeof OUTLINES) => ({
+	build: (p: GeometryParams) =>
+		new THREE.ExtrudeGeometry(new THREE.Shape(OUTLINES[kind](p).map(([x, y]) => new THREE.Vector2(x, y))), { depth: n(p, 'depth'), bevelEnabled: false }).translate(0, 0, -n(p, 'depth') / 2),
+	code: (p: GeometryParams) =>
+		`new THREE.ExtrudeGeometry(new THREE.Shape([${OUTLINES[kind](p).map(([x, y]) => `new THREE.Vector2(${f(x)}, ${f(y)})`).join(', ')}]), { depth: ${f(n(p, 'depth'))}, bevelEnabled: false }).translate(0, 0, ${f(-n(p, 'depth') / 2)})`
+});
+
+/** Cut through the wall of a hollow tube, spun around the middle. Corners are
+ *  doubled so each face keeps its own shading. */
+function tubeWall(p: GeometryParams): number[][] {
+	const out = n(p, 'radius'), inn = Math.max(0.001, out - Math.min(n(p, 'wall'), out * 0.98)), h = n(p, 'height') / 2;
+	return [[inn, -h], [out, -h], [out, -h], [out, h], [out, h], [inn, h], [inn, h], [inn, -h]];
+}
+
+/** Up, round the bend, and on. Centred, so it turns about its own middle. */
+function pipePath(p: GeometryParams): THREE.Vector3[] {
+	const bend = rad(p, 'bend'), r = n(p, 'bendRadius'), a = n(p, 'start'), b = n(p, 'end');
+	const pts = a > 0 ? [new THREE.Vector3(0, 0, 0)] : [];
+	const count = Math.max(1, Math.round(n(p, 'smooth') * Math.max(0.25, bend / (Math.PI / 2))));
+	for (let i = 0; i <= count; i++) {
+		const t = (i / count) * bend;
+		pts.push(new THREE.Vector3(r * (1 - Math.cos(t)), a + r * Math.sin(t), 0));
+	}
+	if (b > 0) pts.push(pts[pts.length - 1].clone().add(new THREE.Vector3(Math.sin(bend) * b, Math.cos(bend) * b, 0)));
+	const mid = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());
+	return pts.map((v) => v.sub(mid));
+}
+
+/** Rings around the path, square to it, with both ends closed. */
+function buildPipe(p: GeometryParams): THREE.BufferGeometry {
+	const path = pipePath(p), sides = Math.max(3, n(p, 'sides')), r = n(p, 'radius');
+	const pos: number[] = [], normal: number[] = [], index: number[] = [];
+	const z = new THREE.Vector3(0, 0, 1);
+	const along = path.map((_, i) =>
+		path[Math.min(path.length - 1, i + 1)].clone().sub(path[Math.max(0, i - 1)]).normalize()
+	);
+	const ring = (i: number, face?: THREE.Vector3) => {
+		const side = new THREE.Vector3().crossVectors(along[i], z).normalize();
+		for (let k = 0; k <= sides; k++) {
+			const t = (k / sides) * Math.PI * 2;
+			const out = side.clone().multiplyScalar(Math.cos(t)).addScaledVector(z, Math.sin(t));
+			const at = path[i].clone().addScaledVector(out, r);
+			pos.push(at.x, at.y, at.z);
+			const m = face ?? out;
+			normal.push(m.x, m.y, m.z);
+		}
+	};
+	path.forEach((_, i) => ring(i));
+	const w = sides + 1;
+	for (let i = 0; i < path.length - 1; i++)
+		for (let k = 0; k < sides; k++) {
+			const a = i * w + k, b = a + w;
+			index.push(a, b, a + 1, b, b + 1, a + 1);
+		}
+	for (const [i, dir] of [[0, -1], [path.length - 1, 1]] as const) {
+		const face = along[i].clone().multiplyScalar(dir), c = pos.length / 3;
+		pos.push(path[i].x, path[i].y, path[i].z);
+		normal.push(face.x, face.y, face.z);
+		ring(i, face);
+		for (let k = 1; k <= sides; k++) dir > 0 ? index.push(c, c + k + 1, c + k) : index.push(c, c + k, c + k + 1);
+	}
+	const uv: number[] = [];
+	for (let i = 0; i < pos.length / 3; i++) uv.push((i % w) / sides, Math.min(1, Math.floor(i / w) / (path.length - 1)));
+	const geo = new THREE.BufferGeometry();
+	geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+	geo.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+	geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+	geo.setIndex(index);
+	return geo;
+}
 
 function emitShapeConstructor(profile: Profile): string {
 	const lines = ['(() => {', '  const s = new THREE.Shape();', `  s.moveTo(${f(profile.start.x)}, ${f(profile.start.y)});`];
@@ -68,26 +171,31 @@ export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 	box: {
 		label: 'Box',
 		icon: ICONS.box,
-		defaults: { width: 1, height: 1, depth: 1, wSeg: 1, hSeg: 1, dSeg: 1 },
+		defaults: { width: 1, height: 1, depth: 1, wSeg: 1, hSeg: 1, dSeg: 1, round: 0, roundSeg: 3 },
 		fields: [
 			{ key: 'width', label: 'Width', min: 0.05, max: 8, step: 0.05 },
 			{ key: 'height', label: 'Height', min: 0.05, max: 8, step: 0.05 },
 			{ key: 'depth', label: 'Depth', min: 0.05, max: 8, step: 0.05 },
+			{ key: 'round', label: 'Rounded edges', min: 0, max: 1, step: 0.01 },
+			{ key: 'roundSeg', label: 'Edge smoothness', min: 1, max: 8, step: 1, int: true },
 			{ key: 'wSeg', label: 'Columns', min: 1, max: 16, step: 1, int: true },
 			{ key: 'hSeg', label: 'Rows', min: 1, max: 16, step: 1, int: true },
 			{ key: 'dSeg', label: 'Layers', min: 1, max: 16, step: 1, int: true }
 		],
-		build: (p) =>
-			new THREE.BoxGeometry(
-				p.width as number,
-				p.height as number,
-				p.depth as number,
-				p.wSeg as number,
-				p.hSeg as number,
-				p.dSeg as number
-			),
-		code: (p) =>
-			`new THREE.BoxGeometry(${f(p.width as number)}, ${f(p.height as number)}, ${f(p.depth as number)}, ${p.wSeg}, ${p.hSeg}, ${p.dSeg})`
+		build: (p, s = ONE) => {
+			const [w, h, d, r] = roundedBox(p, s);
+			if (!r) return new THREE.BoxGeometry(n(p, 'width'), n(p, 'height'), n(p, 'depth'), n(p, 'wSeg'), n(p, 'hSeg'), n(p, 'dSeg'));
+			return new RoundedBoxGeometry(w, h, d, n(p, 'roundSeg'), r).scale(1 / Math.abs(s.x), 1 / Math.abs(s.y), 1 / Math.abs(s.z));
+		},
+		code: (p, s = ONE) => {
+			const [w, h, d, r] = roundedBox(p, s);
+			if (r) {
+				const flat = [s.x, s.y, s.z].every((v) => Math.abs(Math.abs(v) - 1) < 1e-4);
+				const back = [s.x, s.y, s.z].map((v) => `1 / ${f(Math.abs(v))}`).join(', ');
+				return `new RoundedBoxGeometry(${f(w)}, ${f(h)}, ${f(d)}, ${p.roundSeg}, ${f(r)})${flat ? '' : `.scale(${back})`}`;
+			}
+			return `new THREE.BoxGeometry(${f(p.width as number)}, ${f(p.height as number)}, ${f(p.depth as number)}, ${p.wSeg}, ${p.hSeg}, ${p.dSeg})`;
+		}
 	},
 	sphere: {
 		label: 'Sphere',
@@ -157,7 +265,7 @@ export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 		code: (p) => `new THREE.TetrahedronGeometry(${f(p.radius as number)}, ${p.detail})`
 	},
 	torus: {
-		label: 'Torus',
+		label: 'Donut',
 		icon: ICONS.torus,
 		defaults: { radius: 0.6, tube: 0.25, radialSeg: 8, tubularSeg: 20, arc: 360 },
 		fields: [
@@ -179,7 +287,7 @@ export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 			`new THREE.TorusGeometry(${f(p.radius as number)}, ${f(p.tube as number)}, ${p.radialSeg}, ${p.tubularSeg}, ${degToRadCode(p.arc as number)})`
 	},
 	torusKnot: {
-		label: 'Torus knot',
+		label: 'Knot',
 		icon: ICONS.torusKnot,
 		defaults: { radius: 0.5, tube: 0.18, tubularSeg: 64, radialSeg: 8, p: 2, q: 3 },
 		fields: [
@@ -274,7 +382,7 @@ export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 			`new THREE.CircleGeometry(${f(n(p, 'radius'))}, ${p.segments}, ${degToRadCode(n(p, 'thetaStart'))}, ${degToRadCode(n(p, 'thetaLength'))})`
 	},
 	ring: {
-		label: 'Ring',
+		label: 'Flat ring',
 		icon: ICONS.ring,
 		// A partial sweep turns this into an arch band or a clock face wedge.
 		defaults: { innerRadius: 0.35, outerRadius: 0.75, thetaSegments: 24, phiSegments: 1, thetaStart: 0, thetaLength: 360 },
@@ -311,8 +419,76 @@ export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 		code: (p) =>
 			`new THREE.CapsuleGeometry(${f(n(p, 'radius'))}, ${f(n(p, 'height'))}, ${p.capSegments}, ${p.radialSegments}, ${p.heightSegments})`
 	},
+	wedge: {
+		label: 'Ramp',
+		icon: ICONS.wedge,
+		defaults: { width: 1.5, height: 0.8, depth: 1 },
+		fields: [
+			{ key: 'width', label: 'Width', min: 0.05, max: 8, step: 0.05 },
+			{ key: 'height', label: 'Height', min: 0.05, max: 8, step: 0.05 },
+			{ key: 'depth', label: 'Depth', min: 0.05, max: 8, step: 0.05 }
+		],
+		...pushed('wedge')
+	},
+	stairs: {
+		label: 'Stairs',
+		icon: ICONS.stairs,
+		defaults: { width: 1.6, height: 1, depth: 1, steps: 5 },
+		fields: [
+			{ key: 'steps', label: 'Steps', min: 1, max: 30, step: 1, int: true },
+			{ key: 'width', label: 'Width', min: 0.05, max: 12, step: 0.05 },
+			{ key: 'height', label: 'Height', min: 0.05, max: 12, step: 0.05 },
+			{ key: 'depth', label: 'Depth', min: 0.05, max: 8, step: 0.05 }
+		],
+		...pushed('stairs')
+	},
+	tube: {
+		label: 'Hollow tube',
+		icon: ICONS.tube,
+		defaults: { radius: 0.6, height: 1, wall: 0.12, sides: 16 },
+		fields: [
+			{ key: 'radius', label: 'Radius', min: 0.05, max: 6, step: 0.05 },
+			{ key: 'height', label: 'Height', min: 0.02, max: 8, step: 0.05 },
+			{ key: 'wall', label: 'Wall thickness', min: 0.01, max: 2, step: 0.01 },
+			{ key: 'sides', label: 'Sides', min: 3, max: 64, step: 1, int: true }
+		],
+		build: (p) => new THREE.LatheGeometry(tubeWall(p).map(([x, y]) => new THREE.Vector2(x, y)), n(p, 'sides')),
+		code: (p) => `new THREE.LatheGeometry([${tubeWall(p).map(([x, y]) => `new THREE.Vector2(${f(x)}, ${f(y)})`).join(', ')}], ${p.sides})`
+	},
+	pipe: {
+		label: 'Bent pipe',
+		icon: ICONS.pipe,
+		defaults: { radius: 0.12, start: 0.6, bend: 90, bendRadius: 0.35, end: 0.6, sides: 12, smooth: 8 },
+		fields: [
+			{ key: 'radius', label: 'Thickness', min: 0.01, max: 2, step: 0.01 },
+			{ key: 'bend', label: 'Bend', min: 0, max: 340, step: 1, unit: '°' },
+			{ key: 'bendRadius', label: 'Bend size', min: 0.02, max: 4, step: 0.01 },
+			{ key: 'start', label: 'Length before', min: 0, max: 8, step: 0.05 },
+			{ key: 'end', label: 'Length after', min: 0, max: 8, step: 0.05 },
+			{ key: 'sides', label: 'Sides', min: 3, max: 32, step: 1, int: true },
+			{ key: 'smooth', label: 'Bend smoothness', min: 1, max: 24, step: 1, int: true }
+		],
+		build: buildPipe,
+		code: (p) => {
+			const g = buildPipe(p);
+			const list = (a: ArrayLike<number>) => `[${Array.from(a, (v) => Math.round(v * 1e4) / 1e4).join(',')}]`;
+			return `makeGeometry(\n  ${list(g.getAttribute('position').array)},\n  ${list(g.index!.array)},\n  ${list(g.getAttribute('normal').array)},\n  ${list(g.getAttribute('uv').array)}\n)`;
+		}
+	},
+	star: {
+		label: 'Star',
+		icon: ICONS.star,
+		defaults: { radius: 0.8, inner: 0.45, depth: 0.25, tips: 5 },
+		fields: [
+			{ key: 'tips', label: 'Points', min: 3, max: 24, step: 1, int: true },
+			{ key: 'inner', label: 'Fatness', min: 0.1, max: 1, step: 0.01 },
+			{ key: 'radius', label: 'Radius', min: 0.05, max: 6, step: 0.05 },
+			{ key: 'depth', label: 'Depth', min: 0.02, max: 4, step: 0.02 }
+		],
+		...pushed('star')
+	},
 	lathe: {
-		label: 'Lathe',
+		label: 'Vase',
 		icon: ICONS.lathe,
 		profile: true,
 		profileKind: 'lathe',
@@ -340,7 +516,7 @@ export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 		}
 	},
 	extrude: {
-		label: 'Extrude',
+		label: 'Cut-out',
 		icon: ICONS.extrude,
 		profile: true,
 		profileKind: 'shape',
@@ -391,10 +567,26 @@ export const SIZE_ONLY: Partial<Record<PrimitiveType, string[]>> = {
 	cone: ['radius', 'height'],
 	circle: ['radius'],
 	cylinder: ['height'],
-	extrude: ['depth']
+	extrude: ['depth'],
+	wedge: ['width', 'height', 'depth'],
+	stairs: ['width', 'height', 'depth'],
+	tube: ['radius', 'height'],
+	star: ['radius', 'depth']
 };
 
-export const PRIMITIVE_TYPES = Object.keys(GEO_DEFS) as PrimitiveType[];
+/** What a primitive looks like right now, stretch included where it matters. */
+export const shapeKey = (node: PrimitiveNode): string =>
+	`${node.type}:${JSON.stringify(node.geometry)}` +
+	(node.type === 'box' && (node.geometry.round as number) > 0 ? JSON.stringify(node.transform.scale) : '');
+export const buildShape = (node: PrimitiveNode) => GEO_DEFS[node.type].build(node.geometry, node.transform.scale);
+
+/** In the order people reach for them. */
+export const PRIMITIVE_TYPES: PrimitiveType[] = [
+	'box', 'cylinder', 'sphere', 'cone', 'torus', 'plane',
+	'capsule', 'tube', 'wedge', 'stairs', 'pipe', 'star',
+	'lathe', 'extrude', 'circle', 'ring', 'torusKnot', 'tetra',
+	'octa', 'icosa', 'dodeca'
+];
 
 export function defaultGroundY(type: PrimitiveType) {
 	// A lathe profile is authored upward from y = 0, so it already sits on the
@@ -477,6 +669,8 @@ export function absorbScale(
 	switch (type) {
 		// Independent per-axis extents: absorbs anything.
 		case 'box':
+		case 'wedge':
+		case 'stairs':
 			mul(geo, 'width', s.x);
 			mul(geo, 'height', s.y);
 			mul(geo, 'depth', s.z);
@@ -511,6 +705,7 @@ export function absorbScale(
 			return null;
 		case 'cone':
 		case 'capsule':
+		case 'tube':
 			if (!radialXZ) return 'radial-xz';
 			mul(geo, 'radius', s.x);
 			mul(geo, 'height', s.y);
@@ -526,6 +721,16 @@ export function absorbScale(
 		case 'extrude':
 			scaleProfile(geo, 'profile', s.x, s.y);
 			mul(geo, 'depth', s.z);
+			return null;
+
+		case 'star':
+			if (!radialXY) return 'radial-xy';
+			mul(geo, 'radius', s.x);
+			mul(geo, 'depth', s.z);
+			return null;
+		case 'pipe':
+			if (!uniform) return 'uniform';
+			for (const k of ['radius', 'start', 'bendRadius', 'end']) mul(geo, k, s.x);
 			return null;
 
 		// One radius, so nothing but a uniform scale fits.

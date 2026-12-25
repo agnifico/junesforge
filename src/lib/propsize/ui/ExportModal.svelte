@@ -106,7 +106,7 @@
 		const before = document.activeElement as HTMLElement | null;
 		error = '';
 		untrack(() => {
-			if (galleryStore.current) editorStore.exportName = galleryStore.current.name;
+			editorStore.exportName = galleryStore.current?.name ?? galleryStore.suggestName();
 		});
 		void tick().then(() => dialogEl?.focus());
 		return () => {

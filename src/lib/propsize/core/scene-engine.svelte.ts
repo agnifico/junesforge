@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { docStore } from './document.svelte';
 import { editorStore } from './editor.svelte';
 import type { GizmoMode } from './editor.svelte';
-import { GEO_DEFS, defaultGroundY, absorbScale, ABSORB_REASON } from './geometry';
+import { GEO_DEFS, defaultGroundY, absorbScale, ABSORB_REASON, buildShape, shapeKey } from './geometry';
 import { defaultMaterial, buildThreeMaterial, updateMaterialInPlace } from './materials';
 import { randomPaletteColor } from './palette';
 import { defaultTransform, f, round3, D2R, R2D } from './utils';
@@ -611,13 +611,13 @@ export class SceneEngine {
 			return g;
 		}
 		if (isPrimitive(node)) {
-			const geo = GEO_DEFS[node.type].build(node.geometry);
+			const geo = buildShape(node);
 			const material = docStore.doc.materials[node.materialId] ?? defaultMaterial();
 			const mat = buildThreeMaterial(material, editorStore.wireAll, this.#resolveTextureUrl);
 			const mesh = new THREE.Mesh(geo, mat);
 			mesh.userData.nodeId = node.id;
 			mesh.userData.nodeKind = node.kind;
-			mesh.userData.geoSig = JSON.stringify(node.geometry);
+			mesh.userData.geoSig = shapeKey(node);
 			mesh.castShadow = node.castShadow;
 			mesh.receiveShadow = node.receiveShadow;
 			return mesh;
@@ -772,10 +772,10 @@ export class SceneEngine {
 		}
 		if (isPrimitive(node)) {
 			const mesh = obj as THREE.Mesh;
-			const sig = JSON.stringify(node.geometry);
+			const sig = shapeKey(node);
 			if (mesh.userData.geoSig !== sig) {
 				mesh.geometry.dispose();
-				mesh.geometry = GEO_DEFS[node.type].build(node.geometry);
+				mesh.geometry = buildShape(node);
 				mesh.userData.geoSig = sig;
 			}
 			const material = docStore.doc.materials[node.materialId] ?? defaultMaterial();
@@ -1033,7 +1033,7 @@ export class SceneEngine {
 
 	convertPrimitiveToMesh(node: PrimitiveNode): MeshNode | null {
 		const live = this.threeObjects.get(node.id) as THREE.Mesh | undefined;
-		const raw = live?.isMesh ? live.geometry : GEO_DEFS[node.type].build(node.geometry);
+		const raw = live?.isMesh ? live.geometry : buildShape(node);
 		const baked = bmeshToGeometry(bmeshFromGeometry(raw));
 		const payload = geometryToPayload(baked.geometry);
 		const assetId = docStore.newId('mesh');
@@ -2458,12 +2458,14 @@ export class SceneEngine {
 	#symmetric(n: SceneNode, axis: Axis): boolean {
 		if (!isPrimitive(n)) return false;
 		switch (n.type) {
-			case 'box': case 'sphere': case 'capsule': case 'octa': case 'plane': case 'circle': case 'ring': case 'torus':
+			case 'box': case 'sphere': case 'capsule': case 'octa': case 'plane': case 'circle': case 'ring': case 'torus': case 'tube':
 				return true;
 			case 'cylinder':
 				return axis !== 'y' || n.geometry.radiusTop === n.geometry.radiusBottom;
-			case 'cone': case 'lathe':
+			case 'cone': case 'lathe': case 'star':
 				return axis !== 'y';
+			case 'wedge': case 'stairs':
+				return axis === 'z';
 			default:
 				return false;
 		}

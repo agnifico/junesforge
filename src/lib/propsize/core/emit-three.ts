@@ -11,7 +11,7 @@
  * React Three Fiber and Threlte print the same plan as components, in
  * emit-jsx.ts.
  */
-import { GEO_DEFS } from './geometry';
+import { GEO_DEFS, shapeKey } from './geometry';
 import { defaultMaterial, shadeColor } from './materials';
 import { dataUrlToPayload } from './mesh-geom';
 import { f } from './utils';
@@ -113,7 +113,7 @@ const RESERVED = [
 		' '
 	),
 	...'THREE T g part parts nodes props gltf useMemo useGltf useGLTF Clone GLTFLoader PARTS_FILE window document Math'.split(' '),
-	...'makeCheckerTexture makeStripeTexture makeSpeckleTexture makeGeometry repeat makeShared placePart'.split(' ')
+	...'RoundedBoxGeometry makeCheckerTexture makeStripeTexture makeSpeckleTexture makeGeometry repeat makeShared placePart'.split(' ')
 ];
 
 function toVarName(name: string, used: Set<string>): string {
@@ -274,9 +274,11 @@ export function planScene(
 		const out: EmitNode = { node, id: toVarName(node.name, used), children: [] };
 		if (!entry.bare) {
 			if (isPrimitive(node)) {
-				out.geo = shape(`${node.type}:${JSON.stringify(node.geometry)}`, node.name, () =>
-					exactTurns(GEO_DEFS[node.type].code(node.geometry))
-				);
+				out.geo = shape(shapeKey(node), node.name, () => {
+					const code = exactTurns(GEO_DEFS[node.type].code(node.geometry, node.transform.scale));
+					if (code.startsWith('makeGeometry(')) helpers.add('geometry');
+					return code;
+				});
 				out.mat = material(spec(node.materialId), node.name);
 			} else if (isAuthoredMesh(node)) {
 				const m = spec(node.materialId);
@@ -364,6 +366,12 @@ export function fileConstants(plan: EmitPlan): string[] {
 	return out;
 }
 
+/** Imports for shapes that live outside three's core. */
+export const extraImports = (plan: EmitPlan): string[] =>
+	plan.shapes.some((s) => s.includes('new RoundedBoxGeometry('))
+		? [`import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';`]
+		: [];
+
 /** What someone pasting the code has to do about the files it asks for. */
 export function fileNote(plan: EmitPlan): string | null {
 	const files = [
@@ -386,7 +394,7 @@ export function emitThree(plan: EmitPlan): string {
 	);
 	const note = fileNote(plan);
 	if (note) out.push(note);
-	out.push(`import * as THREE from 'three';`);
+	out.push(`import * as THREE from 'three';`, ...extraImports(plan));
 	if (loads) out.push(`import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';`);
 	const consts = fileConstants(plan);
 	if (consts.length) out.push('', ...consts);

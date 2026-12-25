@@ -19,6 +19,11 @@ export const ICONS = {
 	// A turned silhouette either side of its axis of revolution.
 	lathe: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9.5 3C9 6 7 8 7 11.5S9 17 9 21"/><path d="M14.5 3C15 6 17 8 17 11.5S15 17 15 21"/><path d="M9 21h6"/></svg>`,
 	extrude: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 6h8l2 3v9H7V6Z"/><path d="M7 6l2-2h8l-2 2M15 6l2-2v9l-2 2"/></svg>`,
+	wedge: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 17l5 3.5 13-5V6L3 17Z"/><path d="M8 20.5 21 6"/></svg>`,
+	stairs: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 20h18V5h-5v5h-5v5H3v5Z"/></svg>`,
+	tube: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><ellipse cx="12" cy="6" rx="4.5" ry="1.5"/><path d="M4 6v12a8 3 0 0 0 16 0V6"/></svg>`,
+	pipe: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4 21V11a7 7 0 0 1 7-7h9v5h-8a3 3 0 0 0-3 3v9H4Z"/></svg>`,
+	star: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.2L3 9.6l6.3-.8L12 3Z"/></svg>`,
 	mesh: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3 L20 8 L20 16 L12 21 L4 16 L4 8 Z"/><path d="M12 3 L12 21 M4 8 L20 8 M4 16 L20 16"/></svg>`,
 	imported: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>`
 } as const;

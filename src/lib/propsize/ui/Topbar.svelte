@@ -40,7 +40,7 @@
 		const r = (el.closest('.tray') ?? el).getBoundingClientRect();
 		// Sits flush against the tray; the panel's own padding forms the gap,
 		// so there's no dead strip in between to fall through.
-		shapesPos = { top: r.bottom, left: Math.min(r.left, window.innerWidth - 480) };
+		shapesPos = { top: r.bottom, left: Math.min(r.left, window.innerWidth - 530) };
 		cancelClose();
 		shapesOpen = true;
 	}
@@ -130,7 +130,7 @@
 			</svg>
 		</a>
 		<button type="button" class="file" aria-expanded={editorStore.sessionOpen} title="Name, save and open" onclick={(e) => toggle('session', e)}>
-			<b>{galleryStore.current?.name ?? 'Untitled'}</b>
+			<b>{galleryStore.current?.name ?? galleryStore.suggestName()}</b>
 			<small class:kept={kept === 'Saved'}>{kept}</small>
 		</button>
 	</div>

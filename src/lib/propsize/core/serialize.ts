@@ -5,12 +5,28 @@
  * free of storage/IO concerns.
  */
 import { docStore } from './document.svelte';
+import { editorStore } from './editor.svelte';
 import { emptyDoc } from './types';
 import { normalizeDoc } from './normalize';
 import { readLocal, writeLocal } from './storage';
 
 export function serializeProject(): string {
 	return JSON.stringify(docStore.doc, null, 2);
+}
+
+/**
+ * Reads every part of the document an edit can change, so an `$effect` that
+ * calls it re-runs on any edit. Assets are tracked by reference only: their
+ * `source` holds base64 model bytes and is always replaced wholesale, never
+ * mutated (see DocumentStore.#snapshot), so reading the reference is enough,
+ * and it keeps megabytes of data URLs out of a stringify on every gizmo frame.
+ */
+export function trackDocument() {
+	const d = docStore.doc;
+	JSON.stringify(d.nodes);
+	JSON.stringify(d.materials);
+	void d.nextId;
+	for (const id in d.assets) void d.assets[id].source;
 }
 
 /**
@@ -88,8 +104,10 @@ function readEnvelope(key: string): { savedAt: number; json: string } | null {
 }
 
 function writeEnvelope(key: string): boolean {
-	const env: Envelope = { savedAt: Date.now(), project: JSON.parse(serializeProject()) };
-	return writeLocal(key, JSON.stringify(env));
+	// Same shape as Envelope, built in one pass rather than
+	// stringify → parse → stringify of a document that may carry megabytes
+	// of embedded models.
+	return writeLocal(key, `{"savedAt":${Date.now()},"project":${JSON.stringify(docStore.doc)}}`);
 }
 
 function infoFor(key: string): SlotInfo | null {
@@ -127,7 +145,17 @@ export function loadAutosave(): boolean {
 }
 
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
+/** Say so once when autosave stops working, not on every failed write. */
+let autosaveFailing = false;
 export function scheduleAutosave(delay = 1500) {
 	if (autosaveTimer) clearTimeout(autosaveTimer);
-	autosaveTimer = setTimeout(() => writeEnvelope(AUTOSAVE_KEY), delay);
+	autosaveTimer = setTimeout(() => {
+		const ok = writeEnvelope(AUTOSAVE_KEY);
+		if (!ok && !autosaveFailing) {
+			// Usually the browser's storage limit (~5 MB): imported models are
+			// embedded in the document, so a few of them fill it.
+			editorStore.toast('Autosave failed — the scene is too big for browser storage. Use Export to keep it.');
+		}
+		autosaveFailing = !ok;
+	}, delay);
 }

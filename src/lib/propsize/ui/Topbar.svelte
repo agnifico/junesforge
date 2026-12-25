@@ -118,31 +118,23 @@
 
 	<div class="tray">
 		{#each quickTypes as type (type)}
-			<div
+			<button
+				type="button"
 				class="tray-btn"
 				title={'Add ' + GEO_DEFS[type].label}
-				role="button"
-				tabindex="0"
 				onclick={() => engine.addPrimitive(type)}
-				onkeydown={(e) => {
-					if (e.key === 'Enter') engine.addPrimitive(type);
-				}}
 			>
 				{@html GEO_DEFS[type].icon}
-			</div>
+			</button>
 		{/each}
-		<div
+		<button
+			type="button"
 			class="tray-btn tray-more"
 			class:active={shapesOpen}
 			title="All shapes"
-			role="button"
-			tabindex="0"
 			onmouseenter={openShapes}
 			onmouseleave={scheduleClose}
 			onclick={onShapesClick}
-			onkeydown={(e) => {
-				if (e.key === 'Enter') onShapesClick(e as unknown as MouseEvent);
-			}}
 		>
 			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
 				<rect x="3" y="3" width="7" height="7" rx="1.5" />
@@ -150,20 +142,16 @@
 				<rect x="3" y="14" width="7" height="7" rx="1.5" />
 				<path d="M14 17.5h7M17.5 14v7" />
 			</svg>
-		</div>
+		</button>
 		<div class="sep"></div>
-		<div
+		<button
+			type="button"
 			class="tray-btn"
 			title="Add empty group"
-			role="button"
-			tabindex="0"
 			onclick={() => engine.addGroup()}
-			onkeydown={(e) => {
-				if (e.key === 'Enter') engine.addGroup();
-			}}
 		>
 			{@html ICONS.group}
-		</div>
+		</button>
 	</div>
 
 	<div class="tbar-actions">

@@ -8,7 +8,16 @@
 		return editorStore.exportName.replace(/[^a-zA-Z0-9]/g, '') || 'MyProp';
 	}
 
-	let output = $derived(editorStore.exportTab === 'json' ? serializeProject() : generateThreeCode(safeName()));
+	// The dialog is always mounted (it fades in with a class), so without the
+	// exportOpen check this regenerated the whole export on every edit while
+	// the dialog was closed.
+	let output = $derived(
+		!editorStore.exportOpen
+			? ''
+			: editorStore.exportTab === 'json'
+				? serializeProject()
+				: generateThreeCode(safeName())
+	);
 
 	function close() {
 		editorStore.exportOpen = false;
@@ -28,7 +37,8 @@
 		a.href = URL.createObjectURL(blob);
 		a.download = isCode ? `create${safeName()}.js` : `${safeName()}.propsize.json`;
 		a.click();
-		URL.revokeObjectURL(a.href);
+		// Revoking in the same tick can cancel the download in some browsers.
+		setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 	}
 </script>
 

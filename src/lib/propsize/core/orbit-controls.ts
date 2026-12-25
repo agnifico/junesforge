@@ -1,5 +1,5 @@
 /**
- * Minimal self-contained orbit/pan/zoom controls â no external deps, ported
+ * Minimal self-contained orbit/pan/zoom controls — no external deps, ported
  * from the prototype as-is. `onPointerDownExtra` lets the gizmo claim a
  * left-button press before it's interpreted as an orbit drag.
  */

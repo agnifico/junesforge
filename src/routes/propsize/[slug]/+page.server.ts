@@ -17,19 +17,29 @@ const PRESETS: Record<string, { title: string; description: string }> = {
 // real tutorial — is written for it). Lives in +page.server.ts (not
 // +page.ts) specifically so node:fs never has a chance to end up in the
 // client bundle.
-export const entries: EntryGenerator = () => {
+function showcaseSlugs(): string[] {
 	const indexPath = join(process.cwd(), 'static/showcase/models/index.json');
 	const models: { slug: string }[] = JSON.parse(readFileSync(indexPath, 'utf-8'));
-	return [...models.map((m) => ({ slug: m.slug })), ...Object.keys(PRESETS).map((slug) => ({ slug }))];
+	return models.map((m) => m.slug);
+}
+
+export const entries: EntryGenerator = () => {
+	return [...showcaseSlugs(), ...Object.keys(PRESETS)].map((slug) => ({ slug }));
 };
 
 export const load: PageServerLoad = ({ params }) => {
+	// A showcase model opens loaded in the editor (the app reads ?sample=);
+	// anything else opens the editor as it is.
+	const editorHref = showcaseSlugs().includes(params.slug)
+		? `/propsize/app?sample=${encodeURIComponent(params.slug)}`
+		: '/propsize/app';
 	const preset = PRESETS[params.slug];
 	if (!preset) {
 		return {
 			title: params.slug.replace(/-/g, ' '),
-			description: 'Preset scene — wire up URL decoding to load the document here.'
+			description: 'Preset scene — wire up URL decoding to load the document here.',
+			editorHref
 		};
 	}
-	return preset;
+	return { ...preset, editorHref };
 };

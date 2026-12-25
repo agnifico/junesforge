@@ -10,7 +10,7 @@
 <main class="preset">
 	<h1>{data.title}</h1>
 	<p>{data.description}</p>
-	<a href="/propsize/app">Open in editor</a>
+	<a href={data.editorHref}>Open in editor</a>
 </main>
 
 <style>

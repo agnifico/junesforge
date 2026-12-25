@@ -5,7 +5,13 @@
 	import { editorStore } from '$lib/propsize/core/editor.svelte';
 	import { libraryStore } from '$lib/propsize/library/library-store.svelte';
 	import { seedStarterScene } from '$lib/propsize/core/seed';
-	import { scheduleAutosave, serializeProject, loadProjectFromJSON } from '$lib/propsize/core/serialize';
+	import {
+		scheduleAutosave,
+		trackDocument,
+		loadProjectFromJSON,
+		autosaveInfo,
+		loadAutosave
+	} from '$lib/propsize/core/serialize';
 	import { SceneEngine } from '$lib/propsize/core/scene-engine.svelte';
 	import Topbar from '$lib/propsize/ui/Topbar.svelte';
 	import LeftPanel from '$lib/propsize/ui/LeftPanel.svelte';
@@ -50,6 +56,16 @@
 		}
 	}
 
+	/** Reopen whatever was on screen last time. An autosave of an empty scene
+	 *  isn't worth restoring over the starter scene. */
+	function restoreAutosave(): boolean {
+		const info = autosaveInfo();
+		if (!info || info.nodes === 0) return false;
+		const ok = loadAutosave();
+		if (ok) editorStore.toast('Restored your last session');
+		return ok;
+	}
+
 	onMount(() => {
 		editorStore.loadRecentColors();
 		// Preferences before the first render of the scene, so the saved
@@ -62,8 +78,12 @@
 		engine.setLightAngle(editorStore.lightAzimuth, editorStore.lightElevation);
 		(async () => {
 			const loadedSample = await loadSampleFromUrl();
-			if (!loadedSample) seedStarterScene();
+			// Without this the last session was never brought back: the
+			// starter scene went in instead and the autosave below
+			// overwrote the real work with it ~1.5s later.
+			if (!loadedSample && !restoreAutosave()) seedStarterScene();
 			engine.requestSync();
+			docReady = true;
 		})();
 	});
 
@@ -90,11 +110,14 @@
 		});
 	});
 
-	// Debounced autosave: serializeProject() walks the whole document, so
-	// reading it here tracks every node/material as an effect dependency —
-	// any edit anywhere reschedules the save.
+	// Debounced autosave: trackDocument() reads every node/material/asset, so
+	// any edit anywhere reschedules the save. Held until the first document
+	// is in, so a slow sample fetch can't autosave the empty scene over the
+	// last session.
+	let docReady = $state(false);
 	$effect(() => {
-		serializeProject();
+		if (!docReady) return;
+		trackDocument();
 		scheduleAutosave();
 	});
 </script>

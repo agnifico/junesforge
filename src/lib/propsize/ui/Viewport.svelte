@@ -96,6 +96,19 @@
 	}
 	function onKeydown(e: KeyboardEvent) {
 		if (isTyping()) return;
+		// A dialog owns the keyboard. Without this, Backspace behind the
+		// Export dialog deleted the selection, and Escape on a prompt also
+		// deselected (or left isolation) underneath it.
+		if (editorStore.activePrompt) return;
+		if (editorStore.exportOpen || editorStore.helpOpen) {
+			if (e.key === 'Escape') {
+				editorStore.exportOpen = false;
+				editorStore.helpOpen = false;
+			} else if (editorStore.helpOpen && (e.key === '?' || (e.key === '/' && e.shiftKey))) {
+				editorStore.helpOpen = false;
+			}
+			return;
+		}
 		const k = e.key.toLowerCase();
 		const meta = e.ctrlKey || e.metaKey;
 
@@ -224,7 +237,9 @@
 		} else if (meta && k === 'a') {
 			e.preventDefault();
 			engine.selectAllTopLevel();
-		} else if (e.altKey && k === 'd') {
+		} else if (e.altKey && e.code === 'KeyD') {
+			// e.code, not e.key: on a Mac, Option+D types "∂", so the key
+			// never reads as "d" and the linked copy could not be made.
 			e.preventDefault();
 			engine.duplicateSelection(true);
 		} else if (meta && k === 'd') {
@@ -322,231 +337,183 @@
 	</div>
 
 	<div class="viewport-toolbar">
-		<div
+		<button
+			type="button"
 			class="vt-btn"
 			class:active={editorStore.showGrid}
 			title="Toggle grid"
-			role="button"
-			tabindex="0"
 			onclick={() => engine.toggleGrid()}
-			onkeydown={(e) => {
-				if (e.key === 'Enter') engine.toggleGrid();
-			}}
 		>
 			{@html TOOLBAR_ICONS.grid}
-		</div>
-		<div
+		</button>
+		<button
+			type="button"
 			class="vt-btn"
 			class:active={editorStore.wireAll}
 			title="Toggle wireframe (all)"
-			role="button"
-			tabindex="0"
 			onclick={() => engine.toggleWire()}
-			onkeydown={(e) => {
-				if (e.key === 'Enter') engine.toggleWire();
-			}}
 		>
 			{@html TOOLBAR_ICONS.wire}
-		</div>
-		<div
+		</button>
+		<button
+			type="button"
 			class="vt-btn"
 			title="Focus selection (F)"
-			role="button"
-			tabindex="0"
 			onclick={() => engine.focusOnSelection()}
-			onkeydown={(e) => {
-				if (e.key === 'Enter') engine.focusOnSelection();
-			}}
 		>
 			{@html TOOLBAR_ICONS.focus}
-		</div>
-		<div
+		</button>
+		<button
+			type="button"
 			class="vt-btn"
 			class:disabled={sharedMats === 0}
+			disabled={sharedMats === 0}
 			title={sharedMats > 0
 				? `Unshare materials (${sharedMats}) — for imported files that point many parts at one material. Linked copies are left alone; use Unlink in the inspector for those.`
 				: 'Every object already has its own material'}
-			role="button"
-			tabindex="0"
 			onclick={unshareMats}
-			onkeydown={(e) => {
-				if (e.key === 'Enter') unshareMats();
-			}}
 		>
 			{@html TOOLBAR_ICONS.unshare}
-		</div>
+		</button>
 		<!-- The gizmo buttons only mean anything with something selected, so they
 		     stay out of the way until there is. -->
 		{#if docStore.selectedIds.length > 0 && !editorStore.isolatedId}
-		<div
+		<button
+			type="button"
 			class="vt-btn"
 			class:active={editorStore.gizmoMode === 'translate'}
 			title="Move gizmo (1)"
-			role="button"
-			tabindex="0"
 			onclick={() => engine.setGizmoMode('translate')}
-			onkeydown={(e) => {
-				if (e.key === 'Enter') engine.setGizmoMode('translate');
-			}}
 		>
 			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
 				><path
 					d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l2.5 2.5"
 				/></svg
 			>
-		</div>
-		<div
+		</button>
+		<button
+			type="button"
 			class="vt-btn"
 			class:active={editorStore.gizmoMode === 'rotate'}
 			title="Rotate gizmo (2)"
-			role="button"
-			tabindex="0"
 			onclick={() => engine.setGizmoMode('rotate')}
-			onkeydown={(e) => {
-				if (e.key === 'Enter') engine.setGizmoMode('rotate');
-			}}
 		>
 			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
 				><path d="M20 12a8 8 0 1 1-2.6-5.9" /><path d="M20 4v4h-4" /></svg
 			>
-		</div>
-		<div
+		</button>
+		<button
+			type="button"
 			class="vt-btn"
 			class:active={editorStore.gizmoMode === 'scale'}
 			title="Scale gizmo (3)"
-			role="button"
-			tabindex="0"
 			onclick={() => engine.setGizmoMode('scale')}
-			onkeydown={(e) => {
-				if (e.key === 'Enter') engine.setGizmoMode('scale');
-			}}
 		>
 			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
 				><path d="M5 19h6v-6" /><rect x="13" y="4" width="7" height="7" rx="1" /><path d="M11 13L19 5" /></svg
 			>
-		</div>
+		</button>
 		{/if}
 	</div>
 
 	{#if !editorStore.isolatedId && docStore.selectedIds.length}
 		<div class="tool-strip">
-			<div
+			<button
+				type="button"
 				class="vt-btn lbl"
 				class:active={editorStore.transformStyle === 'together'}
 				title="Rotate and scale the whole selection as one, around its shared centre"
-				role="button"
-				tabindex="0"
 				onclick={() => (editorStore.transformStyle = 'together')}
 			>
 				Together
-			</div>
-			<div
+			</button>
+			<button
+				type="button"
 				class="vt-btn lbl"
 				class:active={editorStore.transformStyle === 'each'}
 				title="Rotate and scale each object around its own centre, in place"
-				role="button"
-				tabindex="0"
 				onclick={() => (editorStore.transformStyle = 'each')}
 			>
 				Each
-			</div>
-			<div
+			</button>
+			<button
+				type="button"
 				class="vt-btn"
 				title="Copy (Ctrl/Cmd+D) — an exact but fully independent object"
-				role="button"
-				tabindex="0"
 				onclick={() => engine.duplicateSelection()}
-				onkeydown={(e) => {
-					if (e.key === 'Enter') engine.duplicateSelection();
-				}}
 			>
 				{@html TOOLBAR_ICONS.dupBtn}
-			</div>
-			<div
+			</button>
+			<button
+				type="button"
 				class="vt-btn"
 				title="Linked copy (Alt+D) — shares shape and colour with the original; edit either and both change"
-				role="button"
-				tabindex="0"
 				onclick={() => engine.duplicateSelection(true)}
-				onkeydown={(e) => {
-					if (e.key === 'Enter') engine.duplicateSelection(true);
-				}}
 			>
 				{@html TOOLBAR_ICONS.linkBtn}
-			</div>
-			<div
+			</button>
+			<button
+				type="button"
 				class="vt-btn"
 				title="Drop to ground"
-				role="button"
-				tabindex="0"
 				onclick={() => engine.dropToGround()}
-				onkeydown={(e) => {
-					if (e.key === 'Enter') engine.dropToGround();
-				}}
 			>
 				{@html TOOLBAR_ICONS.dropBtn}
-			</div>
+			</button>
 			{#if hasGroup}
-				<div
+				<button
+					type="button"
 					class="vt-btn"
 					title="Select everything inside the selected group(s)"
-					role="button"
-					tabindex="0"
 					onclick={() => engine.selectGroupContents()}
-					onkeydown={(e) => {
-						if (e.key === 'Enter') engine.selectGroupContents();
-					}}
 				>
 					{@html TOOLBAR_ICONS.children}
-				</div>
+				</button>
 			{/if}
 		</div>
 	{/if}
 
 	{#if editorStore.isolatedId && editorStore.isolationTool === 'model'}
 		<div class="tool-strip">
-			<div
+			<button
+				type="button"
 				class="vt-btn lbl"
 				class:active={editorStore.editSelectMode === 'vertex'}
 				title="Vertex (1)"
-				role="button"
-				tabindex="0"
 				onclick={() => engine.setEditSelectMode('vertex')}
 			>
 				1
-			</div>
-			<div
+			</button>
+			<button
+				type="button"
 				class="vt-btn lbl"
 				class:active={editorStore.editSelectMode === 'edge'}
 				title="Edge (2)"
-				role="button"
-				tabindex="0"
 				onclick={() => engine.setEditSelectMode('edge')}
 			>
 				2
-			</div>
-			<div
+			</button>
+			<button
+				type="button"
 				class="vt-btn lbl"
 				class:active={editorStore.editSelectMode === 'face'}
 				title="Face (3)"
-				role="button"
-				tabindex="0"
 				onclick={() => engine.setEditSelectMode('face')}
 			>
 				3
-			</div>
-			<div class="vt-btn lbl" title="Extrude faces (E)" role="button" tabindex="0" onclick={() => engine.modelExtrude()}>
+			</button>
+			<button type="button" class="vt-btn lbl" title="Extrude faces (E)" onclick={() => engine.modelExtrude()}>
 				Ex
-			</div>
-			<div class="vt-btn lbl" title="Inset faces (I)" role="button" tabindex="0" onclick={() => engine.modelInset()}>
+			</button>
+			<button type="button" class="vt-btn lbl" title="Inset faces (I)" onclick={() => engine.modelInset()}>
 				In
-			</div>
-			<div class="vt-btn lbl" title="Loop cut (C)" role="button" tabindex="0" onclick={() => engine.modelLoopCut()}>
+			</button>
+			<button type="button" class="vt-btn lbl" title="Loop cut (C)" onclick={() => engine.modelLoopCut()}>
 				Cut
-			</div>
-			<div class="vt-btn lbl" title="Bevel (B)" role="button" tabindex="0" onclick={() => engine.modelBevel()}>
+			</button>
+			<button type="button" class="vt-btn lbl" title="Bevel (B)" onclick={() => engine.modelBevel()}>
 				Bv
-			</div>
+			</button>
 		</div>
 	{/if}
 

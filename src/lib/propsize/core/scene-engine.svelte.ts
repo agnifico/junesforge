@@ -3,7 +3,7 @@
  * loop that reconciles `docStore.doc.nodes` (+ shared materials) with a live
  * THREE.Object3D graph, selection, CRUD, arrange tools, and both the drag
  * gizmo and orbit camera. Ported from the HTML prototype, which is why the
- * math here mirrors it closely â it already works.
+ * math here mirrors it closely — it already works.
  *
  * One instance is created per editor session (see the app route) and mounted
  * to a canvas holder element. UI components call its methods directly; the
@@ -250,7 +250,7 @@ export class SceneEngine {
 	selectionHelpers = new Map<string, THREE.BoxHelper>();
 	heldKeys = new Set<string>();
 
-	/** Viewport HUD data â the one piece of engine state the template reads. */
+	/** Viewport HUD data — the one piece of engine state the template reads. */
 	specPlate = $state<SpecPlateData>(null);
 	/**
 	 * The single selected object's dimensions, republished on every sync so the
@@ -373,12 +373,22 @@ export class SceneEngine {
 		this.threeObjects.forEach(disposeObject3D);
 		this.threeObjects.clear();
 		this.#disposeEditOverlay();
+		// Every placement is gone by now, so the templates they shared can go
+		// too; disposeObject3D skips clones precisely to leave these alive.
+		this.#assetCache.forEach((tpl) => disposeObject3D(tpl));
+		this.#assetCache.clear();
+		this.#meshGeoCache.forEach((g) => g.dispose());
+		this.#meshGeoCache.clear();
 		setImportRenderer(null);
 		this.#envTexture?.dispose();
 		this.#pmrem?.dispose();
 		this.#envTexture = null;
 		this.#pmrem = null;
 		this.renderer?.dispose();
+		// Browsers cap live WebGL contexts (~16). Each visit to the editor makes
+		// a new renderer, so without this, going back and forth in one tab
+		// eventually loses the oldest context.
+		this.renderer?.forceContextLoss();
 		if (this.#holder) this.#holder.replaceChildren();
 	}
 
@@ -488,7 +498,7 @@ export class SceneEngine {
 			obj.visible = node.visible;
 			this.#applyTransform(obj, node);
 		}
-		// reparent pass â every object exists by now, so lookups always resolve
+		// reparent pass — every object exists by now, so lookups always resolve
 		for (const node of docStore.doc.nodes) {
 			const obj = this.threeObjects.get(node.id);
 			if (!obj) continue;
@@ -2078,6 +2088,20 @@ export class SceneEngine {
 		return docStore.selectionRoots().filter((n) => !docStore.isLocked(n.id));
 	}
 
+	/** Selection roots the size tools may change. Locked objects are left
+	 *  alone, the same as every other arrange tool; when nothing is left the
+	 *  user is told why rather than the click doing nothing. */
+	#sizeTargets(): SceneNode[] | null {
+		const roots = docStore.selectionRoots();
+		if (!roots.length) return null;
+		const free = roots.filter((n) => !docStore.isLocked(n.id));
+		if (!free.length) {
+			editorStore.toast(roots.length === 1 ? `${roots[0].name} is locked` : 'Everything selected is locked');
+			return null;
+		}
+		return free;
+	}
+
 	/** Bounding-box width of a live object, used to space duplicates apart. */
 	widthOf(id: string): number {
 		const o = this.threeObjects.get(id);
@@ -2415,11 +2439,11 @@ export class SceneEngine {
 	 * approximated into a slightly wrong shape.
 	 */
 	applyScaleToSelection() {
-		const targets = docStore.selectionRoots();
-		if (!targets.length) return;
+		const targets = this.#sizeTargets();
+		if (!targets) return;
 		const skipped: string[] = [];
 		let applied = 0;
-		docStore.mark(null);
+		let marked = false;
 		for (const node of targets) {
 			const s = node.transform.scale;
 			if (near1(s.x) && near1(s.y) && near1(s.z)) continue;
@@ -2433,6 +2457,10 @@ export class SceneEngine {
 				skipped.push(`${node.name} ${ABSORB_REASON[fail]}`);
 				continue;
 			}
+			// Marked here, not up front, so "nothing to apply" doesn't
+			// leave an empty step on the undo stack.
+			if (!marked) docStore.mark(null);
+			marked = true;
 			node.geometry = geo;
 			node.transform.scale = { x: 1, y: 1, z: 1 };
 			this.propagateLinked(node);
@@ -2476,9 +2504,9 @@ export class SceneEngine {
 			editorStore.toast('Pick at least one axis to paste');
 			return;
 		}
-		const targets = docStore.selectionRoots();
-		if (!targets.length) return;
-		docStore.mark(null);
+		const targets = this.#sizeTargets();
+		if (!targets) return;
+		let marked = false;
 		let n = 0;
 		for (const node of targets) {
 			const local = this.localSizeOf(node);
@@ -2486,6 +2514,8 @@ export class SceneEngine {
 			let touched = false;
 			for (const a of ['x', 'y', 'z'] as Axis[]) {
 				if (!axes[a] || local[a] <= 1e-6) continue;
+				if (!marked) docStore.mark(null);
+				marked = true;
 				const sign = node.transform.scale[a] < 0 ? -1 : 1;
 				node.transform.scale[a] = round3((clip[a] / local[a]) * sign);
 				touched = true;
@@ -2508,9 +2538,9 @@ export class SceneEngine {
 	roundDimensionsToStep() {
 		const step = editorStore.snapStep;
 		if (!(step > 0)) return;
-		const targets = docStore.selectionRoots();
-		if (!targets.length) return;
-		docStore.mark(null);
+		const targets = this.#sizeTargets();
+		if (!targets) return;
+		let marked = false;
 		let n = 0;
 		for (const node of targets) {
 			const local = this.localSizeOf(node);
@@ -2522,6 +2552,8 @@ export class SceneEngine {
 				// Never round a real object down to nothing.
 				const target = Math.max(step, Math.round(current / step) * step);
 				if (near1(target / current)) continue;
+				if (!marked) docStore.mark(null);
+				marked = true;
 				const sign = node.transform.scale[a] < 0 ? -1 : 1;
 				node.transform.scale[a] = round3((target / local[a]) * sign);
 				touched = true;
@@ -2882,7 +2914,7 @@ export class SceneEngine {
 		this.helpersGroup.add(gizmoGroup);
 		this.#gizmoGroup = gizmoGroup;
 
-		// translate â arrows both ways on every axis, plus three plane handles
+		// translate — arrows both ways on every axis, plus three plane handles
 		const tG = new THREE.Group();
 		AXIS_INFO.forEach((a) => {
 			[1, -1].forEach((sign) => {
@@ -2914,7 +2946,7 @@ export class SceneEngine {
 			this.#gizmoHandles.translate.push(quad);
 		});
 
-		// rotate â one ring per axis
+		// rotate — one ring per axis
 		const rG = new THREE.Group();
 		AXIS_INFO.forEach((a) => {
 			const ring = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.012, 8, 56), gzMat(a.color));
@@ -2927,7 +2959,7 @@ export class SceneEngine {
 			this.#gizmoHandles.rotate.push(pick);
 		});
 
-		// scale â knobs per axis plus a uniform cube at the centre
+		// scale — knobs per axis plus a uniform cube at the centre
 		const sG = new THREE.Group();
 		AXIS_INFO.forEach((a) => {
 			const arm = new THREE.Group();

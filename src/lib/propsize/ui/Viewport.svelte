@@ -2,29 +2,25 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { docStore } from '$lib/propsize/core/document.svelte';
 	import { editorStore } from '$lib/propsize/core/editor.svelte';
-	import { TOOLBAR_ICONS } from '$lib/propsize/core/icons';
+	import { runAction } from '$lib/propsize/core/commands';
+	import { TOOLBAR_ICONS, TOOL_ICONS } from '$lib/propsize/core/icons';
+	import { chordOf, keymap, type ActionId } from '$lib/propsize/core/keymap.svelte';
 	import { importFilesAsSiblings, buildSiblingResolver } from '$lib/propsize/import/local-import';
 	import { SUPPORTED_MODEL_LABEL } from '$lib/propsize/import/loaders';
 	import { finalizeImport } from '$lib/propsize/import/import-flow';
 	import type { SceneEngine } from '$lib/propsize/core/scene-engine.svelte';
 	import type { Asset } from '$lib/propsize/core/types';
+	import Dock from './Dock.svelte';
 
 	let { engine }: { engine: SceneEngine } = $props();
 
 	let holderEl: HTMLDivElement;
-	let sharedMats = $derived(engine.sharedMaterialCount());
-	let hasGroup = $derived(docStore.selectedIds.some((id) => {
-		const n = docStore.node(id);
-		return n && n.kind === 'group';
-	}));
-	function unshareMats() {
-		const n = engine.unshareAllMaterials();
-		editorStore.toast(
-			n
-				? `${n} object${n === 1 ? '' : 's'} given their own material. Shape instances were not unlinked.`
-				: 'Every object already has its own material'
-		);
-	}
+	const VIEWS: { id: ActionId; label: string; icon: string }[] = [
+		{ id: 'view.front', label: 'From the front', icon: TOOL_ICONS.viewFront },
+		{ id: 'view.right', label: 'From the side', icon: TOOL_ICONS.viewRight },
+		{ id: 'view.top', label: 'From above', icon: TOOL_ICONS.viewTop },
+		{ id: 'view.corner', label: 'From a corner', icon: TOOL_ICONS.viewCorner }
+	];
 	let dragDepth = $state(0); // nested dragenter/leave pairs, so the hint doesn't flicker
 	let dropActive = $derived(dragDepth > 0);
 
@@ -47,7 +43,7 @@
 		e.preventDefault();
 		dragDepth = 0;
 		if (editorStore.isolatedId) {
-			editorStore.toast('Exit isolation (Esc) to import a model');
+			editorStore.toast('Press Esc to finish editing points first');
 			return;
 		}
 		const files = Array.from(e.dataTransfer.files ?? []);
@@ -82,204 +78,91 @@
 		}
 	}
 
-	function isTyping() {
-		const tag = document.activeElement?.tagName;
-		return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+	// ---- keyboard ------------------------------------------------------------------
+	/** A field that takes text. Sliders and tick boxes don't count, so a
+	 *  shortcut still works right after you've dragged one. */
+	function typingIn(el: Element | null): HTMLElement | null {
+		if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return el;
+		if (el instanceof HTMLInputElement) return /^(range|checkbox|radio|color|button|file)$/.test(el.type) ? null : el;
+		return el instanceof HTMLElement && el.isContentEditable ? el : null;
 	}
-	function onBlur() {
+	const CAMERA: Partial<Record<ActionId, string>> = { 'cam.forward': 'w', 'cam.back': 's', 'cam.left': 'a', 'cam.right': 'd' };
+	/** Which physical key is holding which camera direction or tool, so letting
+	 *  go works even if Shift changed in between. */
+	const held = new Map<string, string>();
+
+	function letGo() {
+		held.clear();
 		engine.heldKeys.clear();
+		engine.pointsHeld = false;
 	}
 	function onKeyup(e: KeyboardEvent) {
-		const k = e.key.toLowerCase();
-		if (k === 'shift') engine.heldKeys.delete('shift');
-		else engine.heldKeys.delete(k);
+		// macOS never reports a letter coming up while Cmd is down, so Cmd
+		// itself coming up has to clear everything.
+		if (e.key === 'Meta') return letGo();
+		if (e.key === 'Shift') engine.heldKeys.delete('shift');
+		const what = held.get(e.code);
+		if (!what) return;
+		held.delete(e.code);
+		if (what === 'corners') engine.pointsHeld = false;
+		else engine.heldKeys.delete(what);
 	}
 	function onKeydown(e: KeyboardEvent) {
-		if (isTyping()) return;
-		// A dialog owns the keyboard. Without this, Backspace behind the
-		// Export dialog deleted the selection, and Escape on a prompt also
-		// deselected (or left isolation) underneath it.
-		if (editorStore.activePrompt) return;
-		if (editorStore.exportOpen || editorStore.helpOpen) {
-			if (e.key === 'Escape') {
-				editorStore.exportOpen = false;
-				editorStore.helpOpen = false;
-			} else if (editorStore.helpOpen && (e.key === '?' || (e.key === '/' && e.shiftKey))) {
-				editorStore.helpOpen = false;
-			}
-			return;
-		}
-		const k = e.key.toLowerCase();
-		const meta = e.ctrlKey || e.metaKey;
-
-		if (k === 'shift') {
+		if (e.defaultPrevented || editorStore.blocked) return;
+		if (e.key === 'Shift') {
 			engine.heldKeys.add('shift');
 			return;
 		}
-		if (!meta && !e.altKey && (k === 'w' || k === 'a' || k === 's' || k === 'd')) {
-			engine.heldKeys.add(k);
-			e.preventDefault();
+		const chord = chordOf(e);
+		if (!chord) return;
+		const inMesh = !!editorStore.isolatedId;
+		let id = keymap.find(chord, inMesh);
+		// Shift turns the camera instead of sliding it, so it isn't part of the key.
+		if (!id && chord.startsWith('shift+')) {
+			const bare = keymap.find(chord.slice(6), inMesh);
+			if (bare && CAMERA[bare]) id = bare;
+		}
+
+		const field = typingIn(document.activeElement);
+		if (field) {
+			// Undo belongs to the text while you're typing, and to the scene once
+			// you've committed the number.
+			const idle = field.dataset.idle !== undefined;
+			if (!(id === 'app.save' || id === 'app.export' || (idle && (id === 'edit.undo' || id === 'edit.redo')))) return;
+		}
+
+		if (!id) {
+			const slider = document.activeElement instanceof HTMLInputElement || document.activeElement?.closest('[role=radiogroup],[role=tablist]');
+			if (e.key.startsWith('Arrow') && !inMesh && !slider && !e.metaKey && !e.ctrlKey && !e.altKey) engine.nudgeByKey(e);
 			return;
 		}
+		// Tab has to keep moving focus for anyone driving the panels by keyboard.
+		if (chord === 'tab' && !inMesh && (!docStore.selectedIds.length || document.activeElement?.matches(':focus-visible'))) return;
 
-		const isolated = !!editorStore.isolatedId;
-
-		if (k === 'tab') {
+		const cam = CAMERA[id];
+		if (cam || id === 'hold.corners') {
 			e.preventDefault();
-			void engine.isolateSelection();
+			held.set(e.code, cam ?? 'corners');
+			if (cam) engine.heldKeys.add(cam);
+			else engine.pointsHeld = true;
 			return;
 		}
-
-		if (isolated) {
-			if (k === 'escape') {
-				e.preventDefault();
-				if (editorStore.isolationTool === 'model' && engine.hasModelSelection()) {
-					engine.clearModelSelection();
-				} else {
-					engine.exitIsolation();
-				}
-				return;
-			}
-			if (meta && k === 'z') {
-				e.preventDefault();
-				if (e.shiftKey) engine.redo();
-				else engine.undo();
-				return;
-			}
-			if (meta && k === 'y') {
-				e.preventDefault();
-				engine.redo();
-				return;
-			}
-			if (!meta && k === 'f') {
-				engine.focusOnSelection();
-				return;
-			}
-			if (k === '?' || (k === '/' && e.shiftKey)) {
-				editorStore.helpOpen = !editorStore.helpOpen;
-				return;
-			}
-			if (editorStore.isolationTool === 'model') {
-				if (!meta && k === '1') {
-					engine.setEditSelectMode('vertex');
-					return;
-				}
-				if (!meta && k === '2') {
-					engine.setEditSelectMode('edge');
-					return;
-				}
-				if (!meta && k === '3') {
-					engine.setEditSelectMode('face');
-					return;
-				}
-					// NOT bare "A": W/A/S/D are claimed for camera panning above and
-					// return before ever reaching here, so a bare-A binding was dead
-					// code. Cmd/Ctrl+A is the same chord the scene uses for select-all
-					// and is free while isolated.
-					if (meta && k === 'a') {
-						e.preventDefault();
-						engine.selectAllModel();
-						return;
-					}
-				if (!meta && k === 'g') {
-					e.preventDefault();
-					engine.startModelGrab();
-					return;
-				}
-				if (!meta && k === 'e') {
-					e.preventDefault();
-					engine.modelExtrude();
-					return;
-				}
-				if (!meta && k === 'i') {
-					e.preventDefault();
-					engine.modelInset();
-					return;
-				}
-				if (!meta && k === 'c') {
-					e.preventDefault();
-					engine.modelLoopCut();
-					return;
-				}
-				if (!meta && k === 'b') {
-					e.preventDefault();
-					engine.modelBevel();
-					return;
-				}
-				if (!meta && k === 'm') {
-					e.preventDefault();
-					engine.modelMerge();
-					return;
-				}
-				if (!meta && k === 'o') {
-					editorStore.modelProportional = !editorStore.modelProportional;
-					editorStore.toast(
-						editorStore.modelProportional ? 'Proportional editing on' : 'Proportional editing off'
-					);
-					return;
-				}
-				if (k === 'delete' || k === 'backspace' || (!meta && k === 'x')) {
-					e.preventDefault();
-					engine.modelDelete();
-					return;
-				}
-			}
-			return;
-		}
-
-		if (meta && k === 'z') {
-			e.preventDefault();
-			if (e.shiftKey) engine.redo();
-			else engine.undo();
-		} else if (meta && k === 'y') {
-			e.preventDefault();
-			engine.redo();
-		} else if (meta && k === 'a') {
-			e.preventDefault();
-			engine.selectAllTopLevel();
-		} else if (e.altKey && e.code === 'KeyD') {
-			// e.code, not e.key: on a Mac, Option+D types "∂", so the key
-			// never reads as "d" and the linked copy could not be made.
-			e.preventDefault();
-			engine.duplicateSelection(true);
-		} else if (meta && k === 'd') {
-			e.preventDefault();
-			engine.duplicateSelection();
-		} else if (!meta && k === 'x') {
-			editorStore.toggleSnap();
-		} else if (!meta && k === '1') {
-			engine.setGizmoMode('translate');
-		} else if (!meta && k === '2') {
-			engine.setGizmoMode('rotate');
-		} else if (!meta && k === '3') {
-			engine.setGizmoMode('scale');
-		} else if (!meta && k === 'g' && docStore.selectedIds.length > 1) {
-			engine.groupSelection();
-		} else if (!meta && k === 'f') {
-			engine.focusOnSelection();
-		} else if (k === 'delete' || k === 'backspace') {
-			engine.deleteSelection();
-			e.preventDefault();
-		} else if (k === 'escape') {
-			engine.setSelection([]);
-		} else if (k === '?' || (k === '/' && e.shiftKey)) {
-			editorStore.helpOpen = !editorStore.helpOpen;
-		} else if (e.key.indexOf('Arrow') === 0) {
-			engine.nudgeByKey(e);
-		}
+		if (runAction(id, engine)) e.preventDefault();
 	}
 
 	onMount(() => {
+		keymap.load();
 		engine.mount(holderEl);
+		engine.onContextMenu = (x, y) => (editorStore.contextMenu = { x, y });
 		engine.requestSync();
 		window.addEventListener('keydown', onKeydown);
 		window.addEventListener('keyup', onKeyup);
-		window.addEventListener('blur', onBlur);
+		window.addEventListener('blur', letGo);
 	});
 	onDestroy(() => {
 		window.removeEventListener('keydown', onKeydown);
 		window.removeEventListener('keyup', onKeyup);
-		window.removeEventListener('blur', onBlur);
+		window.removeEventListener('blur', letGo);
 		engine.dispose();
 	});
 </script>
@@ -298,223 +181,27 @@
 		<div class="drop-hint">Drop a model ({SUPPORTED_MODEL_LABEL}) to add it to the scene</div>
 	{/if}
 
-	<div class="mode-bar">
-		<button
-			type="button"
-			class="mode-btn"
-			class:active={!editorStore.isolatedId}
-			onclick={() => engine.exitIsolation()}
-		>
-			Scene
-		</button>
-		{#if editorStore.isolatedId}
-			<button
-				type="button"
-				class="mode-btn"
-				class:active={editorStore.isolationTool === 'model'}
-				onclick={() => (editorStore.isolationTool = 'model')}
-			>
-				Model
-			</button>
-			<button
-				type="button"
-				class="mode-btn"
-				class:active={editorStore.isolationTool === 'paint'}
-				onclick={() => (editorStore.isolationTool = 'paint')}
-			>
-				Paint
-			</button>
-		{:else}
-			<button
-				type="button"
-				class="mode-btn"
-				title="Isolate one object to model or paint it (Tab)"
-				onclick={() => void engine.isolateSelection()}
-			>
-				Isolate
-			</button>
-		{/if}
-	</div>
-
-	<div class="viewport-toolbar">
-		<button
-			type="button"
-			class="vt-btn"
-			class:active={editorStore.showGrid}
-			title="Toggle grid"
-			onclick={() => engine.toggleGrid()}
-		>
-			{@html TOOLBAR_ICONS.grid}
-		</button>
-		<button
-			type="button"
-			class="vt-btn"
-			class:active={editorStore.wireAll}
-			title="Toggle wireframe (all)"
-			onclick={() => engine.toggleWire()}
-		>
-			{@html TOOLBAR_ICONS.wire}
-		</button>
-		<button
-			type="button"
-			class="vt-btn"
-			title="Focus selection (F)"
-			onclick={() => engine.focusOnSelection()}
-		>
-			{@html TOOLBAR_ICONS.focus}
-		</button>
-		<button
-			type="button"
-			class="vt-btn"
-			class:disabled={sharedMats === 0}
-			disabled={sharedMats === 0}
-			title={sharedMats > 0
-				? `Unshare materials (${sharedMats}) — for imported files that point many parts at one material. Linked copies are left alone; use Unlink in the inspector for those.`
-				: 'Every object already has its own material'}
-			onclick={unshareMats}
-		>
-			{@html TOOLBAR_ICONS.unshare}
-		</button>
-		<!-- The gizmo buttons only mean anything with something selected, so they
-		     stay out of the way until there is. -->
-		{#if docStore.selectedIds.length > 0 && !editorStore.isolatedId}
-		<button
-			type="button"
-			class="vt-btn"
-			class:active={editorStore.gizmoMode === 'translate'}
-			title="Move gizmo (1)"
-			onclick={() => engine.setGizmoMode('translate')}
-		>
-			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
-				><path
-					d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l2.5 2.5"
-				/></svg
-			>
-		</button>
-		<button
-			type="button"
-			class="vt-btn"
-			class:active={editorStore.gizmoMode === 'rotate'}
-			title="Rotate gizmo (2)"
-			onclick={() => engine.setGizmoMode('rotate')}
-		>
-			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
-				><path d="M20 12a8 8 0 1 1-2.6-5.9" /><path d="M20 4v4h-4" /></svg
-			>
-		</button>
-		<button
-			type="button"
-			class="vt-btn"
-			class:active={editorStore.gizmoMode === 'scale'}
-			title="Scale gizmo (3)"
-			onclick={() => engine.setGizmoMode('scale')}
-		>
-			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
-				><path d="M5 19h6v-6" /><rect x="13" y="4" width="7" height="7" rx="1" /><path d="M11 13L19 5" /></svg
-			>
-		</button>
-		{/if}
-	</div>
-
-	{#if !editorStore.isolatedId && docStore.selectedIds.length}
-		<div class="tool-strip">
-			<button
-				type="button"
-				class="vt-btn lbl"
-				class:active={editorStore.transformStyle === 'together'}
-				title="Rotate and scale the whole selection as one, around its shared centre"
-				onclick={() => (editorStore.transformStyle = 'together')}
-			>
-				Together
-			</button>
-			<button
-				type="button"
-				class="vt-btn lbl"
-				class:active={editorStore.transformStyle === 'each'}
-				title="Rotate and scale each object around its own centre, in place"
-				onclick={() => (editorStore.transformStyle = 'each')}
-			>
-				Each
-			</button>
-			<button
-				type="button"
-				class="vt-btn"
-				title="Copy (Ctrl/Cmd+D) — an exact but fully independent object"
-				onclick={() => engine.duplicateSelection()}
-			>
-				{@html TOOLBAR_ICONS.dupBtn}
-			</button>
-			<button
-				type="button"
-				class="vt-btn"
-				title="Linked copy (Alt+D) — shares shape and colour with the original; edit either and both change"
-				onclick={() => engine.duplicateSelection(true)}
-			>
-				{@html TOOLBAR_ICONS.linkBtn}
-			</button>
-			<button
-				type="button"
-				class="vt-btn"
-				title="Drop to ground"
-				onclick={() => engine.dropToGround()}
-			>
-				{@html TOOLBAR_ICONS.dropBtn}
-			</button>
-			{#if hasGroup}
-				<button
-					type="button"
-					class="vt-btn"
-					title="Select everything inside the selected group(s)"
-					onclick={() => engine.selectGroupContents()}
-				>
-					{@html TOOLBAR_ICONS.children}
-				</button>
-			{/if}
+	{#if editorStore.isolatedId}
+		<div class="editing" role="status">
+			<span>Editing the points of <b>{docStore.node(editorStore.isolatedId)?.name ?? 'object'}</b></span>
+			<button type="button" class="btn primary sm" title={keymap.title('Back to the scene', 'mesh.toggle')} onclick={() => engine.exitIsolation()}>Done</button>
 		</div>
 	{/if}
 
-	{#if editorStore.isolatedId && editorStore.isolationTool === 'model'}
-		<div class="tool-strip">
-			<button
-				type="button"
-				class="vt-btn lbl"
-				class:active={editorStore.editSelectMode === 'vertex'}
-				title="Vertex (1)"
-				onclick={() => engine.setEditSelectMode('vertex')}
-			>
-				1
-			</button>
-			<button
-				type="button"
-				class="vt-btn lbl"
-				class:active={editorStore.editSelectMode === 'edge'}
-				title="Edge (2)"
-				onclick={() => engine.setEditSelectMode('edge')}
-			>
-				2
-			</button>
-			<button
-				type="button"
-				class="vt-btn lbl"
-				class:active={editorStore.editSelectMode === 'face'}
-				title="Face (3)"
-				onclick={() => engine.setEditSelectMode('face')}
-			>
-				3
-			</button>
-			<button type="button" class="vt-btn lbl" title="Extrude faces (E)" onclick={() => engine.modelExtrude()}>
-				Ex
-			</button>
-			<button type="button" class="vt-btn lbl" title="Inset faces (I)" onclick={() => engine.modelInset()}>
-				In
-			</button>
-			<button type="button" class="vt-btn lbl" title="Loop cut (C)" onclick={() => engine.modelLoopCut()}>
-				Cut
-			</button>
-			<button type="button" class="vt-btn lbl" title="Bevel (B)" onclick={() => engine.modelBevel()}>
-				Bv
-			</button>
-		</div>
+	<div class="views" role="toolbar" aria-label="View">
+		{#each VIEWS as v (v.id)}
+			<button type="button" title={keymap.title(v.label, v.id)} aria-label={v.label} onclick={() => runAction(v.id, engine)}>{@html v.icon}</button>
+		{/each}
+		<button type="button" title={keymap.title(docStore.selectedIds.length ? 'Zoom to selection' : 'Zoom to fit', 'view.frame')} aria-label="Zoom to selection" onclick={() => engine.focusOnSelection()}>{@html TOOLBAR_ICONS.focus}</button>
+		<button type="button" title="Show the floor grid" aria-label="Floor grid" aria-pressed={editorStore.showGrid} onclick={() => engine.toggleGrid()}>{@html TOOLBAR_ICONS.grid}</button>
+		<button type="button" title="See through to the wireframe" aria-label="Wireframe" aria-pressed={editorStore.wireAll} onclick={() => engine.toggleWire()}>{@html TOOLBAR_ICONS.wire}</button>
+	</div>
+
+	{#each engine.guideLabels as g, i (i)}
+		<span class="gap" style="left:{g.x}px;top:{g.y}px">{g.text}</span>
+	{/each}
+	{#if engine.dragReadout}
+		<output class="tape" style="left:{engine.dragReadout.x}px;top:{engine.dragReadout.y}px">{engine.dragReadout.text}</output>
 	{/if}
 
 	{#if editorStore.marquee}
@@ -524,30 +211,96 @@
 		></div>
 	{/if}
 
-	{#if engine.specPlate}
-		<div class="specplate">
-			<div class="sp-title">{engine.specPlate.title}</div>
-			{#each engine.specPlate.rows as row (row[0])}
-				<div class="sp-row"><span>{row[0]}</span><b>{row[1]}</b></div>
-			{/each}
-		</div>
-	{/if}
-
-	{#if editorStore.showShortcutStrip}
-		<div class="viewport-hint">
-			{#if editorStore.isolatedId}
-				Isolating <b>{docStore.node(editorStore.isolatedId)?.name ?? 'object'}</b>
-				{#if editorStore.isolationTool === 'model'}
-					&middot; <b>1</b>/<b>2</b>/<b>3</b> vertex edge face &middot; <b>E</b> extrude &middot; <b>G</b> move
-					&middot; <b>Esc</b> back
-				{:else}
-					&middot; WASD: pan &middot; <b>Esc</b> / Scene: back &middot; paint tools come next
-				{/if}
-			{:else}
-				WASD: pan &middot; shift+WASD: orbit &middot; scroll: zoom &middot; <b>1</b>/<b>2</b>/<b>3</b>: move
-				rotate scale &middot; <b>Tab</b>: isolate &middot; <b>X</b>: snap &middot; <b>F</b>: frame &middot;
-				<b>?</b> shortcuts
-			{/if}
-		</div>
-	{/if}
+	<Dock {engine} />
 </div>
+
+<style>
+	.editing {
+		position: absolute;
+		top: 12px;
+		left: 50%;
+		transform: translateX(-50%);
+		z-index: 2;
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		padding: 7px 7px 7px 14px;
+		background: var(--bg-1);
+		border: 1px solid var(--brass-dim);
+		border-radius: 9px;
+		font-size: 13px;
+		white-space: nowrap;
+	}
+	.editing b {
+		font-weight: 600;
+	}
+	.views {
+		position: absolute;
+		top: 12px;
+		right: 12px;
+		z-index: 2;
+		display: flex;
+		padding: 3px;
+		background: var(--bg-1);
+		border: 1px solid var(--line);
+		border-radius: 8px;
+	}
+	.views button {
+		display: grid;
+		place-items: center;
+		width: 28px;
+		height: 28px;
+		padding: 0;
+		background: none;
+		border: 0;
+		border-radius: 5px;
+		color: var(--ink-1);
+		cursor: pointer;
+	}
+	.views button :global(svg) {
+		width: 17px;
+		height: 17px;
+	}
+	.views button:hover {
+		color: var(--ink-0);
+		background: var(--bg-2);
+	}
+	.views button[aria-pressed='true'] {
+		color: var(--brass-hi);
+	}
+	.views button:focus-visible {
+		outline: 2px solid var(--brass-hi);
+		outline-offset: -2px;
+	}
+	/* A bit of tape measure pulled out beside the cursor. */
+	.tape {
+		position: absolute;
+		z-index: 4;
+		padding: 5px 9px 9px;
+		translate: 18px 18px;
+		border-radius: 2px;
+		background:
+			repeating-linear-gradient(90deg, #201a10 0 1px, transparent 1px 25px) left bottom / 100% 7px no-repeat,
+			repeating-linear-gradient(90deg, #201a10 0 1px, transparent 1px 5px) left bottom / 100% 4px no-repeat,
+			#f3c64f;
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+		color: #201a10;
+		font: 600 12.5px/1.2 var(--font-body);
+		font-variant-numeric: tabular-nums;
+		white-space: pre;
+		pointer-events: none;
+	}
+	.gap {
+		position: absolute;
+		z-index: 3;
+		translate: -50% -50%;
+		padding: 2px 6px;
+		border-radius: 3px;
+		background: #ffe9c7;
+		color: #201a10;
+		font: 600 11.5px/1.3 var(--font-body);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		pointer-events: none;
+	}
+</style>

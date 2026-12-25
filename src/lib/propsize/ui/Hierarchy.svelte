@@ -3,6 +3,7 @@
 	import { docStore } from '$lib/propsize/core/document.svelte';
 	import { editorStore } from '$lib/propsize/core/editor.svelte';
 	import { ICONS, TOOLBAR_ICONS } from '$lib/propsize/core/icons';
+	import { keymap } from '$lib/propsize/core/keymap.svelte';
 	import { GEO_DEFS } from '$lib/propsize/core/geometry';
 	import { isGroup, isPrimitive } from '$lib/propsize/core/types';
 	import type { SceneNode } from '$lib/propsize/core/types';
@@ -244,22 +245,35 @@
 		anchorId = node.id;
 	}
 
-	// Recomputed as the document changes, so the tooltip always states the real
-	// number the button is about to act on.
-	// Copy needs exactly one shape to read from; paste needs something on the
-	// clipboard and at least one shape to put it on. Both buttons say so by
-	// being disabled rather than by toasting after the fact.
-	let copySource = $derived.by(() => {
-		if (docStore.selectedIds.length !== 1) return null;
-		const n = docStore.node(docStore.selectedIds[0]);
-		return n && (isPrimitive(n) || n.kind === 'mesh') ? n : null;
-	});
-	let pasteTargets = $derived(
-		editorStore.materialClipboard ? docStore.selectionMeshes(true).filter((n) => isPrimitive(n) || n.kind === 'mesh').length : 0
-	);
-
-	function copyMat() {
-		if (copySource) engine.copyMaterialFrom(copySource);
+	/** Arrow keys walk the list, right and left open and close groups. */
+	function onRowKey(e: KeyboardEvent, row: Row, i: number) {
+		if (e.target !== e.currentTarget) return;
+		const open = row.hasChildren && !editorStore.collapsed.has(row.node.id);
+		const go = (r?: Row) => {
+			if (!r) return;
+			engine.setSelection([r.node.id]);
+			anchorId = r.node.id;
+			void tick().then(() => treeEl?.querySelector<HTMLElement>('[role=treeitem][tabindex="0"]')?.focus());
+		};
+		if (e.key === 'ArrowDown') go(rows[i + 1]);
+		else if (e.key === 'ArrowUp') go(rows[i - 1]);
+		else if (e.key === 'Home') go(rows[0]);
+		else if (e.key === 'End') go(rows.at(-1));
+		else if (e.key === 'ArrowRight' && row.hasChildren) open ? go(rows[i + 1]) : onToggleCollapse(row.node);
+		else if (e.key === 'ArrowLeft') open ? onToggleCollapse(row.node) : go(rows.find((r) => r.node.id === row.node.parentId));
+		else if (e.key === 'Enter' || e.key === 'F2') startRename(row.node);
+		else if (e.key === ' ') engine.setSelection([row.node.id]);
+		else return;
+		e.preventDefault();
+		e.stopPropagation();
+	}
+	function onRowMenu(e: MouseEvent, node: SceneNode) {
+		e.preventDefault();
+		if (!docStore.selectedIds.includes(node.id)) {
+			engine.setSelection([node.id]);
+			anchorId = node.id;
+		}
+		editorStore.contextMenu = { x: e.clientX, y: e.clientY };
 	}
 
 	function onDragStart(e: DragEvent, node: SceneNode) {
@@ -361,72 +375,19 @@
 	}
 </script>
 
-<div class="panel-head">
+<div class="count">
 	<span>{docStore.doc.nodes.length} object{docStore.doc.nodes.length === 1 ? '' : 's'}</span>
-</div>
-
-<div class="act-bar">
-	<button class="btn icon-only" title="Group selected (G)" onclick={() => engine.groupSelection()}
-		>{@html TOOLBAR_ICONS.groupBtn}</button
+	<button type="button" class="linkish" title={keymap.title('Group what is selected, or start an empty group', 'edit.group')} onclick={() => (docStore.selectedIds.length ? engine.groupSelection() : engine.addGroup())}
+		>{docStore.selectedIds.length ? 'Group' : 'New group'}</button
 	>
-	<button class="btn icon-only" title="Ungroup" onclick={() => engine.ungroupSelection()}
-		>{@html TOOLBAR_ICONS.ungroupBtn}</button
-	>
-	<button class="btn icon-only danger" title="Delete (Del)" onclick={() => engine.deleteSelection()}
-		>{@html TOOLBAR_ICONS.delBtn}</button
-	>
-</div>
-<div class="act-bar">
-	<div class="act-group">
-		<span class="act-group-label">Material</span>
-		<button
-			class="btn sm"
-			disabled={!copySource}
-			title={copySource
-				? `Copy the material off ${copySource.name}`
-				: 'Select a single shape to copy its material'}
-			onclick={copyMat}
-		>
-			Copy
-		</button>
-		<button
-			class="btn sm"
-			disabled={pasteTargets === 0}
-			title={!editorStore.materialClipboard
-				? 'Copy a material first'
-				: pasteTargets === 0
-					? 'Select the shapes to paste onto'
-					: `Paste onto ${pasteTargets} shape${pasteTargets === 1 ? '' : 's'}`}
-			onclick={() => engine.pasteMaterialToSelection()}
-		>
-			Paste
-		</button>
-	</div>
-</div>
-<div class="act-bar">
-	<div class="act-group">
-		<span class="act-group-label">Duplicate</span>
-		<button
-			class="btn sm"
-			disabled={!docStore.selectedIds.length}
-			title="Copy (Ctrl/Cmd+D) — an exact but fully independent object. Nothing you do to it can reach the original."
-			onclick={() => engine.duplicateSelection()}
-		>
-			Copy
-		</button>
-		<button
-			class="btn sm"
-			disabled={!docStore.selectedIds.length}
-			title="Link (Alt+D) — shares shape and colour with the original. Editing either updates both; only position, rotation and scale are per-copy."
-			onclick={() => engine.duplicateSelection(true)}
-		>
-			Link
-		</button>
-	</div>
 </div>
 
 <div
 	id="tree"
+	role="tree"
+	aria-label="Objects"
+	aria-multiselectable="true"
+	tabindex="-1"
 	bind:this={treeEl}
 	onscroll={onTreeScroll}
 	ondragover={onTreeDragOver}
@@ -434,7 +395,7 @@
 >
 	{#if !rows.length}
 		<div class="tree-empty">
-			No objects yet.<br />Use the shape tray above to add your first primitive.
+			Nothing here yet. Add a shape from the bar above, or drop in a 3D file.
 		</div>
 	{:else}
 		<div class="tree-rows">
@@ -448,6 +409,7 @@
 					{#each pinnedAncestors as anc (anc.id)}
 						<div
 							class="node-row pinned"
+							role="presentation"
 							style="padding-left:{indentPx(
 								rows.find((r) => r.node.id === anc.id)?.depth ?? 0
 							)}px; --anc-pin-bg:{ancestorPinBg(anc)}"
@@ -480,6 +442,13 @@
 						: 'transparent'}"
 					use:measureRowHeight={i === 0}
 					draggable="true"
+					role="treeitem"
+					aria-level={row.depth + 1}
+					aria-selected={docStore.selectedIds.includes(row.node.id)}
+					aria-expanded={row.hasChildren ? !editorStore.collapsed.has(row.node.id) : undefined}
+					tabindex={(primaryId ? row.node.id === primaryId : i === 0) ? 0 : -1}
+					onkeydown={(e) => onRowKey(e, row, i)}
+					oncontextmenu={(e) => onRowMenu(e, row.node)}
 					onclick={(e) => onRowClick(e, row.node)}
 					ondragstart={(e) => onDragStart(e, row.node)}
 					ondragend={onDragEnd}
@@ -487,7 +456,10 @@
 					ondragleave={() => onDragLeave(row.node)}
 					ondrop={(e) => onDrop(e, row.node)}
 				>
-					<span
+					<button
+						type="button"
+						tabindex="-1"
+						aria-label={editorStore.collapsed.has(row.node.id) ? 'Open group' : 'Close group'}
 						class="chev"
 						class:leaf={!row.hasChildren}
 						style="transform:rotate({editorStore.collapsed.has(row.node.id) ? 0 : 90}deg)"
@@ -497,7 +469,7 @@
 						}}
 					>
 						{@html TOOLBAR_ICONS.chev}
-					</span>
+					</button>
 					<span class="gicon">{@html iconFor(row.node)}</span>
 					{#if editingId === row.node.id}
 						<span class="nlabel editing">
@@ -516,6 +488,7 @@
 					{:else}
 						<span
 							class="nlabel"
+							role="presentation"
 							ondblclick={(e) => {
 								e.stopPropagation();
 								startRename(row.node);
@@ -523,10 +496,14 @@
 						>
 					{/if}
 					{#if row.node.dataLink}
-						<span class="link-mark" title="Linked copy — shares shape and colour with its group">{@html TOOLBAR_ICONS.linkBtn}</span>
+						<span class="link-mark" title="Linked with {docStore.linkedSiblingCount(row.node)} more">{@html TOOLBAR_ICONS.linkBtn}</span>
 					{/if}
-					<span
+					<button
+						type="button"
+						tabindex="-1"
 						class="lock"
+						aria-pressed={row.node.locked}
+						aria-label="Lock {row.node.name}"
 						title={row.node.locked ? 'Unlock' : 'Lock'}
 						onclick={(e) => {
 							e.stopPropagation();
@@ -534,18 +511,49 @@
 						}}
 					>
 						{@html row.node.locked ? TOOLBAR_ICONS.lock : TOOLBAR_ICONS.unlock}
-					</span>
-					<span
+					</button>
+					<button
+						type="button"
+						tabindex="-1"
 						class="eye"
+						aria-pressed={!row.node.visible}
+						aria-label="Hide {row.node.name}"
+						title={row.node.visible ? 'Hide' : 'Show'}
 						onclick={(e) => {
 							e.stopPropagation();
 							toggleVisible(row.node);
 						}}
 					>
 						{@html row.node.visible ? TOOLBAR_ICONS.eye : TOOLBAR_ICONS.eyeOff}
-					</span>
+					</button>
 				</div>
 			{/each}
 		</div>
 	{/if}
 </div>
+
+<style>
+	.count {
+		flex: none;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding: 9px 12px 7px 14px;
+		font-size: 12px;
+		color: var(--ink-1);
+	}
+	button.chev,
+	button.lock,
+	button.eye {
+		padding: 0;
+		background: none;
+		border: 0;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
+	.node-row:focus-visible {
+		outline: 2px solid var(--brass-hi);
+		outline-offset: -2px;
+	}
+</style>

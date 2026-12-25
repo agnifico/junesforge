@@ -12,12 +12,12 @@
 		<button
 			class="ptab"
 			class:active={editorStore.leftTab === 'hierarchy'}
-			onclick={() => (editorStore.leftTab = 'hierarchy')}>Hierarchy</button
+			onclick={() => (editorStore.leftTab = 'hierarchy')}>Objects</button
 		>
 		<button
 			class="ptab"
 			class:active={editorStore.leftTab === 'library'}
-			onclick={() => (editorStore.leftTab = 'library')}>Library</button
+			onclick={() => (editorStore.leftTab = 'library')}>My files</button
 		>
 		<button class="panel-collapse" title="Collapse panel" onclick={() => (editorStore.leftPanelOpen = false)}>
 			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6 L9 12 L15 18" /></svg>

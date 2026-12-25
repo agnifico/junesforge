@@ -6,6 +6,7 @@
 	 * from any saved session.
 	 */
 	import { editorStore } from '$lib/propsize/core/editor.svelte';
+	import { keymap } from '$lib/propsize/core/keymap.svelte';
 	import FieldToggle from './fields/FieldToggle.svelte';
 	import FieldSegmented from './fields/FieldSegmented.svelte';
 	import type { SceneEngine } from '$lib/propsize/core/scene-engine.svelte';
@@ -27,7 +28,7 @@
 
 <div class="ps-pop settings-pop">
 	<div class="pop-sec">
-		<div class="pop-head"><span>Viewport</span></div>
+		<div class="pop-head"><span>View</span></div>
 		<div class="pop-row">
 			<span class="pop-label">Background</span>
 			<input
@@ -46,7 +47,7 @@
 	<div class="pop-sec">
 		<div class="pop-head"><span>Lighting</span></div>
 		<div class="pop-row">
-			<span class="pop-label">Key light</span>
+			<span class="pop-label">Main light</span>
 			<input
 				class="pop-color"
 				type="color"
@@ -67,7 +68,7 @@
 			/>
 		</div>
 		<div class="pop-row">
-			<span class="pop-label">Ambient</span>
+			<span class="pop-label">Fill light</span>
 			<input
 				class="pop-num"
 				type="number"
@@ -79,7 +80,7 @@
 			/>
 		</div>
 		<div class="pop-row">
-			<span class="pop-label">Azimuth</span>
+			<span class="pop-label">Light from</span>
 			<input
 				class="pop-num"
 				type="number"
@@ -90,7 +91,7 @@
 			<span class="pop-unit">°</span>
 		</div>
 		<div class="pop-row">
-			<span class="pop-label">Elevation</span>
+			<span class="pop-label">Light height</span>
 			<input
 				class="pop-num"
 				type="number"
@@ -102,7 +103,7 @@
 			/>
 			<span class="pop-unit">°</span>
 		</div>
-		<div class="pop-note">Key light direction and brightness, plus the ambient fill that keeps shadows from going pure black.</div>
+		<div class="pop-note">The main light casts the shadows. The fill light keeps them from going black.</div>
 	</div>
 
 	<div class="pop-sec">
@@ -113,18 +114,17 @@
 			onchange={(v) => set('orbitAroundSelection', v)}
 		/>
 		<div class="pop-note">
-			Selecting something re-centres orbit/pan on it, like Blender's setting of the same name. Off, the pivot
-			stays put until you pan or hit <b>F</b> to focus.
+			On, the view turns around whatever you select. Off, it turns around the same spot until you slide the view or press {keymap.hint('view.frame')}.
 		</div>
 	</div>
 
 	<div class="pop-sec">
-		<div class="pop-head"><span>Snapping</span></div>
+		<div class="pop-head"><span>Grid steps</span></div>
 		<div class="pop-note">
-			Amounts used when snapping is on. Toggle it from the topbar or with <b>X</b>.
+			How far things jump when Grid is on in the tool bar.
 		</div>
 		<div class="pop-row">
-			<span class="pop-label">Distance</span>
+			<span class="pop-label">Move</span>
 			<input
 				class="pop-num"
 				type="number"
@@ -136,7 +136,7 @@
 			<span class="pop-unit">units</span>
 		</div>
 		<div class="pop-row">
-			<span class="pop-label">Rotation</span>
+			<span class="pop-label">Turn</span>
 			<input
 				class="pop-num"
 				type="number"
@@ -150,7 +150,7 @@
 	</div>
 
 	<div class="pop-sec">
-		<div class="pop-head"><span>Drop to ground</span></div>
+		<div class="pop-head"><span>Drop</span></div>
 		<FieldSegmented
 			label="Down is"
 			value={editorStore.dropAxis}
@@ -161,23 +161,23 @@
 			]}
 			onchange={(v) => set('dropAxis', v as 'x' | 'y' | 'z')}
 		/>
-		<div class="pop-note">Which axis Drop to ground pushes along. Y is the usual one.</div>
+		<div class="pop-note">Which way Drop sends things. Y is the usual one.</div>
 	</div>
 
 	<div class="pop-sec">
 		<div class="pop-head"><span>Interface</span></div>
 		<FieldToggle
-			label="Keyboard shortcut strip"
+			label="Tips above the tools"
 			value={editorStore.showShortcutStrip}
 			onchange={(v) => set('showShortcutStrip', v)}
 		/>
 		<FieldToggle
-			label="Import JSON button"
+			label="Show the open project file button"
 			value={editorStore.showImportJson}
 			onchange={(v) => set('showImportJson', v)}
 		/>
 		<div class="pop-note">
-			Import JSON loads a raw Propsize document — an authoring escape hatch, off by default.
+			Adds a button for opening a project file saved from Export.
 		</div>
 	</div>
 </div>

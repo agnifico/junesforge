@@ -1,113 +1,136 @@
 <script lang="ts">
+	/**
+	 * The right-hand panel. One layout for one object or fifty: every field
+	 * reads the shared value when the selection agrees and says "mixed" when it
+	 * doesn't, so nothing moves around as you select more.
+	 *
+	 * What you reach for constantly (size, position, turn, colour) is always
+	 * showing. The rest is folded, and remembers if you left it open.
+	 */
 	import { docStore } from '$lib/propsize/core/document.svelte';
-	import { editorStore } from '$lib/propsize/core/editor.svelte';
-	import { GEO_DEFS } from '$lib/propsize/core/geometry';
+	import { editorStore, type Axis } from '$lib/propsize/core/editor.svelte';
+	import { GEO_DEFS, SIZE_ONLY } from '$lib/propsize/core/geometry';
+	import { ICONS, TOOLBAR_ICONS } from '$lib/propsize/core/icons';
+	import { keymap } from '$lib/propsize/core/keymap.svelte';
 	import { defaultMaterial, shadeColor } from '$lib/propsize/core/materials';
-	import { isGroup, isPrimitive, isImported, isAuthoredMesh, isMeshNode, isProfile } from '$lib/propsize/core/types';
-	import ProfileEditor from './ProfileEditor.svelte';
-	import type { SceneNode, PrimitiveNode, ImportedNode, MeshNode, MaterialSpec, PrimitiveType } from '$lib/propsize/core/types';
-	import { round3, MIXED, commonValue, avgValue } from '$lib/propsize/core/utils';
-	import type { Axis } from '$lib/propsize/core/editor.svelte';
+	import { isAuthoredMesh, isGroup, isImported, isMeshNode, isPrimitive, isProfile } from '$lib/propsize/core/types';
+	import type { ImportedNode, LinkParts, MaterialSpec, MeshNode, PrimitiveNode, SceneNode } from '$lib/propsize/core/types';
+	import { MIXED, avgValue, commonValue, round3 } from '$lib/propsize/core/utils';
 	import type { SceneEngine } from '$lib/propsize/core/scene-engine.svelte';
+	import ProfileEditor from './ProfileEditor.svelte';
+	import Fold from './fields/Fold.svelte';
+	import NumberField from './fields/NumberField.svelte';
+	import FieldColor from './fields/FieldColor.svelte';
+	import FieldSegmented from './fields/FieldSegmented.svelte';
 	import FieldSlider from './fields/FieldSlider.svelte';
 	import FieldToggle from './fields/FieldToggle.svelte';
-	import FieldColor from './fields/FieldColor.svelte';
-	import FieldSelect from './fields/FieldSelect.svelte';
-	import FieldMiniNumbers from './fields/FieldMiniNumbers.svelte';
-	import FieldSegmented from './fields/FieldSegmented.svelte';
-	import BtnRow from './fields/BtnRow.svelte';
 	import Swatches from './fields/Swatches.svelte';
 
 	let { engine }: { engine: SceneEngine } = $props();
-	let insetAmt = $state(0.2);
-	let bevelAmt = $state(0.15);
-	/** Which axes a dimension paste writes. Matching a cylinder's radius
-	 *  without also forcing its height is the common case, so these are
-	 *  individually armable rather than all-or-nothing. */
-	let pasteAxes = $state({ x: true, y: true, z: true });
 
-	let selected = $derived(
-		docStore.selectedIds.map((id) => docStore.node(id)).filter((n): n is SceneNode => !!n)
-	);
-	let single = $derived(selected.length === 1 ? selected[0] : null);
+	const AXES: Axis[] = ['x', 'y', 'z'];
+	const TINT = { x: '#f58d94', y: '#a6d683', z: '#8cc0f2' };
+	const SIZE = { x: ['W', 'Width'], y: ['H', 'Height'], z: ['D', 'Depth'] } as const;
+	const SIDES = { x: ['left', 'middle', 'right'], y: ['bottom', 'middle', 'top'], z: ['back', 'middle', 'front'] } as const;
 
-	// Self-heals a dangling materialId rather than handing the fields an
-	// undefined spec (which throws during render). Loads are normalized, so this
-	// only fires for documents patched in from elsewhere.
-	function material(node: PrimitiveNode | MeshNode): MaterialSpec {
-		const existing = docStore.doc.materials[node.materialId];
-		if (existing) return existing;
-		const fresh = defaultMaterial();
-		docStore.doc.materials[node.materialId] = fresh;
-		return fresh;
-	}
+	let roots = $derived(docStore.selectionRoots());
+	let single = $derived(roots.length === 1 ? roots[0] : null);
+	let locked = $derived(roots.length > 0 && roots.every((n) => docStore.isLocked(n.id)));
 
-	// ---- single-node mutation helpers (each marks history, then syncs) ------
-	function renameNode(node: SceneNode, name: string) {
-		docStore.mark('name:' + node.id);
-		node.name = name;
-		engine.requestSync();
-	}
-	function setPosition(node: SceneNode, axis: 'x' | 'y' | 'z', v: number) {
-		docStore.mark('pos:' + axis);
-		node.transform.position[axis] = v;
-		engine.requestSync();
-	}
-	function setRotation(node: SceneNode, axis: 'x' | 'y' | 'z', v: number) {
-		docStore.mark('rot:' + axis);
-		node.transform.rotation[axis] = v;
-		engine.requestSync();
-	}
-	function setScale(node: SceneNode, axis: Axis, v: number) {
-		docStore.mark('scale:' + axis);
-		applyLinkedScale(node, axis, v);
-		engine.requestSync();
-	}
-	function applyLinkedScale(node: SceneNode, axis: Axis, v: number) {
-		const prev = node.transform.scale[axis];
-		const axes = editorStore.linkedScaleAxes(axis);
-		const factor = prev === 0 ? null : v / prev;
-		for (const a of axes) {
-			node.transform.scale[a] = round3(factor === null ? v : node.transform.scale[a] * factor);
+	/** Everything with a surface, groups opened up. */
+	let meshes = $derived(docStore.selectionMeshes(true));
+	let painted = $derived(meshes.filter((n): n is PrimitiveNode | MeshNode => isPrimitive(n) || isAuthoredMesh(n)));
+	let imports = $derived(meshes.filter(isImported));
+	let shapes = $derived(meshes.filter(isPrimitive));
+	let shapeType = $derived(shapes.length && shapes.length === meshes.length ? commonValue(shapes, (n) => n.type) : MIXED);
+
+	/** The distinct surfaces in the selection. Linked copies share one, so an
+	 *  edit lands on each surface once. */
+	let mats = $derived.by(() => {
+		const out = new Map<string, MaterialSpec>();
+		for (const n of painted) out.set(n.materialId, docStore.doc.materials[n.materialId] ?? defaultMaterial());
+		for (const n of imports) {
+			const m = n.materialOverride ? docStore.doc.materials[n.materialOverride] : null;
+			if (n.materialOverride && m) out.set(n.materialOverride, m);
 		}
+		return [...out.values()];
+	});
+
+	/** Unlinked objects painted from the same surface, which happens with
+	 *  scenes that came in from a file. Linked copies say so already. */
+	let sharers = $derived.by(() => {
+		if (!single || !(isPrimitive(single) || isAuthoredMesh(single)) || single.dataLink) return 0;
+		return engine.materialUserCount(single.materialId) - 1;
+	});
+
+	function kindOf(n: SceneNode) {
+		if (isGroup(n)) {
+			const c = docStore.children(n.id).length;
+			return c ? `Group of ${c}` : 'Empty group';
+		}
+		if (isPrimitive(n)) return GEO_DEFS[n.type].label;
+		return isAuthoredMesh(n) ? 'Edited shape' : 'Imported model';
 	}
-	function materialShared(node: SceneNode) {
-		if (!isPrimitive(node) && !isAuthoredMesh(node)) return false;
-		return engine.materialUserCount(node.materialId) > 1;
+	function iconOf(n: SceneNode) {
+		if (isGroup(n)) return ICONS.group;
+		if (isPrimitive(n)) return GEO_DEFS[n.type].icon;
+		return isAuthoredMesh(n) ? ICONS.mesh : ICONS.imported;
 	}
-	function setGeometry(node: PrimitiveNode, key: string, v: number | boolean) {
-		docStore.mark('geo:' + key);
-		node.geometry[key] = v;
-		engine.syncLinked(node);
-		engine.requestSync();
+
+	function same<T>(list: T[], get: (t: T) => number): { v: number; mixed: boolean } {
+		const v = commonValue(list, (t) => round3(get(t)));
+		return v === MIXED ? { v: avgValue(list, get), mixed: true } : { v: v as number, mixed: false };
 	}
-	// Spec-based rather than node-based, so the same editor drives a primitive's
-	// own material and an imported model's override material. Linked copies
-	// share the spec itself, so a paint edit reaches them with nothing to
-	// propagate — but the person doing it still deserves to be told.
-	function setMaterial(m: MaterialSpec, key: string, mutate: (m: MaterialSpec) => void) {
+
+	// ---- links ----------------------------------------------------------------
+	const LINK_PARTS: { key: keyof LinkParts; label: string; hint: string }[] = [
+		{ key: 'shape', label: 'Shape', hint: 'Sliders, outline and edited points' },
+		{ key: 'size', label: 'Size', hint: 'Typed or dragged' },
+		{ key: 'rotation', label: 'Turn', hint: 'Rotate one and they all rotate' },
+		{ key: 'position', label: 'Position', hint: 'Move one and they all move. Mirrored copies move in mirror' },
+		{ key: 'material', label: 'Surface', hint: 'Colour, finish and pattern' }
+	];
+
+	// ---- surface --------------------------------------------------------------
+	function paint(key: string, edit: (m: MaterialSpec) => void) {
 		docStore.mark('mat:' + key);
-		if (m) mutate(m);
-		noticePaintReach();
+		for (const m of mats) edit(m);
+		if (single) engine.noticeLinkedEdit(docStore.linkPartsOf(single).material ? docStore.linkedSiblingCount(single) : 0);
 		engine.requestSync();
 	}
-	function setTexture(m: MaterialSpec, key: string, mutate: (t: MaterialSpec['texture']) => void) {
-		docStore.mark('tex:' + key);
-		if (m) mutate(m.texture);
-		noticePaintReach();
+	const FINISHES: { label: string; set: Partial<MaterialSpec> }[] = [
+		{ label: 'Matte', set: { roughness: 0.9, metalness: 0, transparent: false, opacity: 1, emissiveIntensity: 0 } },
+		{ label: 'Satin', set: { roughness: 0.45, metalness: 0, transparent: false, opacity: 1, emissiveIntensity: 0 } },
+		{ label: 'Glossy', set: { roughness: 0.12, metalness: 0, transparent: false, opacity: 1, emissiveIntensity: 0 } },
+		{ label: 'Metal', set: { roughness: 0.28, metalness: 1, transparent: false, opacity: 1, emissiveIntensity: 0 } },
+		{ label: 'Glass', set: { roughness: 0.05, metalness: 0, transparent: true, opacity: 0.32, emissiveIntensity: 0 } },
+		{ label: 'Glowing', set: { roughness: 0.6, metalness: 0, transparent: false, opacity: 1, emissiveIntensity: 1.4 } }
+	];
+	const hasFinish = (m: MaterialSpec, f: Partial<MaterialSpec>) =>
+		(Object.keys(f) as (keyof MaterialSpec)[]).every((k) => m[k] === f[k]);
+	function finish(set: Partial<MaterialSpec>) {
+		docStore.mark(null);
+		for (const m of mats) {
+			Object.assign(m, set);
+			if (set.emissiveIntensity) m.emissive = m.color;
+		}
 		engine.requestSync();
 	}
-	function noticePaintReach() {
-		if (single) engine.noticeLinkedEdit(docStore.linkedSiblingCount(single));
-	}
-	function setShadow(node: PrimitiveNode | ImportedNode | MeshNode, key: 'castShadow' | 'receiveShadow', v: boolean) {
-		docStore.mark(key + ':' + node.id);
-		node[key] = v;
+	function setPattern(type: MaterialSpec['texture']['type']) {
+		if (type === 'image') return pickImage();
+		docStore.mark(null);
+		for (const m of mats) {
+			m.texture.type = type;
+			m.texture.assetId = null;
+			if (type !== 'none') {
+				m.texture.colorA ??= m.color;
+				m.texture.colorB ??= shadeColor(m.color, -0.2);
+			}
+		}
 		engine.requestSync();
 	}
-	function assignImageTexture(...targets: MaterialSpec[]) {
-		const mats = targets.filter(Boolean);
-		if (!mats.length) return;
+	function pickImage() {
+		const targets = [...mats];
 		const input = document.createElement('input');
 		input.type = 'file';
 		input.accept = 'image/png,image/jpeg,image/webp';
@@ -116,19 +139,17 @@
 			if (!file) return;
 			const reader = new FileReader();
 			reader.onload = () => {
-				const dataUrl = String(reader.result);
 				const ext = (file.name.split('.').pop() ?? 'png').toLowerCase();
-				const format = ext === 'jpg' || ext === 'jpeg' ? 'jpg' : ext === 'webp' ? 'webp' : 'png';
 				docStore.mark(null);
 				const id = docStore.newId('tex');
 				docStore.doc.assets[id] = {
 					id,
 					name: file.name,
 					kind: 'texture',
-					format,
-					source: { type: 'embedded', dataUrl }
+					format: ext === 'jpg' || ext === 'jpeg' ? 'jpg' : ext === 'webp' ? 'webp' : 'png',
+					source: { type: 'embedded', dataUrl: String(reader.result) }
 				};
-				for (const m of mats) {
+				for (const m of targets) {
 					m.texture.type = 'image';
 					m.texture.assetId = id;
 				}
@@ -138,127 +159,164 @@
 		}, { once: true });
 		input.click();
 	}
-	function clearImageTexture(m: MaterialSpec) {
-		setTexture(m, 'type', (t) => {
-			t.type = 'none';
-			t.assetId = null;
-		});
-	}
-	function scaleAll(list: SceneNode[], factor: number) {
-		if (!list.length) return;
-		docStore.mark(null);
-		list.forEach((n) => {
-			n.transform.scale.x = round3(n.transform.scale.x * factor);
-			n.transform.scale.y = round3(n.transform.scale.y * factor);
-			n.transform.scale.z = round3(n.transform.scale.z * factor);
-		});
+	function setShadow(key: 'castShadow' | 'receiveShadow', v: boolean) {
+		docStore.mark(key);
+		for (const n of meshes) n[key] = v;
 		engine.requestSync();
 	}
+	function overrideImports(list: ImportedNode[], on: boolean) {
+		docStore.mark(null);
+		for (const n of list) on ? engine.enableMaterialOverride(n) : engine.clearMaterialOverride(n);
+		engine.requestSync();
+	}
+
+	// ---- shape -----------------------------------------------------------------
+	function setShape(key: string, v: number | boolean) {
+		docStore.mark('geo:' + key);
+		for (const n of shapes) {
+			n.geometry[key] = v;
+			engine.syncLinked(n);
+		}
+		engine.requestSync();
+	}
+
+	let spacing = $derived.by(() => {
+		void engine.selectionSizes; // refreshed on every sync, so this follows drags
+		return { x: engine.spacingOf('x'), y: engine.spacingOf('y'), z: engine.spacingOf('z') };
+	});
+
 </script>
 
-<!-- ============================== single node ============================== -->
-{#snippet transformSection(node: SceneNode)}
-	<div class="section">
-		<div class="section-title">Transform</div>
-		<FieldMiniNumbers
-			label="Position"
-			triple={node.transform.position}
-			step={0.1}
-			onchange={(axis, v) => setPosition(node, axis, v)}
-		/>
-		<FieldMiniNumbers
-			label="Rotation °"
-			triple={node.transform.rotation}
-			step={5}
-			onchange={(axis, v) => setRotation(node, axis, v)}
-		/>
-		<FieldMiniNumbers
-			label="Scale"
-			triple={node.transform.scale}
-			step={0.1}
-			locks={editorStore.scaleLink}
-			onLockToggle={(axis) => editorStore.toggleScaleLink(axis)}
-			onchange={(axis, v) => setScale(node, axis, v)}
-		/>
-		{#if engine.selectionDims}
-			<FieldMiniNumbers
-				label="Dimensions"
-				triple={engine.selectionDims}
-				step={0.1}
-				onchange={(axis, v) => engine.setDimension(node, axis, v)}
+{#snippet triple(key: 'position' | 'rotation' | 'scale', step: number, unit = '')}
+	<div class="trio">
+		{#each AXES as a (a)}
+			{@const s = same(roots, (n) => n.transform[key][a])}
+			<NumberField
+				label={a.toUpperCase()}
+				name="{key === 'rotation' ? 'Turn' : key === 'scale' ? 'Scale' : 'Position'} {a.toUpperCase()}"
+				tint={TINT[a]}
+				value={s.v}
+				mixed={s.mixed}
+				{step}
+				{unit}
+				disabled={locked}
+				onchange={(v) => engine.setTransform(roots.filter((n) => !docStore.isLocked(n.id)), key, a, v)}
 			/>
-			<BtnRow
-				buttons={[
-					{
-						label: 'Apply scale',
-						title: 'Fold the scale into the shape itself and reset scale to 1',
-						onClick: () => engine.applyScaleToSelection()
-					},
-					{
-						label: 'Copy size',
-						title: 'Copy these dimensions, to size another object to match',
-						onClick: () => engine.copyDimensionsFrom(node)
-					},
-					{
-						label: `Round ${editorStore.snapStep}`,
-						title: `Round dimensions to whole ${editorStore.snapStep}-unit steps so kit pieces tile`,
-						onClick: () => engine.roundDimensionsToStep()
-					}
-				]}
-			/>
-			{#if editorStore.dimensionClipboard}
-				<BtnRow
-					label={`Paste size from ${editorStore.dimensionClipboard.from}`}
-					buttons={[
-						{ label: 'X', active: pasteAxes.x, onClick: () => (pasteAxes.x = !pasteAxes.x) },
-						{ label: 'Y', active: pasteAxes.y, onClick: () => (pasteAxes.y = !pasteAxes.y) },
-						{ label: 'Z', active: pasteAxes.z, onClick: () => (pasteAxes.z = !pasteAxes.z) },
-						{ label: 'Paste', onClick: () => engine.pasteDimensionsToSelection(pasteAxes) }
-					]}
-				/>
-			{/if}
-		{/if}
-		<BtnRow
-			label="Flip across plane"
-			buttons={[
-				{ label: 'XY', title: 'Mirror front-to-back (flips Z)', onClick: () => engine.flipAcross('xy') },
-				{ label: 'YZ', title: 'Mirror left-to-right (flips X)', onClick: () => engine.flipAcross('yz') },
-				{ label: 'ZX', title: 'Mirror top-to-bottom (flips Y)', onClick: () => engine.flipAcross('zx') }
-			]}
-		/>
-		<BtnRow
-			buttons={[
-				{ label: 'Drop to ground', onClick: () => engine.dropToGround() },
-				{ label: 'Reset rot', onClick: () => engine.resetTransform('rotation') },
-				{ label: 'Reset scale', onClick: () => engine.resetTransform('scale') }
-			]}
-		/>
-		<FieldToggle
-			label="Lock"
-			value={node.locked}
-			onchange={(v) => {
-				docStore.mark('lock:' + node.id);
-				node.locked = v;
-				engine.requestSync();
-			}}
-		/>
-		{#if node.dataLink}
-			{@const others = docStore.linkedSiblingCount(node)}
-			<p class="link-note">
-				<b>Linked copy</b> — shape and colour are shared with {others}
-				{others === 1 ? 'other' : 'others'}. Editing any of them edits all of them. Position, rotation and
-				scale below are this copy alone.
-			</p>
-		{/if}
+		{/each}
 	</div>
 {/snippet}
 
-{#snippet geometrySection(node: PrimitiveNode)}
-	{#if GEO_DEFS[node.type].profile}
-		{@const p = node.geometry.profile}
-		{#if isProfile(p)}
+{#snippet place()}
+	{@const sized = roots.filter((n) => engine.selectionSizes[n.id])}
+	{#if sized.length}
+		<div class="row-head">
+			<h3>Size</h3>
+			<button
+				type="button"
+				class="ghost"
+				aria-pressed={editorStore.keepRatio}
+				title="Change all three sides together"
+				onclick={() => {
+					editorStore.keepRatio = !editorStore.keepRatio;
+					editorStore.persistSettings();
+				}}>{@html editorStore.keepRatio ? TOOLBAR_ICONS.lock : TOOLBAR_ICONS.unlock} Keep proportions</button
+			>
+		</div>
+		<div class="trio">
+			{#each AXES as a (a)}
+				{@const s = same(sized, (n) => engine.selectionSizes[n.id][a])}
+					<NumberField
+						label={SIZE[a][0]}
+						name={SIZE[a][1]}
+						tint={TINT[a]}
+						value={s.v}
+						mixed={s.mixed}
+						min={0.001}
+						step={0.05}
+						disabled={locked || (!s.mixed && s.v < 1e-4)}
+						onchange={(v) => engine.setDimension(sized, a, v)}
+					/>
+			{/each}
+		</div>
+	{/if}
+	<div class="row-head"><h3>Position</h3></div>
+	{@render triple('position', 0.05)}
+	<div class="row-head">
+		<h3>Turn</h3>
+		{#if roots.some((n) => n.transform.rotation.x || n.transform.rotation.y || n.transform.rotation.z)}
+			<button type="button" class="ghost" onclick={() => engine.resetTransform('rotation')}>Straighten</button>
+		{/if}
+	</div>
+	{@render triple('rotation', 1, '°')}
+{/snippet}
+
+{#snippet arrange()}
+	<Fold title="Line up" open>
+		<div class="lines">
+			{#each AXES as a (a)}
+				<span class="axis" style:color={TINT[a]}>{a.toUpperCase()}</span>
+				<div class="btns">
+					{#each ['min', 'center', 'max'] as const as m, i (m)}
+						<button type="button" class="btn sm" title="Line up the {SIDES[a][i]}s" onclick={() => engine.alignSelection(a, m)}
+							>{SIDES[a][i]}</button
+						>
+					{/each}
+				</div>
+			{/each}
+		</div>
+	</Fold>
+	<Fold title="Space between" open>
+		<div class="trio">
+			{#each AXES as a (a)}
+				<NumberField
+					label={a.toUpperCase()}
+					name="Gap along {a.toUpperCase()}"
+					tint={TINT[a]}
+					value={spacing[a] ?? 0}
+					mixed={spacing[a] === null}
+					step={0.05}
+					onchange={(v) => engine.distributeSelection(a, v)}
+				/>
+			{/each}
+		</div>
+		<div class="btns even">
+			{#each AXES as a (a)}
+				<button type="button" class="btn sm" disabled={roots.length < 3} onclick={() => engine.distributeSelection(a)}>Even out {a.toUpperCase()}</button>
+			{/each}
+		</div>
+	</Fold>
+{/snippet}
+
+{#snippet linkCard(node: SceneNode)}
+	{@const parts = docStore.linkPartsOf(node)}
+	{@const others = docStore.linkedSiblingCount(node)}
+	<div class="link">
+		<div class="link-top">
+			<span class="link-icon" aria-hidden="true">{@html TOOLBAR_ICONS.linkBtn}</span>
+			<b>Linked with {others} {others === 1 ? 'other' : 'others'}</b>
+		</div>
+		<fieldset>
+			<legend>These follow each other</legend>
+			{#each LINK_PARTS as p (p.key)}
+				<label title={p.hint}>
+					<input type="checkbox" checked={parts[p.key]} onchange={(e) => engine.setLinkParts(node, { [p.key]: e.currentTarget.checked })} />
+					{p.label}
+				</label>
+			{/each}
+		</fieldset>
+		<div class="btns">
+			<button type="button" class="btn sm" onclick={() => engine.selectLinked(node)}>Select all {others + 1}</button>
+			<button type="button" class="btn sm" onclick={() => engine.unlinkNode(node)}>Unlink this one</button>
+		</div>
+	</div>
+{/snippet}
+
+{#snippet shapeFold()}
+	{#if single && isPrimitive(single) && GEO_DEFS[single.type].profile && isProfile(single.geometry.profile)}
+		{@const node = single}
+		<Fold title="Outline" open>
 			<ProfileEditor
-				profile={p}
+				profile={node.geometry.profile as never}
 				kind={GEO_DEFS[node.type].profileKind ?? 'lathe'}
 				onchange={(next, key) => {
 					docStore.mark(key);
@@ -267,1061 +325,544 @@
 					engine.requestSync();
 				}}
 			/>
-		{/if}
+		</Fold>
 	{/if}
-	<div class="section">
-		<div class="section-title">{GEO_DEFS[node.type].label} geometry</div>
-		{#each GEO_DEFS[node.type].fields as fld (fld.key)}
-			{#if fld.bool}
-				<FieldToggle
-					label={fld.label}
-					value={!!node.geometry[fld.key]}
-					onchange={(v) => setGeometry(node, fld.key, v)}
-				/>
-			{:else}
-				<FieldSlider
-					label={fld.label}
-					value={node.geometry[fld.key] as number}
-					min={fld.min ?? 0}
-					max={fld.max ?? 1}
-					step={fld.step ?? 0.01}
-					int={fld.int}
-					unit={fld.unit}
-					oninput={(v) => setGeometry(node, fld.key, v)}
-				/>
-			{/if}
-		{/each}
-	</div>
-{/snippet}
-
-{#snippet textureSection(m: MaterialSpec)}
-	{@const tex = m.texture}
-	<div class="section">
-		<div class="section-title">Texture</div>
-		<BtnRow
-			label="Image map"
-			buttons={[
-				{
-					label: tex.type === 'image' && tex.assetId ? 'Replace' : 'Choose',
-					onClick: () => assignImageTexture(m)
-				},
-				...(tex.type === 'image'
-					? [{ label: 'Clear', onClick: () => clearImageTexture(m) }]
-					: [])
-			]}
-		/>
-		{#if tex.type === 'image'}
-			<div class="batch-note">
-				{docStore.doc.assets[tex.assetId ?? '']?.name ?? 'Embedded image'}
-			</div>
-		{:else}
-			<FieldSelect
-				label="Pattern"
-				value={tex.type}
-				options={[
-					{ value: 'none', label: 'None' },
-					{ value: 'checker', label: 'Checker' },
-					{ value: 'stripes', label: 'Stripes' },
-					{ value: 'speckle', label: 'Speckle' }
-				]}
-				onchange={(v) => setTexture(m, 'type', (t) => (t.type = v as MaterialSpec['texture']['type']))}
-			/>
-			{#if tex.type === 'checker' || tex.type === 'stripes' || tex.type === 'speckle'}
-				<FieldColor
-					label="Color A"
-					value={tex.colorA || m.color}
-					onchange={(v) => setTexture(m, 'colorA', (t) => (t.colorA = v))}
-				/>
-				<FieldColor
-					label="Color B"
-					value={tex.colorB || shadeColor(m.color, -0.22)}
-					onchange={(v) => setTexture(m, 'colorB', (t) => (t.colorB = v))}
-				/>
-				<FieldSlider
-					label={tex.type === 'speckle' ? 'Density' : 'Tiles'}
-					value={tex.tiles}
-					min={2}
-					max={24}
-					step={1}
-					int
-					oninput={(v) => setTexture(m, 'tiles', (t) => (t.tiles = v))}
-				/>
-			{/if}
-		{/if}
-		{#if tex.type !== 'none'}
-			<FieldSlider
-				label="Repeat X"
-				value={tex.repeatX}
-				min={0.25}
-				max={8}
-				step={0.25}
-				oninput={(v) => setTexture(m, 'repeatX', (t) => (t.repeatX = v))}
-			/>
-			<FieldSlider
-				label="Repeat Y"
-				value={tex.repeatY}
-				min={0.25}
-				max={8}
-				step={0.25}
-				oninput={(v) => setTexture(m, 'repeatY', (t) => (t.repeatY = v))}
-			/>
-		{/if}
-	</div>
-{/snippet}
-
-{#snippet materialSection(m: MaterialSpec, title: string)}
-	<div class="section">
-		<div class="section-title">{title}</div>
-		<FieldColor label="Color" value={m.color} onchange={(v) => setMaterial(m, 'color', (mm) => (mm.color = v))} />
-		<Swatches onPick={(c) => setMaterial(m, 'color', (mm) => (mm.color = c))} />
-		<FieldSlider
-			label="Roughness"
-			value={m.roughness}
-			min={0}
-			max={1}
-			step={0.01}
-			oninput={(v) => setMaterial(m, 'roughness', (mm) => (mm.roughness = v))}
-		/>
-		<FieldSlider
-			label="Metalness"
-			value={m.metalness}
-			min={0}
-			max={1}
-			step={0.01}
-			oninput={(v) => setMaterial(m, 'metalness', (mm) => (mm.metalness = v))}
-		/>
-		<FieldToggle
-			label="Flat shading"
-			value={m.flatShading}
-			onchange={(v) => setMaterial(m, 'flatShading', (mm) => (mm.flatShading = v))}
-		/>
-		<FieldToggle
-			label="Wireframe"
-			value={m.wireframe}
-			onchange={(v) => setMaterial(m, 'wireframe', (mm) => (mm.wireframe = v))}
-		/>
-		<FieldToggle
-			label="Transparent"
-			value={m.transparent}
-			onchange={(v) => setMaterial(m, 'transparent', (mm) => (mm.transparent = v))}
-		/>
-		{#if m.transparent}
-			<FieldSlider
-				label="Opacity"
-				value={m.opacity}
-				min={0}
-				max={1}
-				step={0.01}
-				oninput={(v) => setMaterial(m, 'opacity', (mm) => (mm.opacity = v))}
-			/>
-		{/if}
-		<FieldColor
-			label="Emissive"
-			value={m.emissive}
-			onchange={(v) => setMaterial(m, 'emissive', (mm) => (mm.emissive = v))}
-		/>
-		<FieldSlider
-			label="Emissive intensity"
-			value={m.emissiveIntensity}
-			min={0}
-			max={3}
-			step={0.05}
-			oninput={(v) => setMaterial(m, 'emissiveIntensity', (mm) => (mm.emissiveIntensity = v))}
-		/>
-		<FieldSegmented
-			label="Side"
-			value={m.side}
-			options={[
-				{ value: 'front', label: 'Front' },
-				{ value: 'back', label: 'Back' },
-				{ value: 'double', label: 'Double' }
-			]}
-			onchange={(v) => setMaterial(m, 'side', (mm) => (mm.side = v as MaterialSpec['side']))}
-		/>
-	</div>
-	{@render textureSection(m)}
-{/snippet}
-
-{#snippet shadowSection(node: PrimitiveNode | ImportedNode | MeshNode)}
-	<div class="section">
-		<div class="section-title">Shadows</div>
-		<FieldToggle label="Cast shadow" value={node.castShadow} onchange={(v) => setShadow(node, 'castShadow', v)} />
-		<FieldToggle
-			label="Receive shadow"
-			value={node.receiveShadow}
-			onchange={(v) => setShadow(node, 'receiveShadow', v)}
-		/>
-	</div>
-{/snippet}
-
-{#snippet importedMaterialSection(node: ImportedNode)}
-	{@const override = node.materialOverride ? docStore.doc.materials[node.materialOverride] : null}
-	<div class="section">
-		<div class="section-title">Material</div>
-		<FieldToggle
-			label="Override the file's materials"
-			value={!!node.materialOverride}
-			onchange={(v) => (v ? engine.enableMaterialOverride(node) : engine.clearMaterialOverride(node))}
-		/>
-		<div class="batch-note">
-			{#if node.materialOverride}
-				Every mesh in this model is painted with the material below. Turn this off to go back to the materials
-				that came with the file.
-			{:else}
-				This model is using the materials from its own file, which Propsize can't edit directly. Turn this on
-				to paint the whole model with one material instead — useful when a model arrives untextured (a common
-				case for an .obj imported without its .mtl).
-			{/if}
-		</div>
-	</div>
-	{#if override}
-		{@render materialSection(override, 'Override material')}
-	{/if}
-{/snippet}
-
-{#snippet importedInfoSection(node: ImportedNode)}
-	{@const asset = docStore.doc.assets[node.assetId]}
-	<div class="section">
-		<div class="section-title">Imported model</div>
-		<div class="batch-note">
-			{node.stats.meshes} mesh{node.stats.meshes === 1 ? '' : 'es'}, {node.stats.triangles} triangles.
-			{#if node.part}
-				Part "{node.part.name}" of {asset?.name ?? 'the imported file'}.
-			{/if}
-			{#if asset}
-				Format {asset.format.toUpperCase()}.
-				{#if asset.source.type === 'library'}
-					From your model library ({asset.source.path}).
-				{:else if asset.source.type === 'embedded'}
-					Embedded in this document.
-				{:else}
-					Loaded from {asset.source.url}.
-				{/if}
-			{/if}
-			Materials come from the source file — Propsize doesn't edit them yet.
-		</div>
-	</div>
-{/snippet}
-
-{#snippet meshInfoSection(node: MeshNode)}
-	<div class="section">
-		<div class="section-title">Mesh</div>
-		<div class="batch-note">
-			{engine.modelVertCount || node.stats.vertices} vertices, {node.stats.triangles} triangles
-			{#if engine.modelFaceCount} · {engine.modelFaceCount} faces{/if}. Size sliders are gone; undo restores a
-			parametric primitive.
-		</div>
-	</div>
-{/snippet}
-
-{#snippet isolationShell(node: SceneNode)}
-	<div class="section">
-		<div class="section-title">{editorStore.isolationTool === 'paint' ? 'Paint' : 'Model'}</div>
-		{#if editorStore.isolationTool === 'paint'}
-			<div class="batch-note">
-				Paint-on-mesh (fill, wear, pixel size) lands in the next paint pass. The surface colour below still
-				works.
-			</div>
-		{:else if isAuthoredMesh(node)}
-			<FieldSegmented
-				label="Select"
-				value={editorStore.editSelectMode}
-				options={[
-					{ value: 'vertex', label: 'Vertex', title: '1' },
-					{ value: 'edge', label: 'Edge', title: '2' },
-					{ value: 'face', label: 'Face', title: '3' }
-				]}
-				onchange={(v) => engine.setEditSelectMode(v as 'vertex' | 'edge' | 'face')}
-			/>
-			<div class="batch-note">
-				{engine.modelSelCount} selected · click to pick, Shift-click to add, Shift-drag to box-select, drag
-				to move. Esc clears the selection, then leaves isolation.
-			</div>
-			<BtnRow
-				label="Edit"
-				buttons={[
-					{ label: 'Move', title: 'G', onClick: () => engine.startModelGrab() },
-					{ label: 'Extrude', title: 'E — faces', onClick: () => engine.modelExtrude() },
-					{ label: 'Inset', title: 'I — faces', onClick: () => engine.modelInset(insetAmt) },
-					{ label: 'Loop cut', title: 'C — one edge', onClick: () => engine.modelLoopCut() }
-				]}
-			/>
-			<BtnRow
-				buttons={[
-					{ label: 'Bevel', title: 'B — edges', onClick: () => engine.modelBevel(bevelAmt) },
-					{ label: 'Merge', title: 'M — vertices', onClick: () => engine.modelMerge() },
-					{ label: 'Delete', title: 'X', onClick: () => engine.modelDelete() }
-				]}
-			/>
-			<FieldSlider
-				label="Inset"
-				value={insetAmt}
-				min={0.02}
-				max={0.45}
-				step={0.01}
-				oninput={(v) => (insetAmt = v)}
-			/>
-			<FieldSlider
-				label="Bevel"
-				value={bevelAmt}
-				min={0.02}
-				max={0.45}
-				step={0.01}
-				oninput={(v) => (bevelAmt = v)}
-			/>
-			<FieldToggle
-				label="Proportional"
-				value={editorStore.modelProportional}
-				onchange={(v) => (editorStore.modelProportional = v)}
-			/>
-			{#if editorStore.modelProportional}
-				<FieldSlider
-					label="Falloff radius"
-					value={editorStore.modelPropRadius}
-					min={0.1}
-					max={8}
-					step={0.1}
-					oninput={(v) => (editorStore.modelPropRadius = v)}
-				/>
-			{/if}
-		{:else}
-			<div class="batch-note">
-				Modelling needs an authored mesh. Convert a primitive to isolate it for vertex tools. Imports stay
-				view-only until a later convert pass.
-			</div>
-		{/if}
-	</div>
-{/snippet}
-
-<!--
-	A link shares shape *and* paint, so there is one thing to break, not two.
-	"Make unique" stays for the other, unrelated way objects end up sharing a
-	material — an imported file that points a dozen parts at one entry — which
-	has nothing to do with linked duplicates and shouldn't be worded as if it
-	did.
--->
-{#snippet unlinkButtons(node: SceneNode)}
-	{@const linked = !!node.dataLink}
-	{@const shareMat = !linked && materialShared(node)}
-	{#if shareMat || linked}
-		<div class="insp-unlinks">
-			{#if linked}
-				{@const others = docStore.linkedSiblingCount(node)}
-				<button
-					type="button"
-					class="mini-btn warn"
-					title={`Give this copy its own shape and its own colour. The other ${others} ${others === 1 ? 'copy keeps' : 'copies keep'} following each other.`}
-					onclick={() => engine.unlinkNode(node)}
-				>
-					Unlink
-				</button>
-			{:else if isPrimitive(node) || isAuthoredMesh(node)}
-				<button
-					type="button"
-					class="mini-btn"
-					title="This object keeps its colour but stops sharing the material entry, so recolouring it no longer repaints the others."
-					onclick={() => engine.unlinkMaterial(node)}
-				>
-					Make unique
-				</button>
-			{/if}
-		</div>
-	{/if}
-{/snippet}
-
-{#snippet singleInspector(node: SceneNode)}
-	{@const isolated = editorStore.isolatedId === node.id}
-	<div class="insp-sticky">
-		<input
-			class="name-input"
-			value={node.name}
-			oninput={(e) => renameNode(node, (e.currentTarget as HTMLInputElement).value)}
-		/>
-		{#if isolated}
-			<div class="itabs">
-				<div
-					class="itab"
-					class:active={editorStore.isolationTool === 'model'}
-					onclick={() => (editorStore.isolationTool = 'model')}
-				>
-					Model
-				</div>
-				<div
-					class="itab"
-					class:active={editorStore.isolationTool === 'paint'}
-					onclick={() => (editorStore.isolationTool = 'paint')}
-				>
-					Paint
-				</div>
-			</div>
-		{:else}
-			<div class="insp-tabs-row">
-				<div class="itabs">
-					<div
-						class="itab"
-						class:active={editorStore.inspectorTab === 'shape'}
-						onclick={() => (editorStore.inspectorTab = 'shape')}
-					>
-						Shape
-					</div>
-					<div
-						class="itab"
-						class:active={editorStore.inspectorTab === 'surface'}
-						onclick={() => (editorStore.inspectorTab = 'surface')}
-					>
-						Surface
-					</div>
-				</div>
-				{@render unlinkButtons(node)}
-			</div>
-		{/if}
-	</div>
-
-	{#if isolated}
-		{@render isolationShell(node)}
-		{@render transformSection(node)}
-		{#if isAuthoredMesh(node)}
-			{@render meshInfoSection(node)}
-			{#if editorStore.isolationTool === 'paint'}
-				{@render materialSection(material(node), 'Material')}
-				{@render shadowSection(node)}
-			{/if}
-		{:else if isImported(node)}
-			{@render importedInfoSection(node)}
-			{#if editorStore.isolationTool === 'paint'}
-				{@render importedMaterialSection(node)}
-				{@render shadowSection(node)}
-			{/if}
-		{:else if isPrimitive(node)}
-			{@render geometrySection(node)}
-		{/if}
-	{:else if isGroup(node)}
-		{@const paintable = docStore.descendants(node.id).filter(isMeshNode)}
-		{@const meshes = paintable.filter(isPrimitive)}
-		{#if editorStore.inspectorTab === 'shape'}
-			{@render transformSection(node)}
-			{@render batchGeometrySection(meshes)}
-		{:else}
-			{@render batchMaterialSection(meshes)}
-			{@render batchShadowSection(paintable)}
-			{@render importedOverrideSection(paintable)}
-		{/if}
-	{:else if isPrimitive(node)}
-		{#if editorStore.inspectorTab === 'shape'}
-			{@render transformSection(node)}
-			{@render geometrySection(node)}
-		{:else}
-			{@render materialSection(material(node), 'Material')}
-			{@render shadowSection(node)}
-		{/if}
-	{:else if isAuthoredMesh(node)}
-		{#if editorStore.inspectorTab === 'shape'}
-			{@render transformSection(node)}
-			{@render meshInfoSection(node)}
-		{:else}
-			{@render materialSection(material(node), 'Material')}
-			{@render shadowSection(node)}
-		{/if}
-	{:else if isImported(node)}
-		{#if editorStore.inspectorTab === 'shape'}
-			{@render transformSection(node)}
-			{@render importedInfoSection(node)}
-		{:else}
-			{@render importedMaterialSection(node)}
-			{@render shadowSection(node)}
-		{/if}
-	{/if}
-{/snippet}
-
-<!-- ============================== batch (multi-select) ====================== -->
-{#snippet batchTriple(label: string, roots: SceneNode[], key: 'position' | 'rotation' | 'scale', step: number)}
-	<div class="field">
-		<div class="field-label"><span class="fname">{label}</span></div>
-		<div class="row3">
-			{#each ['x', 'y', 'z'] as const as axis (axis)}
-				{@const cv = commonValue(roots, (n) => round3(n.transform[key][axis]))}
-				<div class="minifield">
-					<label for="bt-{key}-{axis}">
-						{axis.toUpperCase()}
-						{#if key === 'scale'}
-							<button
-								type="button"
-								class="axis-link"
-								class:on={editorStore.scaleLink[axis]}
-								title="Link this axis"
-								onclick={() => editorStore.toggleScaleLink(axis)}
-							></button>
-						{/if}
-					</label>
-					<input
-						id="bt-{key}-{axis}"
-						type="number"
-						{step}
-						class:mixed={cv === MIXED}
-						value={cv === MIXED ? '' : cv}
-						placeholder={cv === MIXED ? '—' : ''}
-						oninput={(e) => {
-							const raw = (e.currentTarget as HTMLInputElement).value;
-							if (raw === '') return;
-							const v = parseFloat(raw);
-							if (isNaN(v)) return;
-							docStore.mark('bt:' + key + axis);
-							roots.forEach((n) => {
-								if (key === 'scale') applyLinkedScale(n, axis, v);
-								else n.transform[key][axis] = v;
-							});
-							engine.requestSync();
-						}}
-					/>
-				</div>
-			{/each}
-		</div>
-	</div>
-{/snippet}
-
-{#snippet offsetRow(roots: SceneNode[])}
-	<div class="field">
-		<div class="field-label"><span class="fname">Offset all</span><span class="fval">enter to apply</span></div>
-		<div class="row3">
-			{#each ['x', 'y', 'z'] as const as axis (axis)}
-				<div class="minifield">
-					<label for="offset-{axis}">Δ{axis.toUpperCase()}</label>
-					<input
-						id="offset-{axis}"
-						type="number"
-						step="0.1"
-						value="0"
-						onkeydown={(e) => {
-							if (e.key !== 'Enter') return;
-							const input = e.currentTarget as HTMLInputElement;
-							const d = parseFloat(input.value) || 0;
-							if (!d) return;
-							docStore.mark(null);
-							roots.forEach((n) => {
-								n.transform.position[axis] = round3(n.transform.position[axis] + d);
-							});
-							input.value = '0';
-							engine.requestSync();
-						}}
-					/>
-				</div>
-			{/each}
-		</div>
-	</div>
-{/snippet}
-
-{#snippet batchTransformSection(roots: SceneNode[])}
-	<div class="section">
-		<div class="section-title">Transform (batch)</div>
-		{@render batchTriple('Position', roots, 'position', 0.1)}
-		{@render batchTriple('Rotation °', roots, 'rotation', 5)}
-		{@render batchTriple('Scale', roots, 'scale', 0.1)}
-		{@render offsetRow(roots)}
-		<BtnRow
-			label="Uniform scale"
-			buttons={[
-				{ label: '×0.9', onClick: () => scaleAll(roots, 0.9) },
-				{ label: '×1.1', onClick: () => scaleAll(roots, 1.1) },
-				{ label: '×0.5', onClick: () => scaleAll(roots, 0.5) },
-				{ label: '×2', onClick: () => scaleAll(roots, 2) }
-			]}
-		/>
-		<BtnRow
-			label="Size"
-			buttons={[
-				{
-					label: 'Apply scale',
-					title: 'Fold each scale into its own shape and reset scale to 1',
-					onClick: () => engine.applyScaleToSelection()
-				},
-				{
-					label: `Round ${editorStore.snapStep}`,
-					title: `Round every dimension to whole ${editorStore.snapStep}-unit steps`,
-					onClick: () => engine.roundDimensionsToStep()
-				}
-			]}
-		/>
-		{#if editorStore.dimensionClipboard}
-			<BtnRow
-				label={`Paste size from ${editorStore.dimensionClipboard.from}`}
-				buttons={[
-					{ label: 'X', active: pasteAxes.x, onClick: () => (pasteAxes.x = !pasteAxes.x) },
-					{ label: 'Y', active: pasteAxes.y, onClick: () => (pasteAxes.y = !pasteAxes.y) },
-					{ label: 'Z', active: pasteAxes.z, onClick: () => (pasteAxes.z = !pasteAxes.z) },
-					{ label: 'Paste', onClick: () => engine.pasteDimensionsToSelection(pasteAxes) }
-				]}
-			/>
-		{/if}
-		<BtnRow
-			label="Flip across plane"
-			buttons={[
-				{ label: 'XY', onClick: () => engine.flipAcross('xy') },
-				{ label: 'YZ', onClick: () => engine.flipAcross('yz') },
-				{ label: 'ZX', onClick: () => engine.flipAcross('zx') }
-			]}
-		/>
-		<BtnRow
-			label="Reset"
-			buttons={[
-				{ label: 'Position', onClick: () => engine.resetTransform('position') },
-				{ label: 'Rotation', onClick: () => engine.resetTransform('rotation') },
-				{ label: 'Scale', onClick: () => engine.resetTransform('scale') }
-			]}
-		/>
-	</div>
-{/snippet}
-
-{#snippet arrangeSection(roots: SceneNode[])}
-	<div class="section">
-		<div class="section-title">Arrange</div>
-		{#each ['x', 'y', 'z'] as const as axis (axis)}
-			<BtnRow
-				label={'Align ' + axis.toUpperCase()}
-				buttons={[
-					{ label: 'min', onClick: () => engine.alignSelection(axis, 'min') },
-					{ label: 'center', onClick: () => engine.alignSelection(axis, 'center') },
-					{ label: 'max', onClick: () => engine.alignSelection(axis, 'max') },
-					{ label: 'spread', title: 'Distribute evenly', onClick: () => engine.distributeSelection(axis) }
-				]}
-			/>
-		{/each}
-		<BtnRow
-			label="Tools"
-			buttons={[
-				{ label: 'Drop to ground', onClick: () => engine.dropToGround() },
-				{ label: 'Randomize', title: 'Jitter rotation + scale', onClick: () => engine.randomizeSelection() }
-			]}
-		/>
-	</div>
-{/snippet}
-
-{#snippet batchGeometrySection(meshes: PrimitiveNode[])}
-	{#if meshes.length}
-		{@const type = commonValue(meshes, (n) => n.type)}
-		<div class="section">
-			{#if type === MIXED}
-				<div class="section-title">Shape (batch)</div>
-				<div class="batch-note">
-					Selection mixes shape types, so shape parameters are hidden. Select objects of a single type to
-					batch-edit their geometry.
-				</div>
-			{:else}
-				{@const t = type as PrimitiveType}
-				<div class="section-title">{GEO_DEFS[t].label} shape (batch)</div>
-				{#each GEO_DEFS[t].fields as fld (fld.key)}
-					{@const cv = commonValue(meshes, (n) => n.geometry[fld.key])}
+	{#if shapeType !== MIXED}
+		{@const def = GEO_DEFS[shapeType]}
+		{@const fields = def.fields.filter((f) => !SIZE_ONLY[shapeType]?.includes(f.key))}
+		{#if fields.length}
+			<Fold title="{def.label} options" open={shapeType !== 'box' && shapeType !== 'plane'}>
+				{#each fields as fld (fld.key)}
+					{@const cv = commonValue(shapes, (n) => n.geometry[fld.key])}
 					{#if fld.bool}
-						<FieldToggle
-							label={fld.label}
-							value={cv === MIXED ? false : !!cv}
-							mixed={cv === MIXED}
-							onchange={(v) => {
-								docStore.mark('bg:' + fld.key);
-								meshes.forEach((n) => {
-									n.geometry[fld.key] = v;
-									engine.syncLinked(n);
-								});
-								engine.requestSync();
-							}}
-						/>
+						<FieldToggle label={fld.label} value={cv === true} mixed={cv === MIXED} onchange={(v) => setShape(fld.key, v)} />
 					{:else}
-						{@const val = cv === MIXED ? avgValue(meshes, (n) => n.geometry[fld.key] as number) : (cv as number)}
 						<FieldSlider
 							label={fld.label}
-							value={val}
+							value={cv === MIXED ? avgValue(shapes, (n) => n.geometry[fld.key] as number) : (cv as number)}
 							min={fld.min ?? 0}
 							max={fld.max ?? 1}
 							step={fld.step ?? 0.01}
 							int={fld.int}
 							unit={fld.unit}
 							mixed={cv === MIXED}
-							oninput={(v) => {
-								docStore.mark('bg:' + fld.key);
-								meshes.forEach((n) => {
-									n.geometry[fld.key] = v;
-									engine.syncLinked(n);
-								});
-								engine.requestSync();
-							}}
+							oninput={(v) => setShape(fld.key, v)}
 						/>
 					{/if}
 				{/each}
+			</Fold>
+		{/if}
+	{/if}
+{/snippet}
+
+{#snippet more()}
+	<Fold title="Flip">
+		<div class="btns">
+			<button type="button" class="btn sm" onclick={() => engine.flipAcross('yz')}>Sideways</button>
+			<button type="button" class="btn sm" onclick={() => engine.flipAcross('zx')}>Upside down</button>
+			<button type="button" class="btn sm" onclick={() => engine.flipAcross('xy')}>Front to back</button>
+		</div>
+	</Fold>
+	<Fold title="More about size">
+		<p class="note">When you type a size, this side stays where it is.</p>
+		<div class="lines">
+			{#each AXES as a (a)}
+				<span class="axis" style:color={TINT[a]}>{SIZE[a][0]}</span>
+				<div class="btns" role="radiogroup" aria-label="{SIZE[a][1]}: side that stays put">
+					{#each [-1, 0, 1] as side, i (side)}
+						<button
+							type="button"
+							class="btn sm"
+							role="radio"
+							aria-checked={editorStore.growFrom[a] === side}
+							onclick={() => {
+								editorStore.growFrom = { ...editorStore.growFrom, [a]: side };
+								editorStore.persistSettings();
+							}}>{SIDES[a][i]}</button
+						>
+					{/each}
+				</div>
+			{/each}
+		</div>
+		<div class="btns two">
+			{#if single}
+				{@const node = single}
+				<button type="button" class="btn sm" onclick={() => engine.copyDimensionsFrom(node)}>Copy size</button>
 			{/if}
+			<button type="button" class="btn sm" disabled={!editorStore.dimensionClipboard} onclick={() => engine.pasteDimensionsToSelection({ x: true, y: true, z: true })}
+				>{editorStore.dimensionClipboard ? `Match ${editorStore.dimensionClipboard.from}` : 'Paste size'}</button
+			>
+			<button type="button" class="btn sm" onclick={() => engine.roundDimensionsToStep()}>Round to {editorStore.snapStep}</button>
+			<button type="button" class="btn sm" title="Bakes the scale into the shape, so it reads 1, 1, 1 in code" onclick={() => engine.applyScaleToSelection()}>Set scale to 1</button>
 		</div>
-	{/if}
+		<div class="row-head"><h3>Scale</h3></div>
+		{@render triple('scale', 0.05)}
+	</Fold>
 {/snippet}
 
-{#snippet batchSlider(
-	meshes: PrimitiveNode[],
-	label: string,
-	get: (n: PrimitiveNode) => number,
-	set: (id: string, v: number) => void,
-	min: number,
-	max: number,
-	step: number,
-	int: boolean
-)}
-	{@const cv = commonValue(meshes, get)}
-	{@const val = cv === MIXED ? avgValue(meshes, get) : (cv as number)}
-	<FieldSlider
-		{label}
-		value={val}
-		{min}
-		{max}
-		{step}
-		{int}
-		mixed={cv === MIXED}
-		oninput={(v) => engine.batchEditMaterial(meshes, (id) => {
-			docStore.mark('bm:' + label);
-			set(id, v);
-		})}
-	/>
+{#snippet matSlider(label: string, get: (m: MaterialSpec) => number, set: (m: MaterialSpec, v: number) => void, min: number, max: number, step: number, int = false)}
+	{@const s = same(mats, get)}
+	<FieldSlider {label} value={s.v} mixed={s.mixed} {min} {max} {step} {int} oninput={(v) => paint(label, (m) => set(m, v))} />
 {/snippet}
 
-{#snippet batchToggle(
-	meshes: PrimitiveNode[],
-	label: string,
-	get: (n: PrimitiveNode) => boolean,
-	set: (id: string, v: boolean) => void
-)}
-	{@const cv = commonValue(meshes, get)}
-	<FieldToggle
-		{label}
-		value={cv === MIXED ? false : !!cv}
-		mixed={cv === MIXED}
-		onchange={(v) => engine.batchEditMaterial(meshes, (id) => {
-			docStore.mark('bm:' + label);
-			set(id, v);
-		})}
-	/>
+{#snippet matToggle(label: string, get: (m: MaterialSpec) => boolean, set: (m: MaterialSpec, v: boolean) => void)}
+	{@const cv = commonValue(mats, get)}
+	<FieldToggle {label} value={cv === true} mixed={cv === MIXED} onchange={(v) => paint(label, (m) => set(m, v))} />
 {/snippet}
 
-{#snippet batchMaterialSection(meshes: PrimitiveNode[])}
-	{#if meshes.length}
-		{@const cvColor = commonValue(meshes, (n) => material(n).color)}
-		{@const cvEm = commonValue(meshes, (n) => material(n).emissive)}
-		{@const cvSide = commonValue(meshes, (n) => material(n).side)}
-		{@const cvTex = commonValue(meshes, (n) => material(n).texture.type)}
-		<div class="section">
-			<div class="section-title">Material (batch)</div>
-			<FieldColor
-				label="Color"
-				value={cvColor === MIXED ? '#96897c' : (cvColor as string)}
-				mixed={cvColor === MIXED}
-				onchange={(v) => engine.batchEditMaterial(meshes, (id) => {
-					docStore.mark('bm:color');
-					docStore.doc.materials[id].color = v;
-				})}
-			/>
-			<Swatches
-				onPick={(c) => engine.batchEditMaterial(meshes, (id) => {
-					docStore.mark('bm:swatch');
-					docStore.doc.materials[id].color = c;
-				})}
-			/>
-
-			{@render batchSlider(
-				meshes,
-				'Roughness',
-				(n) => material(n).roughness,
-				(id, v) => (docStore.doc.materials[id].roughness = v),
-				0,
-				1,
-				0.01,
-				false
-			)}
-			{@render batchSlider(
-				meshes,
-				'Metalness',
-				(n) => material(n).metalness,
-				(id, v) => (docStore.doc.materials[id].metalness = v),
-				0,
-				1,
-				0.01,
-				false
-			)}
-			{@render batchToggle(
-				meshes,
-				'Flat shading',
-				(n) => material(n).flatShading,
-				(id, v) => (docStore.doc.materials[id].flatShading = v)
-			)}
-			{@render batchToggle(
-				meshes,
-				'Wireframe',
-				(n) => material(n).wireframe,
-				(id, v) => (docStore.doc.materials[id].wireframe = v)
-			)}
-			{@render batchToggle(
-				meshes,
-				'Transparent',
-				(n) => material(n).transparent,
-				(id, v) => (docStore.doc.materials[id].transparent = v)
-			)}
-			{@render batchSlider(
-				meshes,
-				'Opacity',
-				(n) => material(n).opacity,
-				(id, v) => (docStore.doc.materials[id].opacity = v),
-				0,
-				1,
-				0.01,
-				false
-			)}
-
-			<FieldColor
-				label="Emissive"
-				value={cvEm === MIXED ? '#000000' : (cvEm as string)}
-				mixed={cvEm === MIXED}
-				onchange={(v) => engine.batchEditMaterial(meshes, (id) => {
-					docStore.mark('bm:emissive');
-					docStore.doc.materials[id].emissive = v;
-				})}
-			/>
-			{@render batchSlider(
-				meshes,
-				'Emissive intensity',
-				(n) => material(n).emissiveIntensity,
-				(id, v) => (docStore.doc.materials[id].emissiveIntensity = v),
-				0,
-				3,
-				0.05,
-				false
-			)}
-
-			<FieldSegmented
-				label="Side"
-				value={cvSide === MIXED ? 'front' : (cvSide as string)}
-				options={[
-					{ value: 'front', label: cvSide === MIXED ? 'Front (mixed)' : 'Front' },
-					{ value: 'back', label: 'Back' },
-					{ value: 'double', label: 'Double' }
-				]}
-				onchange={(v) => engine.batchEditMaterial(meshes, (id) => {
-					docStore.mark('bm:side');
-					docStore.doc.materials[id].side = v as MaterialSpec['side'];
-				})}
-			/>
-
-			<BtnRow
-				label="Image map"
-				buttons={[
-					{
-						label: 'Choose',
-						onClick: () => assignImageTexture(...meshes.map((n) => material(n)))
-					}
-				]}
-			/>
-			<FieldSelect
-				label="Pattern"
-				value={cvTex === MIXED || cvTex === 'image' ? 'none' : (cvTex as string)}
-				options={[
-					{ value: 'none', label: cvTex === MIXED ? 'None (mixed)' : 'None' },
-					{ value: 'checker', label: 'Checker' },
-					{ value: 'stripes', label: 'Stripes' },
-					{ value: 'speckle', label: 'Speckle' }
-				]}
-				onchange={(v) => {
-					docStore.mark('btex');
-					meshes.forEach((n) => {
-						const m = material(n);
-						m.texture.type = v as MaterialSpec['texture']['type'];
-						if (v !== 'image') m.texture.assetId = null;
-						if (v !== 'none' && !m.texture.colorA) {
-							m.texture.colorA = m.color;
-							m.texture.colorB = shadeColor(m.color, -0.2);
-						}
-					});
-					engine.requestSync();
-				}}
-			/>
-			{#if cvTex !== MIXED && cvTex !== 'none' && cvTex !== 'image'}
-				{@render batchSlider(
-					meshes,
-					cvTex === 'speckle' ? 'Density' : 'Tiles',
-					(n) => material(n).texture.tiles,
-					(id, v) => (docStore.doc.materials[id].texture.tiles = v),
-					2,
-					24,
-					1,
-					true
-				)}
-				<BtnRow
-					label="Texture colors"
-					buttons={[
-						{
-							label: 'Auto from base',
-							title: "Derive A/B from each object's own color",
-							onClick: () => {
-								docStore.mark(null);
-								meshes.forEach((n) => {
-									const m = material(n);
-									m.texture.colorA = m.color;
-									m.texture.colorB = shadeColor(m.color, -0.2);
-								});
-								engine.requestSync();
-								editorStore.toast('Texture colors matched');
-							}
-						}
-					]}
-				/>
-			{/if}
-		</div>
-	{/if}
-{/snippet}
-
-{#snippet batchShadowSection(meshes: (PrimitiveNode | MeshNode | ImportedNode)[])}
-	{#if meshes.length}
-		{@const cvCast = commonValue(meshes, (n) => n.castShadow)}
-		{@const cvRecv = commonValue(meshes, (n) => n.receiveShadow)}
-		<div class="section">
-			<div class="section-title">Shadows (batch)</div>
-			<FieldToggle
-				label="Cast shadow"
-				value={cvCast === MIXED ? false : !!cvCast}
-				mixed={cvCast === MIXED}
-				onchange={(v) => {
-					docStore.mark('bcast');
-					meshes.forEach((n) => (n.castShadow = v));
-					engine.requestSync();
-				}}
-			/>
-			<FieldToggle
-				label="Receive shadow"
-				value={cvRecv === MIXED ? false : !!cvRecv}
-				mixed={cvRecv === MIXED}
-				onchange={(v) => {
-					docStore.mark('brecv');
-					meshes.forEach((n) => (n.receiveShadow = v));
-					engine.requestSync();
-				}}
-			/>
-			<BtnRow label="Material" buttons={[{ label: 'Paste copied material', onClick: () => engine.pasteMaterialToSelection() }]} />
-		</div>
-	{/if}
-{/snippet}
-
-<!--
-	Imported meshes can't have their file materials edited in place, but they
-	can all be given one override colour — which is the only way to paint a
-	group of GLB parts, and previously wasn't offered at all because every
-	batch panel filtered down to primitives first.
--->
-{#snippet importedOverrideSection(nodes: (PrimitiveNode | MeshNode | ImportedNode)[])}
-	{@const imports = nodes.filter(isImported)}
+{#snippet surface()}
 	{#if imports.length}
-		{@const overridden = imports.filter((n) => n.materialOverride).length}
-		<div class="section">
-			<div class="section-title">Imported meshes ({imports.length})</div>
-			<div class="batch-note">
-				{#if overridden === imports.length}
-					All {imports.length} are painted with an override colour. Select one on its own to change it.
+		{@const own = imports.filter((n) => !n.materialOverride)}
+		<div class="pad">
+			<FieldToggle
+				label={imports.length === 1 ? 'Paint over the model' : `Paint over ${imports.length} models`}
+				value={!own.length}
+				mixed={own.length > 0 && own.length < imports.length}
+				onchange={(v) => overrideImports(imports, v)}
+			/>
+			{#if own.length}
+				<p class="note">Showing the colours that came with the file. Paint over to replace them with one surface.</p>
+			{/if}
+		</div>
+	{/if}
+	{#if mats.length}
+		{@const color = commonValue(mats, (m) => m.color)}
+		{@const pattern = commonValue(mats, (m) => m.texture.type)}
+		{#if sharers > 0 && single && (isPrimitive(single) || isAuthoredMesh(single))}
+			{@const node = single}
+			<p class="note">
+				{sharers} other {sharers === 1 ? 'object uses' : 'objects use'} this surface and will change too.
+				<button type="button" class="ghost" onclick={() => engine.unlinkMaterial(node)}>Give this its own</button>
+			</p>
+		{/if}
+		<div class="row-head"><h3>Colour</h3></div>
+		<FieldColor
+			label={color === MIXED ? 'Several colours' : 'Colour'}
+			value={color === MIXED ? '#96897c' : color}
+			mixed={color === MIXED}
+			onchange={(v) => paint('color', (m) => (m.color = v))}
+		/>
+		<Swatches onPick={(c) => paint('swatch', (m) => (m.color = c))} />
+
+		<div class="row-head"><h3>Finish</h3></div>
+		<div class="finishes">
+			{#each FINISHES as fin (fin.label)}
+				<button type="button" class="btn sm" aria-pressed={mats.every((m) => hasFinish(m, fin.set))} onclick={() => finish(fin.set)}>{fin.label}</button>
+			{/each}
+		</div>
+		{@render matSlider('Roughness', (m) => m.roughness, (m, v) => (m.roughness = v), 0, 1, 0.01)}
+		{@render matSlider('Metal', (m) => m.metalness, (m, v) => (m.metalness = v), 0, 1, 0.01)}
+		{@render matSlider('Opacity', (m) => (m.transparent ? m.opacity : 1), (m, v) => { m.opacity = v; m.transparent = v < 1; }, 0, 1, 0.01)}
+
+		<Fold title="Pattern" open>
+			<FieldSegmented
+				value={pattern}
+				options={[
+					{ value: 'none', label: 'Plain' },
+					{ value: 'checker', label: 'Checks' },
+					{ value: 'stripes', label: 'Stripes' },
+					{ value: 'speckle', label: 'Speckle' },
+					{ value: 'image', label: 'Image' }
+				]}
+				onchange={(v) => setPattern(v as MaterialSpec['texture']['type'])}
+			/>
+			{#if pattern === 'image'}
+				<p class="note">
+					{docStore.doc.assets[mats[0].texture.assetId ?? '']?.name ?? 'Image'}
+					<button type="button" class="ghost" onclick={pickImage}>Replace</button>
+				</p>
+			{/if}
+			{#if pattern !== MIXED && pattern !== 'none'}
+				{#if pattern !== 'image'}
+					{@const a = commonValue(mats, (m) => m.texture.colorA || m.color)}
+					{@const b = commonValue(mats, (m) => m.texture.colorB || shadeColor(m.color, -0.22))}
+					<FieldColor label="First colour" showRecents={false} value={a === MIXED ? '#96897c' : a} mixed={a === MIXED} onchange={(v) => paint('ta', (m) => (m.texture.colorA = v))} />
+					<FieldColor label="Second colour" showRecents={false} value={b === MIXED ? '#6b6560' : b} mixed={b === MIXED} onchange={(v) => paint('tb', (m) => (m.texture.colorB = v))} />
+					{@render matSlider(pattern === 'speckle' ? 'Density' : 'Count', (m) => m.texture.tiles, (m, v) => (m.texture.tiles = v), 2, 24, 1, true)}
+				{/if}
+				{@render matSlider('Repeat across', (m) => m.texture.repeatX, (m, v) => (m.texture.repeatX = v), 0.25, 8, 0.25)}
+				{@render matSlider('Repeat up', (m) => m.texture.repeatY, (m, v) => (m.texture.repeatY = v), 0.25, 8, 0.25)}
+			{/if}
+		</Fold>
+		<Fold title="Glow">
+			{@const glow = commonValue(mats, (m) => m.emissive)}
+			<FieldColor label="Glow colour" showRecents={false} value={glow === MIXED ? '#000000' : glow} mixed={glow === MIXED} onchange={(v) => paint('glow', (m) => (m.emissive = v))} />
+			{@render matSlider('Strength', (m) => m.emissiveIntensity, (m, v) => { if (v > 0 && m.emissive === '#000000') m.emissive = m.color; m.emissiveIntensity = v; }, 0, 3, 0.05)}
+		</Fold>
+	{/if}
+	{#if meshes.length}
+		<Fold title="Look and shadows">
+			{#if mats.length}
+				{@const side = commonValue(mats, (m) => m.side)}
+				{@render matToggle('Crisp facets', (m) => m.flatShading, (m, v) => (m.flatShading = v))}
+				{@render matToggle('Wireframe', (m) => m.wireframe, (m, v) => (m.wireframe = v))}
+				<FieldToggle label="Show the inside too" value={side === 'double'} mixed={side === MIXED} onchange={(v) => paint('side', (m) => (m.side = v ? 'double' : 'front'))} />
+			{/if}
+			{@const cast = commonValue(meshes, (n) => n.castShadow)}
+			{@const recv = commonValue(meshes, (n) => n.receiveShadow)}
+			<FieldToggle label="Casts a shadow" value={cast === true} mixed={cast === MIXED} onchange={(v) => setShadow('castShadow', v)} />
+			<FieldToggle label="Shadows fall on it" value={recv === true} mixed={recv === MIXED} onchange={(v) => setShadow('receiveShadow', v)} />
+		</Fold>
+	{/if}
+{/snippet}
+
+{#snippet pointTools(node: SceneNode)}
+	{#if isAuthoredMesh(node)}
+		<p class="note">
+			{engine.modelSelCount} picked of {engine.modelVertCount || node.stats.vertices} points. Click to pick, Shift-click for more, drag to move.
+		</p>
+		<FieldSlider label="Inset amount" value={editorStore.insetAmount} min={0.02} max={0.45} step={0.01} oninput={(v) => (editorStore.insetAmount = v)} />
+		<FieldSlider label="Bevel amount" value={editorStore.bevelAmount} min={0.02} max={0.45} step={0.01} oninput={(v) => (editorStore.bevelAmount = v)} />
+		<FieldToggle label="Soft falloff" value={editorStore.modelProportional} onchange={(v) => (editorStore.modelProportional = v)} />
+		{#if editorStore.modelProportional}
+			<FieldSlider label="Reach" value={editorStore.modelPropRadius} min={0.1} max={8} step={0.1} oninput={(v) => (editorStore.modelPropRadius = v)} />
+		{/if}
+	{:else}
+		<p class="note">Imported models can be moved and painted over, but their points can't be edited yet.</p>
+	{/if}
+{/snippet}
+
+<aside id="inspect" aria-label="Properties">
+	{#if !roots.length}
+		<div class="nothing">
+			<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+				<path d="M10 42 L32 52 L54 42 L32 32 Z" /><path d="M32 6v20M26 20l6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+			</svg>
+			<p>Pick a shape from the top bar to put it down, then click it to change its size and colour.</p>
+			<p>{keymap.hint('app.shortcuts')} shows every shortcut.</p>
+		</div>
+	{:else}
+		<!-- Keyed on what's selected, not click order: a colour picker left open
+		     must close when the selection changes, and only then. -->
+		{#key [...docStore.selectedIds].sort().join()}
+			<header>
+				{#if single}
+					{@const node = single}
+					<span class="kind-icon" aria-hidden="true">{@html iconOf(node)}</span>
+					<div class="who">
+						<input
+							class="name"
+							aria-label="Name"
+							spellcheck="false"
+							value={node.name}
+							onchange={(e) => {
+								docStore.mark('name:' + node.id);
+								node.name = e.currentTarget.value.trim() || node.name;
+								engine.requestSync();
+							}}
+							onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+						/>
+						<span class="kind">{kindOf(node)} · {engine.selectionTris.toLocaleString()} triangles</span>
+					</div>
 				{:else}
-					{imports.length - overridden} of these use the materials from their own file, which Propsize can't
-					edit directly. Override them to paint them with one colour.
+					<div class="who">
+						<strong class="name">{roots.length} selected</strong>
+						<span class="kind">{engine.selectionTris.toLocaleString()} triangles</span>
+					</div>
+				{/if}
+				<button type="button" class="ghost lock" aria-pressed={locked} aria-label="Lock" title={keymap.title(locked ? 'Unlock' : 'Lock', 'edit.lock')} onclick={() => engine.toggleLock()}
+					>{@html locked ? TOOLBAR_ICONS.lock : TOOLBAR_ICONS.unlock}</button
+				>
+			</header>
+
+			{#if !editorStore.isolatedId}
+				<div class="tabs" role="tablist" aria-label="Properties">
+					{#each [['shape', 'Shape'], ['surface', 'Surface']] as const as [id, label] (id)}
+						<button type="button" role="tab" id="insp-{id}" aria-selected={editorStore.inspectorTab === id} aria-controls="insp-panel" onclick={() => (editorStore.inspectorTab = id)}>{label}</button>
+					{/each}
+				</div>
+			{/if}
+
+			<div class="body" id="insp-panel" role={editorStore.isolatedId ? undefined : 'tabpanel'} aria-labelledby={editorStore.isolatedId ? undefined : `insp-${editorStore.inspectorTab}`}>
+				{#if editorStore.isolatedId && single}
+					{@render pointTools(single)}
+				{:else if editorStore.inspectorTab === 'shape'}
+					{@render place()}
+					{#if single?.dataLink}{@render linkCard(single)}{/if}
+					{#if roots.length > 1}{@render arrange()}{/if}
+					{@render shapeFold()}
+					{@render more()}
+				{:else}
+					{@render surface()}
 				{/if}
 			</div>
-			<BtnRow
-				buttons={[
-					{
-						label: overridden === imports.length ? 'Restore file materials' : `Override ${imports.length - overridden}`,
-						onClick: () => {
-							docStore.mark(null);
-							if (overridden === imports.length) imports.forEach((n) => engine.clearMaterialOverride(n));
-							else imports.filter((n) => !n.materialOverride).forEach((n) => engine.enableMaterialOverride(n));
-							engine.requestSync();
-						}
-					},
-					{ label: 'Paste copied material', onClick: () => engine.pasteMaterialToSelection() }
-				]}
-			/>
-		</div>
+		{/key}
 	{/if}
-{/snippet}
+</aside>
 
-{#snippet multiInspector()}
-	{@const roots = docStore.selectionRoots()}
-	{@const paintable = docStore.selectionMeshes(editorStore.batchIncludeChildren)}
-	{@const meshes = paintable.filter(isPrimitive)}
-
-	<div class="section-title">{selected.length} objects selected</div>
-
-	<div class="section">
-		<FieldToggle
-			label="Include children"
-			value={editorStore.batchIncludeChildren}
-			onchange={(v) => (editorStore.batchIncludeChildren = v)}
-		/>
-		<div class="batch-note">
-			Transforms apply to {roots.length} top-level object{roots.length === 1 ? '' : 's'}. Surface applies to
-			{paintable.length} mesh{paintable.length === 1 ? '' : 'es'}{meshes.length !== paintable.length
-				? `, of which ${meshes.length} ${meshes.length === 1 ? 'has' : 'have'} editable shape fields`
-				: ''}.
-		</div>
-	</div>
-
-	<div class="itabs">
-		<div
-			class="itab"
-			class:active={editorStore.inspectorTab === 'shape'}
-			onclick={() => (editorStore.inspectorTab = 'shape')}
-		>
-			Shape
-		</div>
-		<div
-			class="itab"
-			class:active={editorStore.inspectorTab === 'surface'}
-			onclick={() => (editorStore.inspectorTab = 'surface')}
-		>
-			Surface
-		</div>
-	</div>
-
-	{#if editorStore.inspectorTab === 'shape'}
-		{@render batchTransformSection(roots)}
-		{@render arrangeSection(roots)}
-		{@render batchGeometrySection(meshes)}
-	{:else}
-		{@render batchMaterialSection(meshes)}
-		{@render batchShadowSection(paintable)}
-		{@render importedOverrideSection(paintable)}
-	{/if}
-{/snippet}
-
-<div id="inspect">
-	<div class="panel-head">
-		<span>Inspector</span>
-		<button class="panel-collapse" title="Collapse panel" onclick={() => (editorStore.rightPanelOpen = false)}>
-			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6 L15 12 L9 18" /></svg>
-		</button>
-	</div>
-	<div id="inspect-body">
-		{#if selected.length === 0}
-			<div class="empty-inspect">
-				Select an object in the viewport or hierarchy to edit it.<br /><br />
-				Add primitives from the shape tray, then use the actions under the hierarchy to group, duplicate or delete.
-			</div>
-		{:else if single}
-			<!-- Keyed on the selected id so switching objects tears down and
-			     rebuilds the fields below rather than patching them in place.
-			     Matters most for the native colour <input>s: a browser's colour
-			     picker (particularly macOS's floating system panel, which isn't
-			     otherwise tied to page focus) can be left open across a
-			     selection change, and only destroying the input closes it and
-			     guarantees the next open shows the newly-selected object's
-			     actual colour instead of a stale one. -->
-			{#key single.id}
-				{@render singleInspector(single)}
-			{/key}
-		{:else}
-			<!-- Sorted before joining so the key reflects *membership*, not click
-			     order — ctrl-clicking the same set of objects in a different
-			     sequence (e.g. deselect-then-reselect one) would otherwise still
-			     change the key and tear the fields down, the same colour-picker
-			     problem the single-selection key above exists to avoid. -->
-			{#key [...docStore.selectedIds].sort().join(',')}
-				{@render multiInspector()}
-			{/key}
-		{/if}
-	</div>
-</div>
+<style>
+	aside {
+		grid-area: inspect;
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		background: var(--bg-1);
+		border-left: 1px solid var(--line);
+	}
+	header {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 14px 10px 12px 14px;
+	}
+	.kind-icon {
+		flex: none;
+		width: 24px;
+		height: 24px;
+		color: var(--brass-hi);
+	}
+	.who {
+		flex: 1;
+		min-width: 0;
+	}
+	.name {
+		display: block;
+		width: 100%;
+		margin: 0 0 1px -5px;
+		padding: 1px 4px;
+		background: none;
+		border: 1px solid transparent;
+		border-radius: 4px;
+		color: var(--ink-0);
+		font: 600 15px/1.3 var(--font-disp);
+		text-overflow: ellipsis;
+	}
+	strong.name {
+		margin-left: 0;
+		padding: 0;
+	}
+	input.name:hover {
+		background: var(--bg-2);
+	}
+	input.name:focus {
+		outline: 0;
+		background: var(--bg-0);
+		border-color: var(--brass);
+	}
+	.kind {
+		font-size: 11.5px;
+		color: var(--ink-1);
+	}
+	.tabs {
+		flex: none;
+		display: flex;
+		gap: 16px;
+		padding: 0 14px;
+		border-bottom: 1px solid var(--line);
+	}
+	.tabs button {
+		padding: 6px 0 9px;
+		margin-bottom: -1px;
+		background: none;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		color: var(--ink-1);
+		font: 500 13px/1.2 var(--font-body);
+		cursor: pointer;
+	}
+	.tabs button:hover {
+		color: var(--ink-0);
+	}
+	.tabs button[aria-selected='true'] {
+		color: var(--ink-0);
+		border-bottom-color: var(--brass);
+	}
+	.body {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		padding: 2px 14px 24px;
+		scrollbar-width: thin;
+		scrollbar-color: var(--bg-3) transparent;
+	}
+	h3 {
+		margin: 0;
+		font: 600 12.5px/1.2 var(--font-disp);
+		color: var(--ink-0);
+	}
+	.row-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		min-height: 22px;
+		margin: 12px 0 6px;
+	}
+	.trio {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 6px;
+	}
+	.body > .trio:last-of-type {
+		margin-bottom: 16px;
+	}
+	.ghost {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 4px 6px;
+		margin-right: -6px;
+		background: none;
+		border: 0;
+		border-radius: 4px;
+		color: var(--ink-1);
+		font: 400 11.5px/1.2 var(--font-body);
+		cursor: pointer;
+	}
+	.ghost :global(svg) {
+		width: 13px;
+		height: 13px;
+	}
+	.ghost:hover {
+		color: var(--ink-0);
+		background: var(--bg-2);
+	}
+	.ghost[aria-pressed='true'] {
+		color: var(--brass-hi);
+	}
+	.lock {
+		margin: 0;
+		padding: 7px;
+	}
+	.lock :global(svg) {
+		width: 15px;
+		height: 15px;
+	}
+	.btns {
+		display: flex;
+		gap: 5px;
+		margin-bottom: 8px;
+	}
+	.btns .btn {
+		flex: 1 1 0;
+		justify-content: center;
+		font-size: 11.5px;
+		padding: 7px 4px;
+	}
+	.btns.even {
+		margin-top: 6px;
+	}
+	.lines {
+		display: grid;
+		grid-template-columns: 14px 1fr;
+		align-items: center;
+		column-gap: 6px;
+	}
+	.lines .btn {
+		text-transform: capitalize;
+	}
+	.btn[aria-checked='true'] {
+		border-color: var(--brass);
+		color: var(--brass-hi);
+	}
+	.btns.two {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		margin-top: 6px;
+	}
+	.btns.two .btn {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.axis {
+		font-size: 11.5px;
+		font-weight: 600;
+		margin-bottom: 8px;
+	}
+	.finishes {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 5px;
+		margin-bottom: 14px;
+	}
+	.finishes .btn {
+		justify-content: center;
+		font-size: 11.5px;
+		padding: 7px 4px;
+	}
+	.finishes .btn[aria-pressed='true'] {
+		border-color: var(--brass);
+		color: var(--brass-hi);
+	}
+	.note {
+		margin: 6px 0 12px;
+		font-size: 11.5px;
+		line-height: 1.5;
+		color: var(--ink-1);
+	}
+	.pad {
+		padding-top: 14px;
+	}
+	/* Links wear the same cool blue as the outlines around the copies. */
+	.link {
+		margin: 16px 0;
+		padding: 11px 12px 4px;
+		background: rgba(111, 147, 179, 0.12);
+		border: 1px solid var(--steel-dim);
+		border-radius: 6px;
+	}
+	.link-top {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		font-size: 12.5px;
+		color: var(--ink-0);
+	}
+	.link-top b {
+		font-weight: 600;
+	}
+	.link-icon {
+		width: 15px;
+		height: 15px;
+		color: var(--steel-hi);
+	}
+	fieldset {
+		display: grid;
+		grid-template-columns: repeat(3, auto);
+		justify-content: start;
+		gap: 2px 14px;
+		margin: 8px 0 10px;
+		padding: 0;
+		border: 0;
+	}
+	legend {
+		padding: 0 0 4px;
+		font-size: 11.5px;
+		color: var(--ink-1);
+	}
+	label {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 24px;
+		font-size: 12px;
+		color: var(--ink-0);
+		cursor: pointer;
+	}
+	label input {
+		width: 14px;
+		height: 14px;
+		margin: 0;
+		accent-color: var(--steel-hi);
+	}
+	.nothing {
+		margin: auto 0;
+		padding: 0 34px 60px;
+		text-align: center;
+		color: var(--ink-1);
+		font-size: 12.5px;
+		line-height: 1.6;
+	}
+	.nothing svg {
+		width: 58px;
+		color: var(--brass-dim);
+	}
+	.nothing p {
+		margin: 12px 0 0;
+	}
+	button:focus-visible,
+	label input:focus-visible {
+		outline: 2px solid var(--brass-hi);
+		outline-offset: 1px;
+	}
+</style>

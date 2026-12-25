@@ -7,7 +7,7 @@
  *
  * One instance is created per editor session (see the app route) and mounted
  * to a canvas holder element. UI components call its methods directly; the
- * few bits the template needs to read reactively (`specPlate`) are $state.
+ * few bits the template needs to read reactively are $state.
  */
 import * as THREE from 'three';
 import { docStore } from './document.svelte';
@@ -16,10 +16,14 @@ import type { GizmoMode } from './editor.svelte';
 import { GEO_DEFS, defaultGroundY, absorbScale, ABSORB_REASON } from './geometry';
 import { defaultMaterial, buildThreeMaterial, updateMaterialInPlace } from './materials';
 import { randomPaletteColor } from './palette';
-import { defaultTransform, round3, D2R, R2D } from './utils';
+import { defaultTransform, f, round3, D2R, R2D } from './utils';
+import { applyFollow, captureFollow, eulerQuat, quatDegrees, type Follow } from './link-follow';
+import { shiftBox, snapAxis, snapMove, type SnapBox } from './snapping';
+import { snapPointsOf } from './snap-points';
+import { GuidesView } from './guides-view';
 import { SimpleOrbitControls } from './orbit-controls';
 import { isGroup, isPrimitive, isImported, isAuthoredMesh } from './types';
-import type { SceneNode, PrimitiveNode, GroupNode, ImportedNode, MeshNode, PrimitiveType, Asset, AssetSource, Vec3 } from './types';
+import type { SceneNode, PrimitiveNode, GroupNode, ImportedNode, MeshNode, PrimitiveType, Asset, AssetSource, LinkParts, Vec3 } from './types';
 import { importModel, normalizeImport, setImportRenderer, type ImportPart } from '../import/loaders';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { dataUrlToFile } from '../import/local-import';
@@ -76,8 +80,6 @@ function near1(v: number) {
 function copyOf<T>(value: T): T {
 	return structuredClone($state.snapshot(value)) as T;
 }
-
-export type SpecPlateData = { title: string; rows: [string, string][] } | null;
 
 function disposeObject3D(obj: THREE.Object3D) {
 	// Imported models are clone(true) of a cached template, which SHARES its
@@ -203,34 +205,66 @@ function gzPick() {
 	return new THREE.MeshBasicMaterial({ visible: false });
 }
 
-type GizmoTarget = {
+/** Where one dragged object stood when the drag began. Every frame is worked
+ *  out from here, never from the last frame, so rounding can't build up. */
+type DragTarget = {
 	node: SceneNode;
 	parent: THREE.Object3D;
-	start: Vec3;
-	startScale: Vec3;
-	startWorldPos?: THREE.Vector3;
-	startWorldQ?: THREE.Quaternion;
-	parentWorldQInv?: THREE.Quaternion;
-	/** This object's own world-space bounding-box centre at grab time — the
-	 *  pivot "Each" turns and scales it around. */
-	ownCentre?: THREE.Vector3;
-	/** Object-local bounding box (already includes startScale) and local
-	 *  rotation, captured for one-sided (anchor-the-far-edge) scaling. */
-	localBox?: THREE.Box3;
-	startLocalQ?: THREE.Quaternion;
+	pos: Vec3;
+	scale: Vec3;
+	worldPos: THREE.Vector3;
+	worldQ: THREE.Quaternion;
+	localQ: THREE.Quaternion;
+	parentQInv: THREE.Quaternion;
+	centre: THREE.Vector3;
+	localBox: THREE.Box3;
 };
-type GizmoDrag = {
-	mode: GizmoMode;
+type ResizeFrame = {
+	centre: THREE.Vector3;
+	quat: THREE.Quaternion;
+	size: THREE.Vector3;
+	box: THREE.Box3;
+	/** World point at -1/0/1 along each side of the box. */
+	at: (s: Vec3) => THREE.Vector3;
+};
+type Drag = {
+	kind: 'move' | 'rotate' | 'resize' | 'points';
 	plane: THREE.Plane;
 	origin: THREE.Vector3;
-	targets: GizmoTarget[];
-	axisDir: THREE.Vector3 | null;
+	p0: THREE.Vector3;
+	axes: Axis[];
 	rotAxis: THREE.Vector3 | null;
-	scaleAxis: string | null;
-	startProj: number;
-	startVec: THREE.Vector3 | null;
-	p0: THREE.Vector3 | null;
+	sides: Vec3 | null;
+	resizeAxis: Axis | null;
+	frame: ResizeFrame | null;
+	/** Corner-to-corner: the point being carried, and where it can land. */
+	point: THREE.Vector3 | null;
+	points: THREE.Vector3[];
+	fromBody: boolean;
+	started: boolean;
+	x0: number;
+	y0: number;
+	nodes: SceneNode[];
+	targets: DragTarget[];
+	follows: Follow[];
+	box: SnapBox | null;
+	others: SnapBox[];
+	readout: string;
 };
+
+const SIZE_NAME: Record<Axis, string> = { x: 'W', y: 'H', z: 'D' };
+const signed = (v: number) => (v >= 0 ? '+' : '') + f(v);
+
+/** World box measured from real vertices, so a turned object doesn't line up
+ *  by the corners of a box bigger than itself. Dense imports use the quick one. */
+function tightWorldBox(obj: THREE.Object3D): THREE.Box3 {
+	obj.updateWorldMatrix(true, true);
+	let verts = 0;
+	obj.traverse((o) => {
+		verts += ((o as THREE.Mesh).geometry?.getAttribute('position') as THREE.BufferAttribute | undefined)?.count ?? 0;
+	});
+	return new THREE.Box3().setFromObject(obj, verts < 20000);
+}
 
 export class SceneEngine {
 	renderer!: THREE.WebGLRenderer;
@@ -247,17 +281,15 @@ export class SceneEngine {
 	dirLight!: THREE.DirectionalLight;
 
 	threeObjects = new Map<string, THREE.Object3D>();
-	selectionHelpers = new Map<string, THREE.BoxHelper>();
+	/** Outline per selected object, plus a cooler one on each of its linked copies. */
+	selectionHelpers = new Map<string, THREE.LineSegments>();
 	heldKeys = new Set<string>();
 
-	/** Viewport HUD data — the one piece of engine state the template reads. */
-	specPlate = $state<SpecPlateData>(null);
-	/**
-	 * The single selected object's dimensions, republished on every sync so the
-	 * Inspector's Dimensions field and the viewport plate both read live during
-	 * a gizmo drag. Null for an empty or multiple selection.
-	 */
-	selectionDims = $state<{ x: number; y: number; z: number } | null>(null);
+	/** Size of each selected top-level object, by id. Republished on every sync,
+	 *  so the Size fields run live while something is being dragged. */
+	selectionSizes = $state.raw<Record<string, Vec3>>({});
+	/** Triangles in the selection. */
+	selectionTris = $state(0);
 	modelSelCount = $state(0);
 	modelVertCount = $state(0);
 	modelFaceCount = $state(0);
@@ -272,9 +304,16 @@ export class SceneEngine {
 	#envTexture: THREE.Texture | null = null;
 
 	#gizmoGroup: THREE.Group | null = null;
-	#gizmoParts: Record<GizmoMode, THREE.Group> = {} as Record<GizmoMode, THREE.Group>;
-	#gizmoHandles: Record<GizmoMode, THREE.Object3D[]> = { translate: [], rotate: [], scale: [] };
-	#gizmoDrag: GizmoDrag | null = null;
+	#gizmoParts = {} as Record<Exclude<GizmoMode, 'points'>, THREE.Group>;
+	#gizmoHandles: Record<Exclude<GizmoMode, 'points'>, THREE.Object3D[]> = { translate: [], rotate: [], scale: [] };
+	#drag: Drag | null = null;
+	#guides = new GuidesView();
+	/** Text that rides along with the cursor during a drag: distance, angle, size. */
+	dragReadout = $state<{ x: number; y: number; text: string } | null>(null);
+	/** Measurements drawn beside snap guides, in viewport pixels. */
+	guideLabels = $state<{ x: number; y: number; text: string }[]>([]);
+	/** What the last copy came from, so copying again repeats the same step. */
+	#lastCopy: { from: string[]; to: string[]; link: LinkParts | null } | null = null;
 	gizmoWasDragging = false;
 
 	// ---- lifecycle ----------------------------------------------------------
@@ -290,7 +329,7 @@ export class SceneEngine {
 		this.renderer = new THREE.WebGLRenderer({ antialias: true });
 		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 		this.renderer.shadowMap.enabled = true;
-		this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+		this.renderer.shadowMap.type = THREE.PCFShadowMap;
 		this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 		// Imported glTF/FBX materials are physically-based: a metallic surface
 		// reflects its surroundings and emits nothing of its own, so with no
@@ -348,13 +387,15 @@ export class SceneEngine {
 		this.controls.target.set(0, 1.2, 0);
 
 		this.#buildGizmo();
+		this.helpersGroup.add(this.#guides.group);
 
 		this.#resizeObserver = new ResizeObserver(this.#onResize);
 		this.#resizeObserver.observe(holder);
 		this.#onResize();
 
 		this.renderer.domElement.addEventListener('pointerdown', this.#onPointerDown);
-		this.renderer.domElement.addEventListener('dblclick', this.focusOnSelection);
+		this.renderer.domElement.addEventListener('dblclick', this.#onDoubleClick);
+		this.renderer.domElement.addEventListener('pointermove', this.#onHover);
 
 		this.#raf = requestAnimationFrame(this.#tick);
 	}
@@ -365,9 +406,11 @@ export class SceneEngine {
 		this.#resizeObserver?.disconnect();
 		this.controls?.dispose();
 		this.renderer?.domElement.removeEventListener('pointerdown', this.#onPointerDown);
-		this.renderer?.domElement.removeEventListener('dblclick', this.focusOnSelection);
-		window.removeEventListener('pointermove', this.#onGizmoMove);
-		window.removeEventListener('pointerup', this.#onGizmoUp);
+		this.renderer?.domElement.removeEventListener('dblclick', this.#onDoubleClick);
+		this.renderer?.domElement.removeEventListener('pointermove', this.#onHover);
+		window.removeEventListener('pointermove', this.#onDragMove);
+		window.removeEventListener('pointerup', this.#onDragUp);
+		this.#guides.dispose();
 		window.removeEventListener('pointermove', this.#onMarqueeMove);
 		window.removeEventListener('pointerup', this.#onMarqueeUp);
 		this.threeObjects.forEach(disposeObject3D);
@@ -404,9 +447,11 @@ export class SceneEngine {
 
 	#tick = () => {
 		if (this.#disposed) return;
+		this.#stepCamera();
 		this.controls.update();
-		this.selectionHelpers.forEach((bh) => bh.update());
+		this.#placeOutlines();
 		this.#updateGizmoTransform();
+		this.#updateGuideLabels();
 		this.#syncEditSession();
 		this.#updateCameraKeys();
 		this.renderer.render(this.scene, this.camera);
@@ -688,9 +733,11 @@ export class SceneEngine {
 		const asset = docStore.doc.assets[assetId];
 		if (!asset || asset.kind !== 'model' || asset.source.type !== 'embedded') return;
 		this.#pendingAssetLoads.add(assetId);
+		const gen = this.#docGen;
 		const file = dataUrlToFile(asset.source.dataUrl, asset.name, asset.format);
 		importModel(file)
 			.then((result) => {
+				if (gen !== this.#docGen) return;
 				normalizeImport(result.object);
 				result.object.position.set(0, 0, 0);
 				result.object.scale.set(1, 1, 1);
@@ -699,9 +746,10 @@ export class SceneEngine {
 			})
 			.catch((e) => {
 				console.error('Propsize: could not reload embedded asset', asset.name, e);
+				if (gen === this.#docGen) editorStore.toast(`Could not read the model "${asset.name}", so it shows as a pink box`);
 			})
 			.finally(() => {
-				this.#pendingAssetLoads.delete(assetId);
+				if (gen === this.#docGen) this.#pendingAssetLoads.delete(assetId);
 			});
 	}
 
@@ -872,15 +920,28 @@ export class SceneEngine {
 	resetSceneObjects() {
 		this.threeObjects.forEach(detachObject3D);
 		this.threeObjects.clear();
-		this.selectionHelpers.forEach((bh) => {
-			this.helpersGroup.remove(bh);
-			bh.geometry.dispose();
-			(bh.material as THREE.Material).dispose();
+		this.selectionHelpers.forEach((line) => {
+			this.helpersGroup.remove(line);
+			(line.material as THREE.Material).dispose();
 		});
 		this.selectionHelpers.clear();
+		// Asset ids ("a5") repeat from one document to the next, so a cached
+		// model kept across a load would show up as the wrong object.
+		this.#docGen++;
+		this.#assetCache.forEach((tpl) => disposeObject3D(tpl));
+		this.#assetCache.clear();
+		this.#meshGeoCache.forEach((g) => g.dispose());
+		this.#meshGeoCache.clear();
+		this.#meshGen.clear();
+		this.#pendingAssetLoads.clear();
+		this.#lastCopy = null;
+		this.#clipboard = [];
 		this.exitIsolation(false);
 		this.requestSync();
 	}
+	/** Goes up with every document load, so a model still being read for the
+	 *  last document can tell it's no longer wanted. */
+	#docGen = 0;
 
 	#clearIsolationDim(mesh: THREE.Mesh) {
 		const clone = mesh.userData.dimClone as THREE.Material | undefined;
@@ -936,26 +997,26 @@ export class SceneEngine {
 		}
 		const roots = docStore.selectionRoots();
 		if (roots.length !== 1) {
-			editorStore.toast('Select one object to isolate');
+			editorStore.toast('Select one object to edit its points');
 			return;
 		}
 		let node = roots[0];
 		if (isGroup(node)) {
-			editorStore.toast('Isolation is one object at a time — pick a child, not the group');
+			editorStore.toast('Pick one piece of the group first (double-click it)');
 			return;
 		}
 		if (isPrimitive(node)) {
 			if (docStore.isLocked(node.id)) {
-				editorStore.toast('Unlock this object before converting it to a mesh');
+				editorStore.toast('Unlock it first');
 				return;
 			}
 			const label = GEO_DEFS[node.type].label;
 			const choice = await editorStore.prompt({
-				title: 'Convert to mesh?',
-				body: `"${node.name}" will stop being a parametric ${label}. The size sliders go away. You can undo. Isolation needs a mesh to model and paint.`,
+				title: `Edit the points of "${node.name}"?`,
+				body: `It stops being an adjustable ${label.toLowerCase()}, so its shape sliders go away. Size, position and colour still work, and undo brings the ${label.toLowerCase()} back.`,
 				choices: [
 					{ label: 'Cancel', value: 'cancel' },
-					{ label: 'Convert and isolate', value: 'ok', primary: true }
+					{ label: 'Edit points', value: 'ok', primary: true }
 				]
 			});
 			if (choice !== 'ok') return;
@@ -968,7 +1029,6 @@ export class SceneEngine {
 		this.setSelection([node.id]);
 		this.focusOnSelection();
 		this.requestSync();
-		editorStore.toast(`Isolating ${node.name} — 1/2/3 vertex edge face · Esc back`);
 	}
 
 	convertPrimitiveToMesh(node: PrimitiveNode): MeshNode | null {
@@ -1547,31 +1607,102 @@ export class SceneEngine {
 	propagateLinked(source: SceneNode): number {
 		if (!source.dataLink) return 0;
 		const link = source.dataLink;
+		const parts = docStore.linkPartsOf(source);
 		let touched = 0;
 		for (const n of docStore.doc.nodes) {
 			if (n.id === source.id || n.dataLink !== link) continue;
 			if (isPrimitive(source) && isPrimitive(n)) {
-				// Type can drift if a member was converted; re-point it so the
-				// group can't silently split in half.
-				n.type = source.type;
-				n.geometry = copyOf(source.geometry);
-				n.materialId = source.materialId;
+				if (parts.shape) {
+					// Type can drift if a member was converted; re-point it so the
+					// group can't silently split in half.
+					n.type = source.type;
+					n.geometry = copyOf(source.geometry);
+				}
+				if (parts.material) n.materialId = source.materialId;
 			} else if (isAuthoredMesh(source) && isAuthoredMesh(n)) {
-				n.assetId = source.assetId;
-				n.stats = { ...source.stats };
-				n.materialId = source.materialId;
+				if (parts.shape) {
+					n.assetId = source.assetId;
+					n.stats = { ...source.stats };
+				}
+				if (parts.material) n.materialId = source.materialId;
 			} else if (isImported(source) && isImported(n)) {
-				n.assetId = source.assetId;
-				n.materialOverride = source.materialOverride;
-				n.part = source.part
-					? { index: source.part.index, name: source.part.name, center: { ...source.part.center } }
-					: null;
+				if (parts.material) n.materialOverride = source.materialOverride;
+				if (parts.shape) {
+					n.assetId = source.assetId;
+					n.part = source.part
+						? { index: source.part.index, name: source.part.name, center: { ...source.part.center } }
+						: null;
+				}
 			} else {
 				continue;
 			}
 			touched++;
 		}
 		return touched;
+	}
+
+	/**
+	 * The one way to change where objects sit, how they're turned or how big
+	 * they are, apart from a live drag. Linked copies follow whatever `edit`
+	 * does. Mark history before calling.
+	 *
+	 * `anchored` means a change in position here is only a side effect of a
+	 * resize or a turn, so it should travel with it.
+	 */
+	transform(nodes: SceneNode[], edit: () => void, anchored = true) {
+		const follows = captureFollow(nodes);
+		edit();
+		this.noticeLinkedEdit(applyFollow(follows, anchored));
+		this.requestSync();
+	}
+
+	/** Change what a link group shares, for this object and anything inside it. */
+	setLinkParts(node: SceneNode, patch: Partial<LinkParts>) {
+		if (!node.dataLink) return;
+		docStore.mark(null);
+		const next = { ...docStore.linkPartsOf(node), ...patch };
+		for (const n of [node, ...docStore.descendants(node.id)]) {
+			if (!n.dataLink) continue;
+			docStore.setLinkParts(n, next);
+			this.propagateLinked(n);
+		}
+		editorStore.linkDefaults = { ...next, position: editorStore.linkDefaults.position };
+		editorStore.persistSettings();
+		this.requestSync();
+	}
+
+	/** Link things that already exist. The last one picked leads: the others
+	 *  take its shape and colour, and keep their own place, size and turn. */
+	linkSelection() {
+		const nodes = this.#editableRoots();
+		const lead = docStore.node(docStore.selectedIds[docStore.selectedIds.length - 1]);
+		if (!lead || nodes.length < 2) {
+			editorStore.toast('Select two or more objects to link');
+			return;
+		}
+		const like = nodes.filter((n) => n.id !== lead.id && n.kind === lead.kind && !isGroup(n));
+		if (!like.length) {
+			editorStore.toast('Only objects of the same kind can be linked');
+			return;
+		}
+		docStore.mark(null);
+		if (!lead.dataLink) {
+			lead.dataLink = docStore.newId('link');
+			lead.linkParts = { ...editorStore.linkDefaults };
+		}
+		for (const n of like) {
+			n.dataLink = lead.dataLink;
+			n.linkParts = { ...docStore.linkPartsOf(lead) };
+			n.linkFlip = null;
+		}
+		docStore.tidyLinks();
+		this.propagateLinked(lead);
+		this.requestSync();
+		editorStore.toast(`${like.length + 1} objects now follow each other`);
+	}
+
+	selectLinked(node: SceneNode) {
+		if (node.dataLink) this.setSelection(docStore.linkGroup(node.dataLink).map((n) => n.id));
 	}
 
 	/**
@@ -1586,7 +1717,7 @@ export class SceneEngine {
 		const now = Date.now();
 		if (now - this.#lastLinkNoticeAt < 4000) return;
 		this.#lastLinkNoticeAt = now;
-		editorStore.toast(`Updated ${count + 1} linked copies — unlink one to edit it on its own`);
+		editorStore.toast(`${count} linked ${count === 1 ? 'copy' : 'copies'} followed`);
 	}
 
 	/** Convenience for UI edit handlers: propagate, then notify. */
@@ -1606,29 +1737,71 @@ export class SceneEngine {
 		}
 		docStore.mark(null);
 		const others = docStore.unlink(node);
+		// A linked group's pieces are linked one by one, so let go of those too.
+		for (const d of docStore.descendants(node.id)) docStore.unlink(d);
 		this.requestSync();
 		editorStore.toast(
-			others > 0
-				? `${node.name} is now independent — the other ${others} ${others === 1 ? 'copy is' : 'copies are'} unaffected`
-				: `${node.name} is now independent`
+			others > 0 ? `${node.name} no longer follows the other ${others}` : `${node.name} is on its own now`
 		);
 	}
 
+	#outlineGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
+
 	#refreshSelectionHighlight() {
-		this.selectionHelpers.forEach((bh) => {
-			this.helpersGroup.remove(bh);
-			bh.geometry.dispose();
-			(bh.material as THREE.Material).dispose();
+		this.selectionHelpers.forEach((line) => {
+			this.helpersGroup.remove(line);
+			(line.material as THREE.Material).dispose();
 		});
 		this.selectionHelpers.clear();
 		if (editorStore.isolatedId) return;
-		for (const id of docStore.selectedIds) {
-			const obj = this.threeObjects.get(id);
-			if (!obj) continue;
-			const bh = new THREE.BoxHelper(obj, 0xe2a35f);
-			this.helpersGroup.add(bh);
-			this.selectionHelpers.set(id, bh);
+		const picked = new Set(docStore.selectedIds);
+		const linked = new Set<string>();
+		for (const id of picked) {
+			const n = docStore.node(id);
+			if (n?.dataLink) for (const m of docStore.linkGroup(n.dataLink)) if (!picked.has(m.id)) linked.add(m.id);
 		}
+		const add = (id: string, color: number, opacity: number) => {
+			const obj = this.threeObjects.get(id);
+			if (!obj) return;
+			const line = new THREE.LineSegments(
+				this.#outlineGeo,
+				new THREE.LineBasicMaterial({ color, transparent: true, opacity, toneMapped: false })
+			);
+			line.matrixAutoUpdate = false;
+			const box = localBounds(obj);
+			line.userData.box = box;
+			line.visible = !box.isEmpty();
+			this.helpersGroup.add(line);
+			this.selectionHelpers.set(id, line);
+		};
+		for (const id of linked) add(id, 0x8fb3d1, 0.75);
+		for (const id of picked) add(id, 0xf0b36c, 1);
+	}
+
+	/** The outline is the object's own box, so it turns with the object. */
+	#placeOutlines() {
+		const c = new THREE.Vector3(), z = new THREE.Vector3(), box = new THREE.Matrix4();
+		const still = new THREE.Quaternion();
+		for (const [id, line] of this.selectionHelpers) {
+			const obj = this.threeObjects.get(id);
+			if (!obj || !line.visible) continue;
+			const b = line.userData.box as THREE.Box3;
+			box.compose(b.getCenter(c), still, b.getSize(z).addScalar(0.002));
+			line.matrix.multiplyMatrices(obj.matrixWorld, box);
+			line.matrixWorldNeedsUpdate = true;
+		}
+	}
+
+	#updateGuideLabels() {
+		const labels = this.#guides.labels;
+		if (!labels.length) {
+			if (this.guideLabels.length) this.guideLabels = [];
+			return;
+		}
+		this.guideLabels = labels
+			.map((l) => ({ ...this.#screenOf(l.at), text: l.text }))
+			.filter((l) => l.z <= 1)
+			.map(({ x, y, text }) => ({ x, y, text }));
 	}
 
 	/**
@@ -1660,18 +1833,58 @@ export class SceneEngine {
 		return true;
 	}
 
+	/**
+	 * Which object a click on `id` means. Groups behave as one thing: the
+	 * first click takes the whole group, and once you're working inside a
+	 * group, clicks pick its pieces. `deep` goes straight to the piece.
+	 */
+	#clickTarget(id: string, deep: boolean): string {
+		if (deep) return id;
+		const chain: string[] = [];
+		let cur = docStore.node(id);
+		while (cur) {
+			chain.unshift(cur.id);
+			cur = cur.parentId ? docStore.node(cur.parentId) : undefined;
+		}
+		// Work out the group being worked in from what's selected now.
+		for (const sid of docStore.selectedIds) {
+			const parent = docStore.node(sid)?.parentId;
+			const at = parent ? chain.indexOf(parent) : -1;
+			if (at >= 0 && at + 1 < chain.length) return chain[at + 1];
+		}
+		return chain[0];
+	}
+
+	/** Double-click steps one level into a group. */
+	#onDoubleClick = (e: MouseEvent) => {
+		if (editorStore.isolatedId) return;
+		const id = this.#pickMeshes(e as PointerEvent);
+		if (!id) return;
+		const chain: string[] = [];
+		let cur = docStore.node(id);
+		while (cur) {
+			chain.unshift(cur.id);
+			cur = cur.parentId ? docStore.node(cur.parentId) : undefined;
+		}
+		const at = chain.findIndex((c) => docStore.selectedIds.includes(c));
+		this.setSelection([chain[Math.min(at + 1, chain.length - 1)]]);
+	};
+
+	/** Set by the viewport: opens the right-click menu at a screen position. */
+	onContextMenu: ((x: number, y: number) => void) | null = null;
+
 	#onPointerDown = (e: PointerEvent) => {
-		if (e.button !== 0) return;
+		if (e.button === 1) return;
 		const startX = e.clientX,
 			startY = e.clientY;
-		const dom = this.renderer.domElement;
+		const button = e.button;
 		const up = (ev: PointerEvent) => {
 			// Listen on window, not the canvas: releasing the button outside the
 			// viewport (very easy to do now that shift-drag box-selects) meant
 			// this never fired and never unregistered, so handlers piled up and
 			// all fired together on some later click.
 			window.removeEventListener('pointerup', up);
-			// Both the gizmo and the marquee release on window and register
+			// Both the drag tools and the marquee release on window and register
 			// before this handler does, so by the time we get here they've
 			// already flagged that this pointerup closed a drag, not a click.
 			if (this.gizmoWasDragging) {
@@ -1679,30 +1892,29 @@ export class SceneEngine {
 				return;
 			}
 			const moved = Math.hypot(ev.clientX - startX, ev.clientY - startY);
-			if (moved > 4) return; // was an orbit drag
-			const rect = dom.getBoundingClientRect();
-			this.mouse.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
-			this.mouse.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-			this.raycaster.setFromCamera(this.mouse, this.camera);
-			const meshes: THREE.Object3D[] = [];
-			this.sceneRoot.traverse((o) => {
-				if ((o as THREE.Mesh).isMesh && this.#isEffectivelyVisible(o)) meshes.push(o);
-			});
-			const hits = this.raycaster.intersectObjects(meshes, false);
-			let id = hits.length ? this.#nodeIdFor(hits[0].object) : null;
+			if (moved > 4) return; // was an orbit or pan drag
+			const id = this.#pickMeshes(ev);
 			if (editorStore.isolatedId) {
-				if (id && id !== editorStore.isolatedId) id = null;
-				if (id) this.setSelection([id]);
-			if (moved <= 4 && this.#edit && !this.#editConsumedClick && !(ev.shiftKey || ev.ctrlKey || ev.metaKey)) {
+				if (button !== 0) return;
+				if (this.#edit && !this.#editConsumedClick && !(ev.shiftKey || ev.ctrlKey || ev.metaKey)) {
 					this.clearModelSelection();
 				}
 				this.#editConsumedClick = false;
 				return;
 			}
-			if (id) {
-				if (ev.shiftKey || ev.ctrlKey || ev.metaKey) this.toggleSelection(id);
-				else this.setSelection([id]);
-			} else if (!(ev.shiftKey || ev.ctrlKey || ev.metaKey)) {
+			const target = id ? this.#clickTarget(id, ev.metaKey || ev.ctrlKey) : null;
+			if (button === 2) {
+				// Right-click acts on what's under it, unless that's already
+				// part of a bigger selection.
+				if (target && !this.#selectedRootUnder(id)) this.setSelection([target]);
+				else if (!target) this.setSelection([]);
+				this.onContextMenu?.(ev.clientX, ev.clientY);
+				return;
+			}
+			if (target) {
+				if (ev.shiftKey) this.toggleSelection(target);
+				else this.setSelection([target]);
+			} else if (!ev.shiftKey) {
 				this.setSelection([]);
 			}
 		};
@@ -1724,71 +1936,68 @@ export class SceneEngine {
 		if (!any) return;
 		const center = box.getCenter(new THREE.Vector3());
 		const size = box.getSize(new THREE.Vector3()).length();
-		this.controls.target.copy(center);
-		this.controls.spherical.radius = Math.max(2.5, size * 1.4);
+		this.#flyTo({ target: center, radius: Math.max(this.controls.minDistance, size * 1.7) });
 	};
+
+	// ---- camera moves -----------------------------------------------------------
+	#cam: { t: number; from: { t: THREE.Vector3; r: number; th: number; ph: number }; to: { t: THREE.Vector3; r: number; th: number; ph: number } } | null = null;
+
+	#flyTo(to: { target?: THREE.Vector3; radius?: number; theta?: number; phi?: number }) {
+		const s = this.controls.spherical;
+		let th = to.theta ?? s.theta;
+		// Go the short way round.
+		while (th - s.theta > Math.PI) th -= Math.PI * 2;
+		while (th - s.theta < -Math.PI) th += Math.PI * 2;
+		const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		this.#cam = {
+			t: still ? 1 : 0,
+			from: { t: this.controls.target.clone(), r: s.radius, th: s.theta, ph: s.phi },
+			to: { t: to.target ?? this.controls.target.clone(), r: to.radius ?? s.radius, th, ph: to.phi ?? s.phi }
+		};
+	}
+	#stepCamera() {
+		const c = this.#cam;
+		if (!c) return;
+		c.t = Math.min(1, c.t + 1 / 14);
+		const k = 1 - Math.pow(1 - c.t, 3);
+		const mix = (a: number, b: number) => a + (b - a) * k;
+		this.controls.target.lerpVectors(c.from.t, c.to.t, k);
+		this.controls.spherical.set(mix(c.from.r, c.to.r), mix(c.from.ph, c.to.ph), mix(c.from.th, c.to.th));
+		if (c.t >= 1) this.#cam = null;
+	}
+	/** Look from a standard side. */
+	setView(side: 'front' | 'back' | 'left' | 'right' | 'top' | 'corner') {
+		const flat = Math.PI / 2;
+		const views = {
+			front: [0, flat], back: [Math.PI, flat], right: [flat, flat], left: [-flat, flat], top: [0, 0.0601], corner: [0.65, 1.05]
+		} as const;
+		this.#flyTo({ theta: views[side][0], phi: views[side][1] });
+	}
+	zoomBy(factor: number) {
+		const r = this.controls.spherical.radius * factor;
+		this.#flyTo({ radius: Math.max(this.controls.minDistance, Math.min(this.controls.maxDistance, r)) });
+	}
 
 	// ---- spec plate ---------------------------------------------------------
 	#updateSpecPlate() {
-		if (!docStore.selectedIds.length) {
-			this.specPlate = null;
-			return;
-		}
-		const roots = docStore.selectionRoots();
-		const meshes = docStore.selectionMeshes(true);
-		let tris = 0,
-			any = false;
-		const box = new THREE.Box3();
-		for (const n of roots) {
+		const sizes: Record<string, Vec3> = {};
+		let tris = 0;
+		for (const n of docStore.selectionRoots().slice(0, 300)) {
 			const o = this.threeObjects.get(n.id);
-			if (o) {
-				o.updateWorldMatrix(true, true);
-				tris += countTris(o);
-				box.expandByObject(o);
-				any = true;
-			}
+			if (!o) continue;
+			o.updateWorldMatrix(true, true);
+			tris += countTris(o);
+			const d = this.dimensionsOf(n);
+			if (d) sizes[n.id] = { x: d.x, y: d.y, z: d.z };
 		}
-		if (!any) {
-			this.specPlate = null;
-			return;
-		}
-		const size = box.getSize(new THREE.Vector3());
-		const single = docStore.selectedIds.length === 1 ? docStore.node(docStore.selectedIds[0]) : null;
-		// Measured along the object's own axes for a single selection: the world
-		// box grows when you rotate something, which makes it look like the
-		// object changed size when it didn't. A multi-selection has no shared
-		// set of axes, so there the world box genuinely is the extent.
-		const own = single ? this.dimensionsOf(single) : null;
-		this.selectionDims = own ? { x: own.x, y: own.y, z: own.z } : null;
-		const rows: [string, string][] = [];
-		if (single) {
-			const typeLabel = isGroup(single)
-				? 'group'
-				: isPrimitive(single)
-					? GEO_DEFS[single.type].label
-					: isAuthoredMesh(single)
-						? 'mesh'
-						: 'model';
-			rows.push(['type', typeLabel]);
-			if (isGroup(single) || isImported(single)) rows.push(['meshes', String(meshes.length)]);
-		} else {
-			rows.push(['selected', `${docStore.selectedIds.length} objects`]);
-			rows.push(['meshes', String(meshes.length)]);
-		}
-		rows.push(['tris', String(tris)]);
-		const shown = own ?? size;
-		rows.push(['size', `${shown.x.toFixed(2)} × ${shown.y.toFixed(2)} × ${shown.z.toFixed(2)}`]);
-		if (single) {
-			const p = single.transform.position;
-			rows.push(['pos', `${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}`]);
-		}
-		this.specPlate = { title: single ? single.name : `${docStore.selectedIds.length} selected`, rows };
+		this.selectionSizes = sizes;
+		this.selectionTris = tris;
 	}
 
 	// ---- CRUD ---------------------------------------------------------------
 	addPrimitive(type: PrimitiveType) {
 		if (editorStore.isolatedId) {
-			editorStore.toast('Exit isolation (Esc) to add shapes');
+			editorStore.toast('Press Esc to finish editing points first');
 			return;
 		}
 		docStore.mark(null);
@@ -1797,11 +2006,10 @@ export class SceneEngine {
 		const parentId = soleSelected && isGroup(soleSelected) ? soleSelected.id : null;
 		const materialId = docStore.newId('m');
 		docStore.doc.materials[materialId] = defaultMaterial(randomPaletteColor());
-		const siblingCount = docStore.children(parentId).length;
 		const node: PrimitiveNode = {
 			id: docStore.newId(),
 			parentId,
-			name: GEO_DEFS[type].label,
+			name: docStore.nextName(GEO_DEFS[type].label),
 			kind: 'primitive',
 			type,
 			visible: true,
@@ -1809,11 +2017,7 @@ export class SceneEngine {
 			dataLink: null,
 			transform: {
 				...defaultTransform(),
-				position: {
-					x: (siblingCount % 4) * 1.4 - 2,
-					y: defaultGroundY(type),
-					z: Math.floor(siblingCount / 4) * 1.4
-				}
+				position: { x: 0, y: defaultGroundY(type), z: 0 }
 			},
 			geometry: { ...GEO_DEFS[type].defaults },
 			materialId,
@@ -1825,20 +2029,44 @@ export class SceneEngine {
 		// to already resolve in threeObjects if "Orbit around selection" is on,
 		// not next-frame (see the same note on duplicateSelection()).
 		this.syncScene();
+		// The store's own copy: the one pushed above is no longer what's live.
+		this.#settle(docStore.node(node.id)!);
 		this.setSelection([node.id]);
-		editorStore.toast('Added ' + node.name);
+	}
+
+	/** Put a new object where the view is looking, on the ground, stepping
+	 *  sideways until it isn't inside something. */
+	#settle(node: SceneNode) {
+		const b = this.worldBoxOf(node);
+		if (!b || b.isEmpty()) return;
+		const others = this.#snapTargets([node], []);
+		const look = this.controls.target;
+		const goal = new THREE.Vector3(Math.round(look.x * 2) / 2, 0, Math.round(look.z * 2) / 2);
+		const c = b.getCenter(new THREE.Vector3());
+		b.translate(new THREE.Vector3(goal.x - c.x, -b.min.y, goal.z - c.z));
+		const width = b.max.x - b.min.x;
+		for (let i = 0; i < 60; i++) {
+			const hit = others.find(
+				(t) => t.min.x < b.max.x && t.max.x > b.min.x && t.min.y < b.max.y && t.max.y > b.min.y && t.min.z < b.max.z && t.max.z > b.min.z
+			);
+			if (!hit) break;
+			b.translate(new THREE.Vector3(hit.max.x - b.min.x + Math.max(0.2, width * 0.2), 0, 0));
+		}
+		const now = this.worldBoxOf(node)!;
+		for (const a of ['x', 'y', 'z'] as Axis[]) this.nudgeWorld(node, a, b.min[a] - now.min[a]);
+		this.syncScene();
 	}
 
 	addGroup() {
 		if (editorStore.isolatedId) {
-			editorStore.toast('Exit isolation (Esc) to add a group');
+			editorStore.toast('Press Esc to finish editing points first');
 			return;
 		}
 		docStore.mark(null);
 		const node: GroupNode = {
 			id: docStore.newId(),
 			parentId: null,
-			name: 'Group',
+			name: docStore.nextName('Group'),
 			kind: 'group',
 			visible: true,
 			locked: false,
@@ -1863,7 +2091,7 @@ export class SceneEngine {
 		meta: { name: string; format: Asset['format']; source: AssetSource; stats: { meshes: number; triangles: number } }
 	) {
 		if (editorStore.isolatedId) {
-			editorStore.toast('Exit isolation (Esc) to add a model');
+			editorStore.toast('Press Esc to finish editing points first');
 			return;
 		}
 		docStore.mark(null);
@@ -1881,7 +2109,6 @@ export class SceneEngine {
 		const sel = docStore.selectedIds;
 		const soleSelected = sel.length === 1 ? docStore.node(sel[0]) : undefined;
 		const parentId = soleSelected && isGroup(soleSelected) ? soleSelected.id : null;
-		const siblingCount = docStore.children(parentId).length;
 
 		const node: ImportedNode = {
 			id: docStore.newId(),
@@ -1895,9 +2122,9 @@ export class SceneEngine {
 			dataLink: null,
 			transform: {
 				position: {
-					x: round3((siblingCount % 4) * 1.4 - 2),
+					x: 0,
 					y: round3(groundedY),
-					z: round3(Math.floor(siblingCount / 4) * 1.4)
+					z: 0
 				},
 				rotation: { x: 0, y: 0, z: 0 },
 				scale
@@ -1909,6 +2136,7 @@ export class SceneEngine {
 		};
 		docStore.doc.nodes.push(node);
 		this.syncScene();
+		this.#settle(docStore.node(node.id)!);
 		this.setSelection([node.id]);
 		editorStore.toast('Added ' + meta.name);
 	}
@@ -1928,7 +2156,7 @@ export class SceneEngine {
 		meta: { name: string; format: Asset['format']; source: AssetSource; stats: { meshes: number; triangles: number } }
 	) {
 		if (editorStore.isolatedId) {
-			editorStore.toast('Exit isolation (Esc) to add a model');
+			editorStore.toast('Press Esc to finish editing points first');
 			return;
 		}
 		docStore.mark(null);
@@ -2111,29 +2339,242 @@ export class SceneEngine {
 		return isFinite(s.x) && s.x > 0.01 ? s.x : 0.5;
 	}
 
+	/**
+	 * Copy the selection. The first copy lands beside the original. Move it
+	 * where you want it and copy again, and the next one takes the same step,
+	 * so a fence or a staircase is one placement and a few key presses.
+	 */
 	duplicateSelection(linked = false) {
 		if (editorStore.isolatedId) {
-			editorStore.toast('Exit isolation (Esc) to duplicate');
+			editorStore.toast('Go back to the scene (Esc) to copy');
 			return;
 		}
-		if (!docStore.selectedIds.length) return;
+		// Roots only. Copying a group *and* something inside it would clone that
+		// child twice: once with its parent, once on its own.
+		const roots = docStore.selectionRoots();
+		if (!roots.length) return;
+		const last = this.#lastCopy;
+		const again =
+			!!last && last.to.length === roots.length && last.to.every((id) => roots.some((r) => r.id === id)) &&
+			last.from.every((id) => docStore.node(id));
+		const from = again ? last!.to : roots.map((n) => n.id);
+		const link = linked ? { ...editorStore.linkDefaults } : null;
 		docStore.mark(null);
-		const snap = editorStore.snapEnabled ? editorStore.snapStep : 0;
-		// Roots only. Duplicating a group *and* something inside it would clone
-		// that child twice — once via its parent's subtree, once on its own —
-		// which is easy to hit now that "select group contents" exists.
-		const newIds = docStore
-			.selectionRoots()
-			.map((n) => docStore.duplicate(n.id, (nid) => this.widthOf(nid), snap, linked))
-			.filter((id): id is string => !!id);
+		const to: string[] = [];
+		from.forEach((id, i) => {
+			const node = docStore.node(id)!;
+			// Repeating a linked copy keeps making linked copies.
+			const nid = docStore.duplicate(id, link ?? (again ? last!.link : null));
+			if (!nid) return;
+			const copy = docStore.node(nid)!;
+			if (again) this.#repeatStep(docStore.node(last!.from[i])!, node, copy);
+			else {
+				const w = Math.max(0.1, this.widthOf(id));
+				const step = editorStore.snapEnabled ? Math.max(editorStore.snapStep, Math.ceil(w / editorStore.snapStep) * editorStore.snapStep) : w * 1.15;
+				copy.transform.position.x = round3(node.transform.position.x + step);
+			}
+			to.push(nid);
+		});
+		this.#lastCopy = { from, to, link: link ?? (again ? last!.link : null) };
 		this.syncScene();
-		this.setSelection(newIds);
-		const n = newIds.length;
-		editorStore.toast(
-			linked
-				? `Linked ${n === 1 ? 'copy' : 'copies'} — shape and colour stay in sync; move each one freely`
-				: `Copied ${n === 1 ? '1 object' : n + ' objects'} — fully independent`
-		);
+		this.setSelection(to);
+		const n = to.length;
+		if (again) editorStore.toast('Same step again');
+		else editorStore.toast(linked ? `Linked ${n === 1 ? 'copy' : 'copies'} made` : `${n === 1 ? 'Copy' : n + ' copies'} made`);
+	}
+
+	/** Put `c` as far past `b` as `b` is past `a`, turning included. */
+	#repeatStep(a: SceneNode, b: SceneNode, c: SceneNode) {
+		const mat = (n: SceneNode) => {
+			const t = n.transform;
+			return new THREE.Matrix4().compose(
+				new THREE.Vector3(t.position.x, t.position.y, t.position.z), eulerQuat(t.rotation), new THREE.Vector3(1, 1, 1)
+			);
+		};
+		const step = mat(b).multiply(mat(a).invert());
+		const p = new THREE.Vector3(), q = new THREE.Quaternion();
+		step.multiply(mat(b)).decompose(p, q, new THREE.Vector3());
+		c.transform.position = { x: round3(p.x), y: round3(p.y), z: round3(p.z) };
+		c.transform.rotation = quatDegrees(q);
+	}
+
+	/** Copies in a line: `gap` is the clear space between them. */
+	repeatInLine(count: number, axis: Axis, gap: number, linked: boolean) {
+		const roots = this.#editableRoots();
+		if (!roots.length || count < 2) return;
+		const box = new THREE.Box3();
+		for (const n of roots) {
+			const b = this.worldBoxOf(n);
+			if (b && !b.isEmpty()) box.union(b);
+		}
+		if (box.isEmpty()) return;
+		const size = box.max[axis] - box.min[axis];
+		const step = (size + Math.abs(gap)) * (gap < 0 ? -1 : 1);
+		this.#repeat(roots, count, linked, (copy, i) => this.nudgeWorld(copy, axis, step * i));
+	}
+
+	/** Copies around a circle through the original, turned to face the middle. */
+	repeatInCircle(count: number, radius: number, linked: boolean) {
+		const roots = this.#editableRoots();
+		if (!roots.length || count < 2) return;
+		this.#repeat(roots, count, linked, (copy, i) => {
+			const obj = this.threeObjects.get(copy.id);
+			if (!obj) return;
+			const a = (i / count) * Math.PI * 2;
+			const dq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a);
+			const parent = obj.parent ?? this.sceneRoot;
+			const at = obj.getWorldPosition(new THREE.Vector3());
+			const middle = at.clone().sub(new THREE.Vector3(0, 0, radius));
+			const local = parent.worldToLocal(at.sub(middle).applyQuaternion(dq).add(middle));
+			const pq = parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+			copy.transform.position = { x: round3(local.x), y: round3(local.y), z: round3(local.z) };
+			copy.transform.rotation = quatDegrees(pq.multiply(dq).multiply(obj.getWorldQuaternion(new THREE.Quaternion())));
+		});
+	}
+
+	#repeat(roots: SceneNode[], count: number, linked: boolean, place: (copy: SceneNode, i: number) => void) {
+		docStore.mark(null);
+		const link = linked ? { ...editorStore.linkDefaults } : null;
+		const all = roots.map((n) => n.id);
+		for (const root of roots) {
+			const made: string[] = [];
+			for (let i = 1; i < count; i++) {
+				const id = docStore.duplicate(root.id, link);
+				if (id) made.push(id);
+			}
+			this.syncScene();
+			made.forEach((id, i) => {
+				const n = docStore.node(id)!;
+				place(n, i + 1);
+			});
+			all.push(...made);
+		}
+		this.syncScene();
+		this.setSelection(all);
+	}
+
+	/** Shapes that look the same reflected along an axis don't need a negative
+	 *  scale to be mirrored; turning them the other way is enough. */
+	#symmetric(n: SceneNode, axis: Axis): boolean {
+		if (!isPrimitive(n)) return false;
+		switch (n.type) {
+			case 'box': case 'sphere': case 'capsule': case 'octa': case 'plane': case 'circle': case 'ring': case 'torus':
+				return true;
+			case 'cylinder':
+				return axis !== 'y' || n.geometry.radiusTop === n.geometry.radiusBottom;
+			case 'cone': case 'lathe':
+				return axis !== 'y';
+			default:
+				return false;
+		}
+	}
+
+	/** Reflect a node in its parent's space across the plane `axis = at`. */
+	#reflect(n: SceneNode, axis: Axis, at: number) {
+		const t = n.transform;
+		t.position[axis] = round3(2 * at - t.position[axis]);
+		const q = eulerQuat(t.rotation);
+		q.set(axis === 'x' ? q.x : -q.x, axis === 'y' ? q.y : -q.y, axis === 'z' ? q.z : -q.z, q.w);
+		t.rotation = quatDegrees(q);
+		if (this.#symmetric(n, axis)) {
+			const flip = { x: 1, y: 1, z: 1, ...(n.linkFlip ?? {}) };
+			flip[axis] *= -1;
+			n.linkFlip = flip;
+		} else t.scale[axis] = round3(-t.scale[axis]);
+	}
+
+	/**
+	 * The table-leg move. With a top and one leg selected, puts a copy of the
+	 * leg on every matching side of the top. The copies stay linked, position
+	 * included, so pulling one leg in pulls all of them in.
+	 */
+	copyAcross(axes: Axis[]) {
+		const roots = docStore.selectionRoots();
+		const sized = roots
+			.map((n) => ({ n, b: this.worldBoxOf(n) }))
+			.filter((x): x is { n: SceneNode; b: THREE.Box3 } => !!x.b && !x.b.isEmpty());
+		if (sized.length < 2) {
+			editorStore.toast('Select the piece to copy and the bigger thing it belongs to');
+			return;
+		}
+		const area = (b: THREE.Box3) => (b.max.x - b.min.x) * (b.max.z - b.min.z);
+		sized.sort((a, b) => area(b.b) - area(a.b));
+		const base = sized[0];
+		const mid = base.b.getCenter(new THREE.Vector3());
+		docStore.mark(null);
+		const made: string[] = [];
+		for (const { n, b } of sized.slice(1)) {
+			const obj = this.threeObjects.get(n.id)!;
+			const c = b.getCenter(new THREE.Vector3());
+			const localMid = (obj.parent ?? this.sceneRoot).worldToLocal(mid.clone());
+			// A piece already on the centre line has nothing to mirror there.
+			const use = axes.filter((a) => Math.abs(c[a] - mid[a]) > 0.01);
+			if (!use.length) continue;
+			const link: LinkParts = { ...editorStore.linkDefaults, shape: true, size: true, rotation: true, position: true };
+			if (n.dataLink) docStore.setLinkParts(n, { ...docStore.linkPartsOf(n), position: true });
+			for (let mask = 1; mask < 1 << use.length; mask++) {
+				const id = docStore.duplicate(n.id, link);
+				if (!id) continue;
+				const copy = docStore.node(id)!;
+				use.forEach((a, i) => {
+					if (mask & (1 << i)) this.#reflect(copy, a, localMid[a]);
+				});
+				made.push(id);
+			}
+		}
+		if (!made.length) {
+			docStore.undo();
+			editorStore.toast('That piece is already in the middle');
+			return;
+		}
+		this.syncScene();
+		this.setSelection([sized[1].n.id]);
+		editorStore.gizmoMode = 'translate';
+		editorStore.toast(`${made.length} linked ${made.length === 1 ? 'copy' : 'copies'} placed. Edit one and they all change`);
+	}
+
+	#clipboard: string[] = [];
+	copyToClipboard() {
+		this.#clipboard = docStore.selectionRoots().map((n) => n.id);
+		if (this.#clipboard.length) editorStore.toast('Copied');
+	}
+	paste() {
+		const ids = this.#clipboard.filter((id) => docStore.node(id));
+		if (!ids.length) {
+			editorStore.toast('Nothing to paste');
+			return;
+		}
+		docStore.mark(null);
+		const to = ids.map((id) => docStore.duplicate(id)).filter((id): id is string => !!id);
+		for (const id of to) {
+			const p = docStore.node(id)!.transform.position;
+			p.x = round3(p.x + 0.25);
+			p.z = round3(p.z + 0.25);
+		}
+		this.syncScene();
+		this.setSelection(to);
+	}
+
+	setVisible(ids: string[], visible: boolean) {
+		if (!ids.length) return;
+		docStore.mark(null);
+		for (const id of ids) {
+			const n = docStore.node(id);
+			if (n) n.visible = visible;
+		}
+		this.requestSync();
+	}
+	showAll() {
+		this.setVisible(docStore.doc.nodes.filter((n) => !n.visible).map((n) => n.id), true);
+	}
+	toggleLock() {
+		const nodes = docStore.selectionRoots();
+		if (!nodes.length) return;
+		docStore.mark(null);
+		const lock = !nodes.every((n) => n.locked);
+		for (const n of nodes) n.locked = lock;
+		this.requestSync();
+		editorStore.toast(lock ? 'Locked' : 'Unlocked');
 	}
 
 	groupSelection() {
@@ -2162,7 +2603,7 @@ export class SceneEngine {
 		const groupNode: GroupNode = {
 			id: docStore.newId(),
 			parentId: soleParent,
-			name: 'Group',
+			name: docStore.nextName('Group'),
 			kind: 'group',
 			visible: true,
 			locked: false,
@@ -2412,19 +2853,76 @@ export class SceneEngine {
 	 * Sign is preserved so a mirrored object stays mirrored, and a zero-extent
 	 * axis (a plane has no thickness) is left alone rather than dividing by it.
 	 */
-	setDimension(node: SceneNode, axis: Axis, value: number) {
-		const local = this.localSizeOf(node);
-		if (!local || !Number.isFinite(value) || value <= 0) return;
-		const base = local[axis];
-		if (base <= 1e-6) {
-			editorStore.toast(`${node.name} has no measurable size on ${axis.toUpperCase()}`);
+	setDimension(nodes: SceneNode[], axis: Axis, value: number) {
+		if (!Number.isFinite(value) || value <= 0) return;
+		const sized = nodes.filter((n) => !docStore.isLocked(n.id) && (this.dimensionsOf(n)?.[axis] ?? 0) > 1e-6);
+		if (!sized.length) {
+			editorStore.toast(nodes.some((n) => docStore.isLocked(n.id)) ? 'Locked' : 'Flat on that side, so there is nothing to stretch');
 			return;
 		}
-		docStore.mark(`dim:${node.id}:${axis}`);
-		const sign = node.transform.scale[axis] < 0 ? -1 : 1;
-		node.transform.scale[axis] = round3((value / base) * sign);
-		this.syncLinked(node);
-		this.requestSync();
+		docStore.mark(`dim:${axis}`);
+		this.transform(sized, () => {
+			for (const n of sized) this.#stretch(n, axis, value / this.dimensionsOf(n)![axis]);
+		});
+	}
+
+	/**
+	 * Multiply one axis' size by `k`, keeping the side picked in "Grow from"
+	 * where it is. With the lock on, all three sides keep their proportions.
+	 */
+	#stretch(node: SceneNode, axis: Axis, k: number, alone = false) {
+		if (!Number.isFinite(k) || k <= 0) return;
+		const obj = this.threeObjects.get(node.id);
+		if (!obj) return;
+		const box = localBounds(obj);
+		if (box.isEmpty()) return;
+		const c = box.getCenter(new THREE.Vector3());
+		const h = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+		const t = node.transform;
+		const s0 = { ...t.scale };
+		const axes: Axis[] = editorStore.keepRatio && !alone ? ['x', 'y', 'z'] : [axis];
+		const shift = new THREE.Vector3();
+		for (const a of axes) {
+			t.scale[a] = round3(s0[a] * k);
+			const from = editorStore.growFrom[a] * (s0[a] < 0 ? -1 : 1);
+			shift[a] = (c[a] + h[a] * from) * (s0[a] - t.scale[a]);
+		}
+		shift.applyQuaternion(eulerQuat(t.rotation));
+		t.position = {
+			x: round3(t.position.x + shift.x),
+			y: round3(t.position.y + shift.y),
+			z: round3(t.position.z + shift.z)
+		};
+	}
+
+	/** Type a position, turn or raw scale. Linked copies follow. */
+	setTransform(nodes: SceneNode[], key: 'position' | 'rotation' | 'scale', axis: Axis, v: number) {
+		if (!Number.isFinite(v)) return;
+		docStore.mark(`${key}:${axis}`);
+		this.transform(nodes, () => {
+			for (const n of nodes) {
+				if (key === 'scale' && !v) continue;
+				if (key === 'rotation') this.#turnInPlace(n, () => (n.transform.rotation[axis] = v));
+				else n.transform[key][axis] = v;
+			}
+		}, key !== 'position');
+	}
+
+	/** Turn something about its own middle, whatever point its file or outline
+	 *  happens to call the origin. Same as dragging the ring. */
+	#turnInPlace(n: SceneNode, edit: () => void) {
+		const obj = this.threeObjects.get(n.id);
+		const box = obj ? localBounds(obj) : null;
+		const q0 = eulerQuat(n.transform.rotation);
+		edit();
+		if (!box || box.isEmpty()) return;
+		const s = n.transform.scale;
+		const c = box.getCenter(new THREE.Vector3());
+		c.set(c.x * s.x, c.y * s.y, c.z * s.z);
+		if (c.lengthSq() < 1e-8) return;
+		const d = c.clone().applyQuaternion(q0).sub(c.applyQuaternion(eulerQuat(n.transform.rotation)));
+		const p = n.transform.position;
+		n.transform.position = { x: round3(p.x + d.x), y: round3(p.y + d.y), z: round3(p.z + d.z) };
 	}
 
 	/**
@@ -2446,13 +2944,15 @@ export class SceneEngine {
 		let marked = false;
 		for (const node of targets) {
 			const s = node.transform.scale;
-			if (near1(s.x) && near1(s.y) && near1(s.z)) continue;
+			if (near1(Math.abs(s.x)) && near1(Math.abs(s.y)) && near1(Math.abs(s.z))) continue;
 			if (!isPrimitive(node)) {
 				skipped.push(`${node.name} is ${isGroup(node) ? 'a group' : 'not parametric'}`);
 				continue;
 			}
 			const geo = copyOf(node.geometry);
-			const fail = absorbScale(node.type, geo, s);
+			// Mirroring stays in the scale; only the size is folded in.
+			const mag = { x: Math.abs(s.x), y: Math.abs(s.y), z: Math.abs(s.z) };
+			const fail = absorbScale(node.type, geo, mag);
 			if (fail) {
 				skipped.push(`${node.name} ${ABSORB_REASON[fail]}`);
 				continue;
@@ -2462,7 +2962,16 @@ export class SceneEngine {
 			if (!marked) docStore.mark(null);
 			marked = true;
 			node.geometry = geo;
-			node.transform.scale = { x: 1, y: 1, z: 1 };
+			node.transform.scale = { x: s.x < 0 ? -1 : 1, y: s.y < 0 ? -1 : 1, z: s.z < 0 ? -1 : 1 };
+			// Copies share the new, bigger shape, so take the same amount back
+			// out of their scale: nobody changes size on screen.
+			if (docStore.linkPartsOf(node).shape) {
+				for (const m of docStore.linkGroup(node.dataLink)) {
+					if (m.id === node.id) continue;
+					const ms = m.transform.scale;
+					m.transform.scale = { x: round3(ms.x / mag.x), y: round3(ms.y / mag.y), z: round3(ms.z / mag.z) };
+				}
+			}
 			this.propagateLinked(node);
 			applied++;
 		}
@@ -2506,25 +3015,16 @@ export class SceneEngine {
 		}
 		const targets = this.#sizeTargets();
 		if (!targets) return;
-		let marked = false;
+		docStore.mark(null);
 		let n = 0;
-		for (const node of targets) {
-			const local = this.localSizeOf(node);
-			if (!local) continue;
-			let touched = false;
-			for (const a of ['x', 'y', 'z'] as Axis[]) {
-				if (!axes[a] || local[a] <= 1e-6) continue;
-				if (!marked) docStore.mark(null);
-				marked = true;
-				const sign = node.transform.scale[a] < 0 ? -1 : 1;
-				node.transform.scale[a] = round3((clip[a] / local[a]) * sign);
-				touched = true;
-			}
-			if (touched) {
-				this.propagateLinked(node);
+		this.transform(targets, () => {
+			for (const node of targets) {
+				const d = this.dimensionsOf(node);
+				if (!d) continue;
+				for (const a of ['x', 'y', 'z'] as Axis[]) if (axes[a] && d[a] > 1e-6) this.#stretch(node, a, clip[a] / d[a], true);
 				n++;
 			}
-		}
+		});
 		this.requestSync();
 		editorStore.toast(n ? `Sized ${n} object${n === 1 ? '' : 's'} to match ${clip.from}` : 'Nothing resized');
 	}
@@ -2540,29 +3040,25 @@ export class SceneEngine {
 		if (!(step > 0)) return;
 		const targets = this.#sizeTargets();
 		if (!targets) return;
-		let marked = false;
+		docStore.mark(null);
 		let n = 0;
-		for (const node of targets) {
-			const local = this.localSizeOf(node);
-			if (!local) continue;
-			let touched = false;
-			for (const a of ['x', 'y', 'z'] as Axis[]) {
-				if (local[a] <= 1e-6) continue;
-				const current = local[a] * Math.abs(node.transform.scale[a]);
-				// Never round a real object down to nothing.
-				const target = Math.max(step, Math.round(current / step) * step);
-				if (near1(target / current)) continue;
-				if (!marked) docStore.mark(null);
-				marked = true;
-				const sign = node.transform.scale[a] < 0 ? -1 : 1;
-				node.transform.scale[a] = round3((target / local[a]) * sign);
-				touched = true;
+		this.transform(targets, () => {
+			for (const node of targets) {
+				const d = this.dimensionsOf(node);
+				if (!d) continue;
+				let touched = false;
+				for (const a of ['x', 'y', 'z'] as Axis[]) {
+					if (d[a] <= 1e-6) continue;
+					// Never round a real object down to nothing.
+					const goal = Math.max(step, Math.round(d[a] / step) * step);
+					if (near1(goal / d[a])) continue;
+					this.#stretch(node, a, goal / d[a], true);
+					touched = true;
+				}
+				if (touched) n++;
 			}
-			if (touched) {
-				this.propagateLinked(node);
-				n++;
-			}
-		}
+		});
+		if (!n) docStore.undo();
 		this.requestSync();
 		editorStore.toast(
 			n ? `Rounded ${n} object${n === 1 ? '' : 's'} to ${step}-unit steps` : `Already on ${step}-unit steps`
@@ -2616,35 +3112,78 @@ export class SceneEngine {
 				: mode === 'max'
 					? Math.max(...vals)
 					: vals.reduce((a, b) => a + b, 0) / vals.length;
-		items.forEach((x, i) => {
-			if (!docStore.isLocked(x.n.id)) this.nudgeWorld(x.n, axis, target - vals[i]);
-		});
-		this.requestSync();
-		editorStore.toast('Aligned ' + axis.toUpperCase());
+		this.transform(movable, () => {
+			items.forEach((x, i) => {
+				if (!docStore.isLocked(x.n.id)) this.nudgeWorld(x.n, axis, target - vals[i]);
+			});
+		}, false);
 	}
 
-	distributeSelection(axis: Axis) {
+	/** The clear space between neighbours along an axis, when it's the same
+	 *  all the way along. Null when it varies, or there's nothing to measure. */
+	spacingOf(axis: Axis): number | null {
+		const items = docStore.selectionRoots()
+			.map((n) => this.worldBoxOf(n))
+			.filter((b): b is THREE.Box3 => !!b && !b.isEmpty())
+			.sort((a, b) => a.min[axis] + a.max[axis] - b.min[axis] - b.max[axis]);
+		if (items.length < 2) return null;
+		const gaps = items.slice(1).map((b, i) => b.min[axis] - items[i].max[axis]);
+		return gaps.every((g) => Math.abs(g - gaps[0]) < 2e-3) ? round3(gaps[0]) : null;
+	}
+
+	/**
+	 * Same clear space between every neighbour, like Tidy up in a layout tool.
+	 * Give `gap` to set the space; leave it out to share what's already there
+	 * between the first and the last.
+	 */
+	distributeSelection(axis: Axis, gap?: number) {
 		const roots = docStore.selectionRoots();
-		if (roots.length < 3) {
-			editorStore.toast('Select three or more objects');
+		const items = roots
+			.map((n) => ({ n, b: this.worldBoxOf(n) }))
+			.filter((x): x is { n: SceneNode; b: THREE.Box3 } => !!x.b && !x.b.isEmpty())
+			.sort((a, b) => a.b.min[axis] + a.b.max[axis] - b.b.min[axis] - b.b.max[axis]);
+		if (items.length < (gap === undefined ? 3 : 2)) {
+			editorStore.toast(gap === undefined ? 'Select three or more objects to space out' : 'Select two or more objects');
 			return;
 		}
+		const size = (x: { b: THREE.Box3 }) => x.b.max[axis] - x.b.min[axis];
+		const span = items[items.length - 1].b.max[axis] - items[0].b.min[axis];
+		const room = gap ?? (span - items.reduce((sum, x) => sum + size(x), 0)) / (items.length - 1);
+		docStore.mark(gap === undefined ? null : 'gap:' + axis);
+		this.transform(items.map((x) => x.n), () => {
+			let at = items[0].b.min[axis];
+			for (const x of items) {
+				if (!docStore.isLocked(x.n.id)) this.nudgeWorld(x.n, axis, at - x.b.min[axis]);
+				at += size(x) + room;
+			}
+		}, false);
+	}
+
+	/** Let go: each object falls until it lands on whatever is under it, or
+	 *  the ground. */
+	dropDown() {
+		const roots = this.#editableRoots();
+		if (!roots.length) return;
+		if (editorStore.dropAxis !== 'y') return this.dropToGround();
+		const below = this.#snapTargets(roots, []);
 		docStore.mark(null);
-		const items = roots
-			.map((n) => {
+		let onto: string | undefined;
+		this.transform(roots, () => {
+			for (const n of roots) {
 				const b = this.worldBoxOf(n);
-				return b ? { n, v: (b.min[axis] + b.max[axis]) / 2 } : null;
-			})
-			.filter((x): x is { n: SceneNode; v: number } => !!x);
-		items.sort((a, b) => a.v - b.v);
-		const first = items[0].v,
-			last = items[items.length - 1].v;
-		const step = (last - first) / (items.length - 1);
-		items.forEach((it, i) => {
-			if (!docStore.isLocked(it.n.id)) this.nudgeWorld(it.n, axis, first + step * i - it.v);
-		});
-		this.requestSync();
-		editorStore.toast('Distributed along ' + axis.toUpperCase());
+				if (!b || b.isEmpty()) continue;
+				let floor = 0;
+				for (const t of below) {
+					const over = t.min.x < b.max.x - 1e-3 && t.max.x > b.min.x + 1e-3 && t.min.z < b.max.z - 1e-3 && t.max.z > b.min.z + 1e-3;
+					if (over && t.max.y <= b.min.y + 1e-3 && t.max.y > floor) {
+						floor = t.max.y;
+						onto = t.name;
+					}
+				}
+				this.nudgeWorld(n, 'y', floor - b.min.y);
+			}
+		}, false);
+		editorStore.toast(onto ? `Resting on ${onto}` : 'On the ground');
 	}
 
 	/** "Ground" is whichever axis Settings nominates as down — Y for a normal
@@ -2657,11 +3196,12 @@ export class SceneEngine {
 		}
 		const axis = editorStore.dropAxis;
 		docStore.mark(null);
-		roots.forEach((n) => {
-			const b = this.worldBoxOf(n);
-			if (b) this.nudgeWorld(n, axis, -b.min[axis]);
-		});
-		this.requestSync();
+		this.transform(roots, () => {
+			roots.forEach((n) => {
+				const b = this.worldBoxOf(n);
+				if (b) this.nudgeWorld(n, axis, -b.min[axis]);
+			});
+		}, false);
 		editorStore.toast(`Dropped to ${axis.toUpperCase()} = 0`);
 	}
 
@@ -2685,12 +3225,13 @@ export class SceneEngine {
 		const roots = this.#editableRoots();
 		if (!roots.length) return;
 		docStore.mark(null);
-		roots.forEach((n) => {
-			if (kind === 'rotation') n.transform.rotation = { x: 0, y: 0, z: 0 };
-			else if (kind === 'scale') n.transform.scale = { x: 1, y: 1, z: 1 };
-			else n.transform.position = { x: 0, y: 0, z: 0 };
-		});
-		this.requestSync();
+		this.transform(roots, () => {
+			roots.forEach((n) => {
+				if (kind === 'rotation') this.#turnInPlace(n, () => (n.transform.rotation = { x: 0, y: 0, z: 0 }));
+				else if (kind === 'scale') n.transform.scale = { x: 1, y: 1, z: 1 };
+				else n.transform.position = { x: 0, y: 0, z: 0 };
+			});
+		}, kind !== 'position');
 	}
 
 	/**
@@ -2791,7 +3332,7 @@ export class SceneEngine {
 		docStore.doc.materials[id] = copyOf(current);
 		node.materialId = id;
 		this.requestSync();
-		editorStore.toast('Make unique — this object keeps its colour');
+		editorStore.toast('Now it has its own surface');
 	}
 
 	/**
@@ -2874,10 +3415,9 @@ export class SceneEngine {
 		}
 		const step = editorStore.snapEnabled ? editorStore.snapStep : 0.1;
 		docStore.mark('nudge:' + axis);
-		roots.forEach((n) => {
-			n.transform.position[axis] = round3(n.transform.position[axis] + sign * step);
-		});
-		this.requestSync();
+		this.transform(roots, () => {
+			roots.forEach((n) => this.nudgeWorld(n, axis, sign * step));
+		}, false);
 	}
 
 	// ---- WASD camera --------------------------------------------------------
@@ -2914,134 +3454,175 @@ export class SceneEngine {
 		this.helpersGroup.add(gizmoGroup);
 		this.#gizmoGroup = gizmoGroup;
 
-		// translate — arrows both ways on every axis, plus three plane handles
+		// Move: one arrow per axis, always on the side facing you (the whole
+		// part is mirrored per axis in #updateGizmoTransform), plus three
+		// squares for moving on two axes at once.
 		const tG = new THREE.Group();
 		AXIS_INFO.forEach((a) => {
-			[1, -1].forEach((sign) => {
-				const arm = new THREE.Group();
-				const mat = gzMat(a.color);
-				const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.74, 8), mat);
-				shaft.position.y = 0.41;
-				shaft.renderOrder = 999;
-				const tip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.17, 12), mat);
-				tip.position.y = 0.88;
-				tip.renderOrder = 999;
-				const pick = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.84, 6), gzPick());
-				pick.position.y = 0.55;
-				pick.userData.gizmoDir = a.dir;
-				arm.add(shaft, tip, pick);
-				arm.rotation.set(a.rot[0], a.rot[1], a.rot[2]);
-				if (sign < 0) arm.scale.y = -1;
-				tG.add(arm);
-				this.#gizmoHandles.translate.push(pick);
-			});
+			const arm = new THREE.Group();
+			const mat = gzMat(a.color);
+			const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.78, 8), mat);
+			shaft.position.y = 0.45;
+			shaft.renderOrder = 999;
+			const tip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.17, 16), mat);
+			tip.position.y = 0.92;
+			tip.renderOrder = 999;
+			const pick = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.94, 6), gzPick());
+			pick.position.y = 0.58;
+			pick.userData = { moveAxes: [a.axis], paint: mat };
+			arm.add(shaft, tip, pick);
+			arm.rotation.set(a.rot[0], a.rot[1], a.rot[2]);
+			tG.add(arm);
+			this.#gizmoHandles.translate.push(pick);
 		});
 		PLANE_INFO.forEach((p) => {
-			const quad = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), gzMat(p.color, 0.32));
+			const mat = gzMat(p.color, 0.38);
+			const quad = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), mat);
 			quad.position.set(p.pos[0], p.pos[1], p.pos[2]);
 			quad.rotation.set(p.rot[0], p.rot[1], p.rot[2]);
 			quad.renderOrder = 999;
-			quad.userData.gizmoPlane = p.normal;
+			quad.userData = { moveAxes: p.name === 'xy' ? ['x', 'y'] : p.name === 'yz' ? ['y', 'z'] : ['x', 'z'], paint: mat };
 			tG.add(quad);
 			this.#gizmoHandles.translate.push(quad);
 		});
 
-		// rotate — one ring per axis
 		const rG = new THREE.Group();
 		AXIS_INFO.forEach((a) => {
-			const ring = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.012, 8, 56), gzMat(a.color));
+			const mat = gzMat(a.color);
+			const ring = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.011, 8, 72), mat);
 			ring.rotation.set(a.ring[0], a.ring[1], a.ring[2]);
 			ring.renderOrder = 999;
-			const pick = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.06, 6, 32), gzPick());
+			const pick = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.065, 6, 40), gzPick());
 			pick.rotation.set(a.ring[0], a.ring[1], a.ring[2]);
-			pick.userData.gizmoRotAxis = a.dir;
+			pick.userData = { rotAxis: a.dir, paint: mat };
 			rG.add(ring, pick);
 			this.#gizmoHandles.rotate.push(pick);
 		});
 
-		// scale — knobs per axis plus a uniform cube at the centre
+		// Resize: a knob on each face and each corner of the object's own box.
+		// They're placed every frame, so the handle you see is on the side it
+		// moves, and the opposite side is the one that stays put.
 		const sG = new THREE.Group();
+		const knobGeo = new THREE.BoxGeometry(0.1, 0.1, 0.1);
 		AXIS_INFO.forEach((a) => {
-			const arm = new THREE.Group();
-			const mat = gzMat(a.color);
-			const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.74, 8), mat);
-			shaft.position.y = 0.4;
-			shaft.renderOrder = 999;
-			const knob = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.11), mat);
-			knob.position.y = 0.84;
-			knob.renderOrder = 999;
-			const pick = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.84, 6), gzPick());
-			pick.position.y = 0.55;
-			pick.userData.gizmoScaleAxis = a.axis;
-			arm.add(shaft, knob, pick);
-			arm.rotation.set(a.rot[0], a.rot[1], a.rot[2]);
-			sG.add(arm);
-			this.#gizmoHandles.scale.push(pick);
+			for (const s of [1, -1]) {
+				const mat = gzMat(a.color, 1);
+				const knob = new THREE.Mesh(knobGeo, mat);
+				knob.renderOrder = 999;
+				const pick = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), gzPick());
+				const sides = { x: 0, y: 0, z: 0 };
+				sides[a.axis] = s;
+				pick.userData = { sides, resizeAxis: a.axis, paint: mat };
+				knob.add(pick);
+				sG.add(knob);
+				this.#gizmoHandles.scale.push(pick);
+			}
 		});
-		const uni = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), gzMat(0xe2a35f));
-		uni.renderOrder = 999;
-		uni.userData.gizmoScaleAxis = 'uniform';
-		sG.add(uni);
-		this.#gizmoHandles.scale.push(uni);
+		const cornerGeo = new THREE.SphereGeometry(0.05, 14, 10);
+		for (let i = 0; i < 8; i++) {
+			const mat = gzMat(0xf3e3c8, 1);
+			const knob = new THREE.Mesh(cornerGeo, mat);
+			knob.renderOrder = 999;
+			const pick = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 6), gzPick());
+			pick.userData = { sides: { x: i & 1 ? 1 : -1, y: i & 2 ? 1 : -1, z: i & 4 ? 1 : -1 }, resizeAxis: null, paint: mat };
+			knob.add(pick);
+			sG.add(knob);
+			this.#gizmoHandles.scale.push(pick);
+		}
 
 		this.#gizmoParts = { translate: tG, rotate: rG, scale: sG };
 		gizmoGroup.add(tG, rG, sG);
 	}
 
+	/** The tool in force right now: holding the corner-snap key borrows it. */
+	#activeTool(): GizmoMode {
+		return this.pointsHeld ? 'points' : editorStore.gizmoMode;
+	}
+
 	#updateGizmoTransform() {
 		const gizmoGroup = this.#gizmoGroup;
 		if (!gizmoGroup) return;
-		if (editorStore.isolatedId || !docStore.selectedIds.length) {
+		const mode = this.#activeTool();
+		const roots = editorStore.isolatedId ? [] : this.#editableRoots();
+		const frame = roots.length ? this.#resizeFrame(roots) : null;
+		if (!frame) {
 			gizmoGroup.visible = false;
+			if (!this.#drag) this.#guides.points([]);
 			return;
 		}
-		const roots = this.#editableRoots();
-		if (!roots.length) {
+		if (mode === 'points') {
 			gizmoGroup.visible = false;
+			if (!this.#drag) {
+				this.#ownPoints = roots.flatMap((n) => this.#pointsOf(n));
+				const hot = this.#hoverPoint >= 0 ? this.#ownPoints[this.#hoverPoint] : null;
+				this.#guides.points(this.#ownPoints, hot ? [hot] : []);
+			}
 			return;
 		}
-		const pivot = this.#selectionPivot(roots);
-		if (!isFinite(pivot.x)) {
-			gizmoGroup.visible = false;
-			return;
-		}
+		if (!this.#drag) this.#guides.points([]);
+
+		const pivot = frame.centre;
 		gizmoGroup.position.copy(pivot);
 		gizmoGroup.visible = true;
-		const mode = editorStore.gizmoMode;
-		this.#gizmoParts.translate.visible = mode === 'translate';
-		this.#gizmoParts.rotate.visible = mode === 'rotate';
-		this.#gizmoParts.scale.visible = mode === 'scale';
-		// Scale always resizes an object along its own local axes, so once an
-		// object is rotated a world-aligned scale gizmo points a different way
-		// than what dragging it actually does. For a single selection, orient
-		// the scale handles to match the object's rotation so the handle you
-		// drag is the axis it scales. (Left world-aligned for multi-select,
-		// where there's no one rotation to match.)
-		const singleObj = roots.length === 1 ? this.threeObjects.get(roots[0].id) : null;
-		if (singleObj) {
-			singleObj.updateWorldMatrix(true, false);
-			this.#gizmoParts.scale.quaternion.copy(singleObj.getWorldQuaternion(new THREE.Quaternion()));
-		} else {
-			this.#gizmoParts.scale.quaternion.identity();
+		const k = Math.max(0.05, this.camera.position.distanceTo(pivot) * 0.15);
+		gizmoGroup.scale.setScalar(k);
+		const { translate, rotate, scale } = this.#gizmoParts;
+		translate.visible = mode === 'translate';
+		rotate.visible = mode === 'rotate';
+		scale.visible = mode === 'scale';
+		if (translate.visible && !this.#drag) {
+			const to = this.camera.position.clone().sub(pivot);
+			translate.scale.set(to.x < 0 ? -1 : 1, to.y < 0 ? -1 : 1, to.z < 0 ? -1 : 1);
 		}
-		gizmoGroup.scale.setScalar(Math.max(0.35, this.camera.position.distanceTo(pivot) * 0.15));
+		if (scale.visible) {
+			for (const pick of this.#gizmoHandles.scale) {
+				const knob = pick.parent!;
+				const s = pick.userData.sides as Vec3;
+				const axis = pick.userData.resizeAxis as Axis | null;
+				// Flat shapes have nothing to stretch on their thin side.
+				knob.visible = axis ? frame.size[axis] > 1e-4 : Math.min(frame.size.x, frame.size.y) > 1e-4 || frame.size.z > 1e-4;
+				knob.position.copy(frame.at(s)).sub(pivot).divideScalar(k);
+				knob.quaternion.copy(frame.quat);
+			}
+		}
 	}
 
-	#selectionPivot(roots: SceneNode[]): THREE.Vector3 {
-		const box = new THREE.Box3();
-		let any = false;
-		for (const nd of roots) {
-			const o = this.threeObjects.get(nd.id);
-			if (!o) continue;
-			o.updateWorldMatrix(true, true);
-			const b = new THREE.Box3().setFromObject(o);
-			if (!isFinite(b.min.x)) continue;
-			if (!any) {
-				box.copy(b);
-				any = true;
-			} else box.union(b);
+	/**
+	 * The box the resize handles sit on. One object: its own box, turned the
+	 * way it's turned. Several: the box around them all, square to the world.
+	 */
+	#resizeFrame(roots: SceneNode[]) {
+		if (roots.length === 1) {
+			const obj = this.threeObjects.get(roots[0].id);
+			if (!obj) return null;
+			const box = localBounds(obj);
+			if (box.isEmpty()) {
+				// An empty group still needs somewhere to hold its move arrows.
+				const p = obj.getWorldPosition(new THREE.Vector3());
+				return { centre: p, quat: new THREE.Quaternion(), size: new THREE.Vector3(), box, at: () => p.clone() };
+			}
+			const c = box.getCenter(new THREE.Vector3());
+			const h = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+			// A copy: during a drag the object itself is what's changing.
+			const m = obj.matrixWorld.clone();
+			const at = (s: Vec3) => new THREE.Vector3(c.x + h.x * s.x, c.y + h.y * s.y, c.z + h.z * s.z).applyMatrix4(m);
+			const size = new THREE.Vector3(
+				at({ x: 1, y: 0, z: 0 }).distanceTo(at({ x: -1, y: 0, z: 0 })),
+				at({ x: 0, y: 1, z: 0 }).distanceTo(at({ x: 0, y: -1, z: 0 })),
+				at({ x: 0, y: 0, z: 1 }).distanceTo(at({ x: 0, y: 0, z: -1 }))
+			);
+			return { centre: c.clone().applyMatrix4(m), quat: obj.getWorldQuaternion(new THREE.Quaternion()), size, box, at };
 		}
-		return any ? box.getCenter(new THREE.Vector3()) : new THREE.Vector3(NaN, NaN, NaN);
+		const box = new THREE.Box3();
+		for (const n of roots) {
+			const b = this.worldBoxOf(n);
+			if (b && !b.isEmpty()) box.union(b);
+		}
+		if (box.isEmpty()) return null;
+		const c = box.getCenter(new THREE.Vector3());
+		const size = box.getSize(new THREE.Vector3());
+		const at = (s: Vec3) => new THREE.Vector3(c.x + (size.x / 2) * s.x, c.y + (size.y / 2) * s.y, c.z + (size.z / 2) * s.z);
+		return { centre: c, quat: new THREE.Quaternion(), size, box, at };
 	}
 
 	#pointerNDC(e: PointerEvent) {
@@ -3052,27 +3633,141 @@ export class SceneEngine {
 		);
 	}
 	#cameraFacingPlane(origin: THREE.Vector3) {
-		const n = new THREE.Vector3().subVectors(this.camera.position, origin).normalize();
+		const n = this.camera.getWorldDirection(new THREE.Vector3()).negate();
 		return new THREE.Plane().setFromNormalAndCoplanarPoint(n, origin);
 	}
+	/** World size of `px` screen pixels at `at`. */
+	#pxToWorld(px: number, at: THREE.Vector3) {
+		const dist = this.camera.position.distanceTo(at);
+		const h = this.renderer.domElement.clientHeight || 1;
+		return (px * dist * 2 * Math.tan(D2R(this.camera.fov) / 2)) / h;
+	}
+	#screenOf(p: THREE.Vector3) {
+		const dom = this.renderer.domElement;
+		return worldToScreen(p, this.camera, dom.clientWidth, dom.clientHeight);
+	}
+	#localPointer(e: PointerEvent) {
+		const r = this.renderer.domElement.getBoundingClientRect();
+		return { x: e.clientX - r.left, y: e.clientY - r.top };
+	}
 
+	// ---- gizmo: what's under the pointer --------------------------------------
+	#pickMeshes(e: PointerEvent): string | null {
+		this.raycaster.setFromCamera(this.#pointerNDC(e), this.camera);
+		const meshes: THREE.Object3D[] = [];
+		this.sceneRoot.traverse((o) => {
+			if ((o as THREE.Mesh).isMesh && this.#isEffectivelyVisible(o)) meshes.push(o);
+		});
+		const hits = this.raycaster.intersectObjects(meshes, false);
+		if (!hits.length) return null;
+		this.#hitPoint.copy(hits[0].point);
+		return this.#nodeIdFor(hits[0].object);
+	}
+	#hitPoint = new THREE.Vector3();
+
+	#pickHandle(e: PointerEvent): THREE.Object3D | null {
+		const mode = this.#activeTool();
+		if (!this.#gizmoGroup?.visible || mode === 'points') return null;
+		this.raycaster.setFromCamera(this.#pointerNDC(e), this.camera);
+		const live = this.#gizmoHandles[mode].filter((h) => mode !== 'scale' || h.parent!.visible);
+		const hits = this.raycaster.intersectObjects(live, false);
+		return hits.length ? hits[0].object : null;
+	}
+
+	#nearestPoint(e: PointerEvent, list: THREE.Vector3[], reachPx: number): number {
+		const m = this.#localPointer(e);
+		let best = -1, bestD = Infinity;
+		for (let i = 0; i < list.length; i++) {
+			const s = this.#screenOf(list[i]);
+			if (s.z > 1) continue;
+			const px = Math.hypot(s.x - m.x, s.y - m.y);
+			if (px > reachPx) continue;
+			// Of several under the cursor, take the one nearest the camera.
+			const d = px + this.camera.position.distanceTo(list[i]) * 1.5;
+			if (d < bestD) {
+				bestD = d;
+				best = i;
+			}
+		}
+		return best;
+	}
+
+	#pointsOf(node: SceneNode): THREE.Vector3[] {
+		const obj = this.threeObjects.get(node.id);
+		if (!obj) return [];
+		const box = localBounds(obj);
+		return box.isEmpty() ? [] : snapPointsOf(node, obj, box);
+	}
+
+	#hoverPaint: THREE.MeshBasicMaterial | null = null;
+	#hoverPoint = -1;
+	#ownPoints: THREE.Vector3[] = [];
+	/** Held-key version of the corner-snap tool. */
+	pointsHeld = false;
+
+	/** Light up whatever a press would grab, and say so with the cursor. */
+	#onHover = (e: PointerEvent) => {
+		if (this.#drag || e.buttons) return;
+		const dom = this.renderer.domElement;
+		let cursor = '';
+		let paint: THREE.MeshBasicMaterial | null = null;
+		this.#hoverPoint = -1;
+		if (!editorStore.isolatedId && docStore.selectedIds.length) {
+			if (this.#activeTool() === 'points') {
+				this.#hoverPoint = this.#nearestPoint(e, this.#ownPoints, 16);
+				if (this.#hoverPoint >= 0) cursor = 'grab';
+			} else {
+				const h = this.#pickHandle(e);
+				if (h) {
+					paint = h.userData.paint as THREE.MeshBasicMaterial;
+					cursor = 'grab';
+				} else if (this.#selectedRootUnder(this.#pickMeshes(e))) cursor = 'move';
+			}
+		}
+		if (this.#hoverPaint !== paint) {
+			if (this.#hoverPaint) this.#hoverPaint.color.setHex(this.#hoverPaint.userData.hex as number);
+			if (paint) {
+				paint.userData.hex ??= paint.color.getHex();
+				paint.color.setHex(0xffffff);
+			}
+			this.#hoverPaint = paint;
+		}
+		if (dom.style.cursor !== cursor) dom.style.cursor = cursor;
+	};
+
+	/** The selected, unlocked root that `id` is (or is part of). */
+	#selectedRootUnder(id: string | null): SceneNode | null {
+		if (!id) return null;
+		const roots = new Set(this.#editableRoots().map((n) => n.id));
+		let cur = docStore.node(id);
+		while (cur) {
+			if (roots.has(cur.id)) return cur;
+			cur = cur.parentId ? docStore.node(cur.parentId) : undefined;
+		}
+		return null;
+	}
+
+	// ---- gizmo: drag ------------------------------------------------------------
 	/** Called from the orbit controls' pointerdown before it commits to an
-	 *  orbit drag; returns true if a gizmo handle was grabbed instead. */
+	 *  orbit drag; returns true if something was grabbed instead. */
 	gizmoTryGrab = (e: PointerEvent): boolean => {
 		if (editorStore.isolatedId && editorStore.isolationTool === 'model') {
-			if (e.shiftKey) {
-				this.#beginMarquee(e, true);
-				return this.#editPointerDown(e);
-			}
+			if (e.shiftKey) this.#beginMarquee(e, true);
 			return this.#editPointerDown(e);
 		}
-		if (editorStore.isolatedId) return false;
-		if (this.#gizmoDrag) return false;
-		const gizmoGroup = this.#gizmoGroup;
-		if (gizmoGroup?.visible) {
-			this.raycaster.setFromCamera(this.#pointerNDC(e), this.camera);
-			const hits = this.raycaster.intersectObjects(this.#gizmoHandles[editorStore.gizmoMode], false);
-			if (hits.length) return this.#grabGizmo(e, hits[0].object);
+		if (editorStore.isolatedId || this.#drag) return false;
+
+		if (this.#activeTool() === 'points' && docStore.selectedIds.length) {
+			const i = this.#nearestPoint(e, this.#ownPoints, 16);
+			if (i >= 0) return this.#beginPointDrag(e, this.#ownPoints[i].clone());
+		}
+		const h = this.#pickHandle(e);
+		if (h) return this.#beginHandleDrag(e, h);
+
+		// Dragging something you've already selected moves it, the way it does
+		// in any drawing tool. Anything else still turns the view.
+		if (!(e.metaKey || e.ctrlKey) && this.#selectedRootUnder(this.#pickMeshes(e))) {
+			return this.#beginBodyDrag(e);
 		}
 		if (e.shiftKey) {
 			this.#beginMarquee(e, false);
@@ -3081,238 +3776,402 @@ export class SceneEngine {
 		return false;
 	};
 
-	#grabGizmo(e: PointerEvent, h: THREE.Object3D): boolean {
-		const gizmoGroup = this.#gizmoGroup!;
-		const origin = gizmoGroup.position.clone();
-		const roots = this.#editableRoots();
-		if (!roots.length) return false;
-
-		const targets: GizmoTarget[] = roots.map((nd) => {
-			const obj = this.threeObjects.get(nd.id);
-			const parent = (obj && obj.parent) || this.sceneRoot;
-			parent.updateWorldMatrix(true, false);
-			const t: GizmoTarget = {
-				node: nd,
+	#targetsFor(nodes: SceneNode[]): DragTarget[] {
+		const out: DragTarget[] = [];
+		for (const node of nodes) {
+			const obj = this.threeObjects.get(node.id);
+			if (!obj) continue;
+			const parent = obj.parent ?? this.sceneRoot;
+			obj.updateWorldMatrix(true, true);
+			const box = this.worldBoxOf(node);
+			const worldPos = obj.getWorldPosition(new THREE.Vector3());
+			out.push({
+				node,
 				parent,
-				start: { ...nd.transform.position },
-				startScale: { ...nd.transform.scale }
-			};
-			if (obj) {
-				obj.updateWorldMatrix(true, true);
-				t.startWorldPos = obj.getWorldPosition(new THREE.Vector3());
-				t.startWorldQ = obj.getWorldQuaternion(new THREE.Quaternion());
-				t.parentWorldQInv = parent.getWorldQuaternion(new THREE.Quaternion()).invert();
-				// "Each" turns an object about the same thing the gizmo points
-				// at for a single selection — its own visible centre. Using the
-				// object's origin instead would spin an import around whatever
-				// arbitrary point its exporter happened to use, which reads as a
-				// swing rather than a rotation.
-				const ownBox = new THREE.Box3().setFromObject(obj);
-				t.ownCentre = isFinite(ownBox.min.x) && !ownBox.isEmpty()
-					? ownBox.getCenter(new THREE.Vector3())
-					: t.startWorldPos.clone();
-				if (editorStore.gizmoMode === 'scale') {
-					t.localBox = localBounds(obj);
-					t.startLocalQ = obj.quaternion.clone();
-				}
-			}
-			return t;
-		});
-
-		let plane: THREE.Plane,
-			axisDir: THREE.Vector3 | null = null,
-			rotAxis: THREE.Vector3 | null = null,
-			scaleAxis: string | null = null,
-			startProj = 0,
-			startVec: THREE.Vector3 | null = null;
-
-		if (editorStore.gizmoMode === 'rotate') {
-			rotAxis = (h.userData.gizmoRotAxis as THREE.Vector3).clone();
-			plane = new THREE.Plane().setFromNormalAndCoplanarPoint(rotAxis.clone(), origin);
-			const p0 = new THREE.Vector3();
-			if (!this.raycaster.ray.intersectPlane(plane, p0)) return false;
-			startVec = p0.clone().sub(origin);
-			if (startVec.lengthSq() < 1e-8) return false;
-		} else if (editorStore.gizmoMode === 'scale') {
-			scaleAxis = h.userData.gizmoScaleAxis as string;
-			if (scaleAxis === 'uniform') {
-				plane = this.#cameraFacingPlane(origin);
-				const p0 = new THREE.Vector3();
-				if (!this.raycaster.ray.intersectPlane(plane, p0)) return false;
-				axisDir = p0.clone().sub(origin);
-				if (axisDir.lengthSq() < 1e-8) return false;
-				startProj = axisDir.length();
-				axisDir.normalize();
-			} else {
-				const info = AXIS_INFO.find((a) => a.axis === scaleAxis)!;
-				// Read the axis off the handle's actual current orientation (which
-				// tracks the object's rotation, see #updateGizmoTransform) rather
-				// than the raw world-space table, so the drag always follows the
-				// direction the handle is drawn pointing.
-				axisDir = info.dir.clone().applyQuaternion(this.#gizmoParts.scale.getWorldQuaternion(new THREE.Quaternion()));
-				const camDir = new THREE.Vector3().subVectors(this.camera.position, origin).normalize();
-				const nrm = new THREE.Vector3().crossVectors(axisDir, camDir).cross(axisDir);
-				if (nrm.lengthSq() < 1e-6) nrm.set(0, 1, 0);
-				plane = new THREE.Plane().setFromNormalAndCoplanarPoint(nrm.normalize(), origin);
-				const p0 = new THREE.Vector3();
-				if (!this.raycaster.ray.intersectPlane(plane, p0)) return false;
-				startProj = p0.clone().sub(origin).dot(axisDir);
-				if (Math.abs(startProj) < 1e-4) return false;
-			}
-		} else {
-			if (h.userData.gizmoPlane) {
-				plane = new THREE.Plane().setFromNormalAndCoplanarPoint((h.userData.gizmoPlane as THREE.Vector3).clone(), origin);
-			} else {
-				axisDir = (h.userData.gizmoDir as THREE.Vector3).clone();
-				const camDir = new THREE.Vector3().subVectors(this.camera.position, origin).normalize();
-				const nrm = new THREE.Vector3().crossVectors(axisDir, camDir).cross(axisDir);
-				if (nrm.lengthSq() < 1e-6) nrm.set(0, 1, 0);
-				plane = new THREE.Plane().setFromNormalAndCoplanarPoint(nrm.normalize(), origin);
-			}
-			const p0 = new THREE.Vector3();
-			if (!this.raycaster.ray.intersectPlane(plane, p0)) return false;
-			startVec = p0;
+				pos: { ...node.transform.position },
+				scale: { ...node.transform.scale },
+				worldPos,
+				worldQ: obj.getWorldQuaternion(new THREE.Quaternion()),
+				localQ: obj.quaternion.clone(),
+				parentQInv: parent.getWorldQuaternion(new THREE.Quaternion()).invert(),
+				centre: box && !box.isEmpty() ? box.getCenter(new THREE.Vector3()) : worldPos.clone(),
+				localBox: localBounds(obj)
+			});
 		}
+		return out;
+	}
 
-		docStore.mark('gizmo:' + Date.now());
-		this.#gizmoDrag = {
-			mode: editorStore.gizmoMode,
-			plane,
-			origin,
-			targets,
-			axisDir,
-			rotAxis,
-			scaleAxis,
-			startProj,
-			startVec,
-			p0: editorStore.gizmoMode === 'translate' ? startVec : null
+	/** Boxes the moving things can line up with: every visible object and group
+	 *  that isn't moving itself. */
+	#snapTargets(moving: SceneNode[], follows: Follow[]): SnapBox[] {
+		const skip = new Set<string>();
+		const add = (n: SceneNode) => {
+			skip.add(n.id);
+			for (const d of docStore.descendants(n.id)) skip.add(d.id);
 		};
-		this.gizmoWasDragging = true;
-		window.addEventListener('pointermove', this.#onGizmoMove);
-		window.addEventListener('pointerup', this.#onGizmoUp);
+		for (const n of moving) {
+			add(n);
+			let up = n.parentId ? docStore.node(n.parentId) : undefined;
+			while (up) {
+				skip.add(up.id);
+				up = up.parentId ? docStore.node(up.parentId) : undefined;
+			}
+		}
+		for (const fo of follows) for (const m of fo.members) if (m.followPosition) add(m.node);
+		const out: SnapBox[] = [];
+		for (const [id, obj] of this.threeObjects) {
+			if (skip.has(id) || out.length > 500 || !this.#isEffectivelyVisible(obj)) continue;
+			const b = tightWorldBox(obj);
+			if (b.isEmpty()) continue;
+			out.push({ min: b.min, max: b.max, name: docStore.node(id)?.name });
+		}
+		return out;
+	}
+
+	#beginDrag(e: PointerEvent, partial: Pick<Drag, 'kind' | 'plane' | 'origin'> & Partial<Drag>): boolean {
+		const nodes = this.#editableRoots();
+		if (!nodes.length) return false;
+		const p0 = new THREE.Vector3();
+		this.raycaster.setFromCamera(this.#pointerNDC(e), this.camera);
+		if (partial.kind !== 'points' && !this.raycaster.ray.intersectPlane(partial.plane, p0)) return false;
+		this.#drag = {
+			axes: [], rotAxis: null, sides: null, resizeAxis: null, frame: null, point: null, points: [],
+			fromBody: false, started: false, x0: e.clientX, y0: e.clientY,
+			nodes, targets: [], follows: [], box: null, others: [], p0, readout: '',
+			...partial
+		};
+		window.addEventListener('pointermove', this.#onDragMove);
+		window.addEventListener('pointerup', this.#onDragUp);
 		return true;
 	}
 
-	#onGizmoMove = (e: PointerEvent) => {
-		const drag = this.#gizmoDrag;
-		if (!drag) return;
-		this.raycaster.setFromCamera(this.#pointerNDC(e), this.camera);
-		const p = new THREE.Vector3();
-		if (!this.raycaster.ray.intersectPlane(drag.plane, p)) return;
-
-		if (drag.mode === 'translate') {
-			let delta = new THREE.Vector3().subVectors(p, drag.p0!);
-			if (drag.axisDir) delta = drag.axisDir.clone().multiplyScalar(delta.dot(drag.axisDir));
-			drag.targets.forEach((t) => {
-				t.parent.updateWorldMatrix(true, false);
-				const a = t.parent.worldToLocal(new THREE.Vector3(0, 0, 0));
-				const b = t.parent.worldToLocal(delta.clone());
-				t.node.transform.position.x = round3(editorStore.snapVal(t.start.x + (b.x - a.x)));
-				t.node.transform.position.y = round3(editorStore.snapVal(t.start.y + (b.y - a.y)));
-				t.node.transform.position.z = round3(editorStore.snapVal(t.start.z + (b.z - a.z)));
-			});
-		} else if (drag.mode === 'rotate') {
-			const v = p.clone().sub(drag.origin);
-			if (v.lengthSq() < 1e-8) return;
-			let angle = Math.atan2(
-				new THREE.Vector3().crossVectors(drag.startVec!, v).dot(drag.rotAxis!),
-				drag.startVec!.dot(v)
-			);
-			if (editorStore.snapEnabled) {
-				const s = D2R(editorStore.snapAngle);
-				if (s > 0) angle = Math.round(angle / s) * s;
-			}
-			const dq = new THREE.Quaternion().setFromAxisAngle(drag.rotAxis!, angle);
-			const each = editorStore.transformStyle === 'each';
-			drag.targets.forEach((t) => {
-				if (!t.startWorldQ || !t.startWorldPos) return;
-				const worldQ = dq.clone().multiply(t.startWorldQ);
-				const localQ = t.parentWorldQInv!.clone().multiply(worldQ);
-				const eul = new THREE.Euler().setFromQuaternion(localQ, 'XYZ');
-				t.node.transform.rotation = { x: round3(R2D(eul.x)), y: round3(R2D(eul.y)), z: round3(R2D(eul.z)) };
-				// Together turns everything around the shared pivot; Each turns
-				// every object around its own centre. Both still have to move
-				// the object, because rotating about any point other than its
-				// origin displaces it — "in place" is a statement about the
-				// pivot, not about the position staying untouched.
-				const pivot = each ? t.ownCentre ?? t.startWorldPos : drag.origin;
-				const rel = t.startWorldPos.clone().sub(pivot).applyQuaternion(dq).add(pivot);
-				t.parent.updateWorldMatrix(true, false);
-				const local = t.parent.worldToLocal(rel);
-				t.node.transform.position = { x: round3(local.x), y: round3(local.y), z: round3(local.z) };
-			});
-		} else {
-			const cur = p.clone().sub(drag.origin);
-			const proj = cur.dot(drag.axisDir!);
-			let f = proj / drag.startProj;
-			if (!isFinite(f)) return;
-			f = Math.max(0.02, Math.min(40, f));
-			if (editorStore.snapEnabled) f = Math.round(f * 10) / 10 || 0.1;
-			const cmd = e.metaKey || e.ctrlKey;
-			const pinEdge = drag.scaleAxis !== 'uniform' && e.shiftKey;
-			const pinMax = pinEdge && cmd;
-			const each = editorStore.transformStyle === 'each';
-			const scaleAxes: Axis[] =
-				drag.scaleAxis === 'uniform'
-					? ['x', 'y', 'z']
-					: editorStore.linkedScaleAxes(drag.scaleAxis as Axis);
-			drag.targets.forEach((t) => {
-				let groupPos = t.start;
-				// Anchoring an edge and orbiting the group pivot are two different
-				// answers to "where does this object end up", and adding them
-				// together lands on neither. When an edge is pinned, that wins:
-				// the object stays put except for the shift that keeps its edge
-				// in place. (Without this, shift-scaling anything whose origin
-				// isn't its bounding-box centre — a group, an import — visibly
-				// slid the "anchored" edge.)
-				const pivot = each ? t.ownCentre ?? t.startWorldPos : drag.origin;
-				if (!pinEdge && t.startWorldPos && pivot) {
-					const offset = t.startWorldPos.clone().sub(pivot);
-					const newOffset =
-						drag.scaleAxis === 'uniform'
-							? offset.clone().multiplyScalar(f)
-							: offset.clone().addScaledVector(drag.axisDir!, offset.dot(drag.axisDir!) * (f - 1));
-					t.parent.updateWorldMatrix(true, false);
-					const local = t.parent.worldToLocal(pivot.clone().add(newOffset));
-					groupPos = { x: local.x, y: local.y, z: local.z };
-				}
-				for (const axis of scaleAxes) {
-					t.node.transform.scale[axis] = round3(t.startScale[axis] * f);
-				}
-				const pinAxis = drag.scaleAxis === 'uniform' ? null : (drag.scaleAxis as Axis);
-				const edgeLocal =
-					pinEdge && pinAxis && t.localBox
-						? pinMax
-							? t.localBox.max[pinAxis]
-							: t.localBox.min[pinAxis]
-						: undefined;
-				if (pinAxis && edgeLocal !== undefined && isFinite(edgeLocal)) {
-					const shift = new THREE.Vector3();
-					shift[pinAxis] = edgeLocal * t.startScale[pinAxis] * (1 - f);
-					if (t.startLocalQ) shift.applyQuaternion(t.startLocalQ);
-					t.node.transform.position.x = round3(groupPos.x + shift.x);
-					t.node.transform.position.y = round3(groupPos.y + shift.y);
-					t.node.transform.position.z = round3(groupPos.z + shift.z);
-				} else {
-					t.node.transform.position.x = round3(groupPos.x);
-					t.node.transform.position.y = round3(groupPos.y);
-					t.node.transform.position.z = round3(groupPos.z);
-				}
+	#beginHandleDrag(e: PointerEvent, h: THREE.Object3D): boolean {
+		const d = h.userData;
+		// A press on a handle is never a click on what's behind it.
+		this.gizmoWasDragging = true;
+		const origin = this.#gizmoGroup!.position.clone();
+		const alongPlane = (dir: THREE.Vector3, through: THREE.Vector3) => {
+			const view = this.camera.position.clone().sub(through).normalize();
+			const n = new THREE.Vector3().crossVectors(dir, view).cross(dir);
+			if (n.lengthSq() < 1e-6) n.set(0, 1, 0);
+			return new THREE.Plane().setFromNormalAndCoplanarPoint(n.normalize(), through);
+		};
+		if (d.rotAxis) {
+			const rotAxis = (d.rotAxis as THREE.Vector3).clone();
+			return this.#beginDrag(e, {
+				kind: 'rotate', origin, rotAxis,
+				plane: new THREE.Plane().setFromNormalAndCoplanarPoint(rotAxis.clone(), origin)
 			});
 		}
+		if (d.sides) {
+			const frame = this.#resizeFrame(this.#editableRoots());
+			if (!frame) return false;
+			const at = frame.at(d.sides as Vec3);
+			const axis = d.resizeAxis as Axis | null;
+			const dir = at.clone().sub(frame.centre).normalize();
+			return this.#beginDrag(e, {
+				kind: 'resize', origin: at, frame, sides: d.sides as Vec3, resizeAxis: axis,
+				plane: axis ? alongPlane(dir, at) : this.#cameraFacingPlane(at)
+			});
+		}
+		const axes = d.moveAxes as Axis[];
+		const plane =
+			axes.length === 1
+				? alongPlane(AXIS_INFO.find((a) => a.axis === axes[0])!.dir.clone(), origin)
+				: new THREE.Plane().setFromNormalAndCoplanarPoint(
+						AXIS_INFO.find((a) => !axes.includes(a.axis))!.dir.clone(), origin);
+		return this.#beginDrag(e, { kind: 'move', origin, axes, plane });
+	}
+
+	/** Slide along the floor, or up and down a wall when you're looking
+	 *  across the floor rather than at it. */
+	#beginBodyDrag(e: PointerEvent): boolean {
+		const origin = this.#hitPoint.clone();
+		const look = this.camera.getWorldDirection(new THREE.Vector3());
+		const flat = Math.abs(look.y) > 0.22;
+		const across: Axis = Math.abs(look.x) > Math.abs(look.z) ? 'z' : 'x';
+		const normal = flat ? new THREE.Vector3(0, 1, 0) : across === 'z' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+		return this.#beginDrag(e, {
+			kind: 'move', origin, fromBody: true,
+			axes: flat ? ['x', 'z'] : [across, 'y'],
+			plane: new THREE.Plane().setFromNormalAndCoplanarPoint(normal, origin)
+		});
+	}
+
+	#beginPointDrag(e: PointerEvent, point: THREE.Vector3): boolean {
+		this.gizmoWasDragging = true;
+		return this.#beginDrag(e, { kind: 'points', origin: point, point, plane: this.#cameraFacingPlane(point) });
+	}
+
+	/** First real movement: this is where the undo step is taken, so a press
+	 *  that turns out to be a click leaves no trace. */
+	#startDrag(e: PointerEvent) {
+		const drag = this.#drag!;
+		drag.started = true;
+		this.gizmoWasDragging = true;
+		docStore.mark(null);
+		if (e.altKey && (drag.kind === 'move' || drag.kind === 'points')) {
+			const from = drag.nodes.map((n) => n.id);
+			const to = from.map((id) => docStore.duplicate(id, null)).filter((id): id is string => !!id);
+			this.syncScene();
+			docStore.selectedIds = to;
+			this.#lastCopy = { from, to, link: null };
+			drag.nodes = to.map((id) => docStore.node(id)!);
+		}
+		drag.follows = captureFollow(drag.nodes);
+		drag.targets = this.#targetsFor(drag.nodes);
+		const box = new THREE.Box3();
+		for (const t of drag.targets) {
+			const b = tightWorldBox(this.threeObjects.get(t.node.id)!);
+			if (!b.isEmpty()) box.union(b);
+		}
+		drag.box = box.isEmpty() ? null : { min: box.min, max: box.max };
+		drag.others = this.#snapTargets(drag.nodes, drag.follows);
+		if (drag.kind === 'points') {
+			const moving = new Set(drag.nodes.flatMap((n) => [n.id, ...docStore.descendants(n.id).map((d) => d.id)]));
+			for (const n of docStore.doc.nodes) {
+				if (isGroup(n) || moving.has(n.id) || drag.points.length > 6000) continue;
+				const o = this.threeObjects.get(n.id);
+				if (o && this.#isEffectivelyVisible(o)) drag.points.push(...this.#pointsOf(n));
+			}
+		}
+		this.renderer.domElement.style.cursor = 'grabbing';
+	}
+
+	#onDragMove = (e: PointerEvent) => {
+		const drag = this.#drag;
+		if (!drag) return;
+		if (!drag.started) {
+			if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 4) return;
+			this.#startDrag(e);
+		}
+		this.raycaster.setFromCamera(this.#pointerNDC(e), this.camera);
+		// Holding Cmd/Ctrl lets go of every snap, for when it's being too helpful.
+		const free = e.metaKey || e.ctrlKey;
+		let anchored = false;
+		if (drag.kind === 'points') this.#dragPoints(drag, e);
+		else {
+			const p = new THREE.Vector3();
+			if (!this.raycaster.ray.intersectPlane(drag.plane, p)) return;
+			if (drag.kind === 'move') this.#dragMove(drag, p, e.shiftKey, free);
+			else if (drag.kind === 'rotate') anchored = this.#dragRotate(drag, p, e.shiftKey, free);
+			else anchored = this.#dragResize(drag, e, p, free);
+		}
+		applyFollow(drag.follows, anchored);
+		this.dragReadout = drag.readout ? { ...this.#localPointer(e), text: drag.readout } : null;
 		this.requestSync();
 	};
 
-	#onGizmoUp = () => {
-		window.removeEventListener('pointermove', this.#onGizmoMove);
-		window.removeEventListener('pointerup', this.#onGizmoUp);
-		if (!this.#gizmoDrag) return;
-		this.#gizmoDrag = null;
+	/** Shift every target by one world-space step, keeping their arrangement. */
+	#placeTargets(targets: DragTarget[], delta: THREE.Vector3) {
+		for (const t of targets) {
+			const local = t.parent.worldToLocal(t.worldPos.clone().add(delta));
+			t.node.transform.position = { x: round3(local.x), y: round3(local.y), z: round3(local.z) };
+		}
+	}
+
+	#dragMove(drag: Drag, p: THREE.Vector3, straight: boolean, free: boolean) {
+		const raw = p.sub(drag.p0);
+		let axes = drag.axes;
+		if (straight && axes.length > 1) axes = [Math.abs(raw[axes[0]]) >= Math.abs(raw[axes[1]]) ? axes[0] : axes[1]];
+		const delta = new THREE.Vector3();
+		for (const a of axes) delta[a] = raw[a];
+
+		const settled = new Set<Axis>();
+		this.#guides.clearLines();
+		if (editorStore.smartSnap && !free && drag.box) {
+			const reach = this.#pxToWorld(9, drag.origin);
+			const snap = snapMove(shiftBox(drag.box, delta), drag.others, axes, reach);
+			for (const a of snap.hit) {
+				delta[a] += snap.delta[a];
+				settled.add(a);
+			}
+			this.#guides.show(snap.guides);
+		}
+		if (editorStore.snapEnabled && !free && drag.targets.length) {
+			const from = drag.targets[0].worldPos;
+			const step = editorStore.snapStep;
+			for (const a of axes) {
+				if (settled.has(a)) continue;
+				delta[a] = Math.round((from[a] + delta[a]) / step) * step - from[a];
+			}
+		}
+		this.#placeTargets(drag.targets, delta);
+		drag.readout = axes.map((a) => `${a.toUpperCase()} ${signed(delta[a])}`).join('   ');
+	}
+
+	#dragPoints(drag: Drag, e: PointerEvent) {
+		const from = drag.point!;
+		const i = this.#nearestPoint(e, drag.points, 18);
+		const hit = i >= 0 ? drag.points[i] : null;
+		const to = hit ?? this.raycaster.ray.intersectPlane(drag.plane, new THREE.Vector3());
+		if (!to) return;
+		this.#placeTargets(drag.targets, to.clone().sub(from));
+		// Only the points near the cursor, so a busy scene isn't covered in dots.
+		const m = this.#localPointer(e);
+		const near = drag.points.filter((q) => {
+			const s = this.#screenOf(q);
+			return s.z <= 1 && Math.hypot(s.x - m.x, s.y - m.y) < 130;
+		});
+		this.#guides.points(near, hit ? [hit] : [to]);
+		drag.readout = hit ? 'Snapped' : f(to.distanceTo(from));
+	}
+
+	/** Returns true: any shift in position here is just the turn's own doing. */
+	#dragRotate(drag: Drag, p: THREE.Vector3, step15: boolean, free: boolean): boolean {
+		const a = drag.p0.clone().sub(drag.origin);
+		const v = p.sub(drag.origin);
+		if (v.lengthSq() < 1e-8 || a.lengthSq() < 1e-8) return true;
+		let deg = R2D(Math.atan2(new THREE.Vector3().crossVectors(a, v).dot(drag.rotAxis!), a.dot(v)));
+		if (step15) deg = Math.round(deg / 15) * 15;
+		else if (editorStore.snapEnabled && !free) deg = Math.round(deg / editorStore.snapAngle) * editorStore.snapAngle;
+		else if (editorStore.smartSnap && !free) {
+			const near = Math.round(deg / 45) * 45;
+			if (Math.abs(deg - near) < 3) deg = near;
+		}
+		const dq = new THREE.Quaternion().setFromAxisAngle(drag.rotAxis!, D2R(deg));
+		const each = editorStore.transformStyle === 'each';
+		for (const t of drag.targets) {
+			t.node.transform.rotation = quatDegrees(t.parentQInv.clone().multiply(dq.clone().multiply(t.worldQ)));
+			const pivot = each || drag.targets.length === 1 ? t.centre : drag.origin;
+			const local = t.parent.worldToLocal(t.worldPos.clone().sub(pivot).applyQuaternion(dq).add(pivot));
+			t.node.transform.position = { x: round3(local.x), y: round3(local.y), z: round3(local.z) };
+		}
+		drag.readout = `${Math.round(deg * 10) / 10}°`;
+		return each || drag.targets.length === 1;
+	}
+
+	/**
+	 * How much bigger a corner pull makes things. The corner has to stay under
+	 * the cursor, so this works along the line you can see from the pinned
+	 * corner to the pulled one, then undoes the perspective.
+	 */
+	#cornerPull(drag: Drag, e: PointerEvent, pin: THREE.Vector3, at: THREE.Vector3): number {
+		const a = this.#screenOf(pin), b = this.#screenOf(at);
+		const mx = e.clientX - drag.x0, my = e.clientY - drag.y0;
+		const vx = b.x - a.x, vy = b.y - a.y, len = Math.hypot(vx, vy);
+		// Looking straight down that line there's nothing to follow, so up and
+		// right mean bigger.
+		if (len < 30) return Math.max(0.01, 1 + (mx - my) / 160);
+		const u = Math.max(0.01, ((b.x + mx - a.x) * vx + (b.y + my - a.y) * vy) / (len * len));
+		const ahead = this.camera.getWorldDirection(new THREE.Vector3());
+		const w0 = pin.clone().sub(this.camera.position).dot(ahead), w1 = at.clone().sub(this.camera.position).dot(ahead);
+		const under = w1 + u * (w0 - w1);
+		return under > 1e-3 ? (u * w0) / under : 200;
+	}
+
+	/**
+	 * Stretch from one face or corner while the opposite one stays where it is.
+	 * Shift keeps proportions, Alt grows from the middle.
+	 */
+	#dragResize(drag: Drag, e: PointerEvent, p: THREE.Vector3, free: boolean): boolean {
+		const keep = e.shiftKey, middle = e.altKey;
+		const frame = drag.frame!;
+		const sides = drag.sides!;
+		const axis = drag.resizeAxis;
+		const at = frame.at(sides);
+		const pinSides = middle ? { x: 0, y: 0, z: 0 } : { x: -sides.x, y: -sides.y, z: -sides.z };
+		const pinAt = frame.at(pinSides);
+		const dir = at.clone().sub(pinAt);
+		const length = dir.length();
+		if (length < 1e-6) return true;
+		dir.divideScalar(length);
+		let d = axis ? p.sub(drag.p0).dot(dir) : length * (this.#cornerPull(drag, e, pinAt, at) - 1);
+		this.#guides.clearLines();
+
+		let settled = false;
+		if (axis && editorStore.smartSnap && !free && drag.box) {
+			// Lining a face up only makes sense when that face is square to the world.
+			const world = (['x', 'y', 'z'] as Axis[]).find((a) => Math.abs(dir[a]) > 0.9995);
+			if (world) {
+				const side = dir[world] > 0 ? 'max' : 'min';
+				const moved: SnapBox = { min: { ...drag.box.min }, max: { ...drag.box.max } };
+				moved[side][world] += d * Math.sign(dir[world]);
+				const r = snapAxis(moved, drag.others, world, this.#pxToWorld(9, at), { side, ground: world === 'y' });
+				if (r) {
+					d += r.delta * Math.sign(dir[world]);
+					moved[side][world] += r.delta;
+					for (const g of r.guides) if (g.kind === 'align') g.a = moved;
+					this.#guides.show(r.guides);
+					settled = true;
+				}
+			}
+		}
+		const size = frame.size;
+		const ref: Axis = axis ?? (size.x >= size.y && size.x >= size.z ? 'x' : size.y >= size.z ? 'y' : 'z');
+		let k = (length + d) / length;
+		if (editorStore.snapEnabled && !settled && !free && size[ref] > 1e-6) {
+			const step = editorStore.snapStep;
+			k = Math.max(step, Math.round((size[ref] * k) / step) * step) / size[ref];
+		}
+		k = Math.max(0.01, Math.min(200, k));
+		const axes: Axis[] = !axis || keep ? ['x', 'y', 'z'] : editorStore.linkedScaleAxes(axis);
+		const factor = { x: 1, y: 1, z: 1 };
+		for (const a of axes) factor[a] = k;
+
+		const alone = drag.targets.length === 1 || editorStore.transformStyle === 'each';
+		for (const t of drag.targets) {
+			const s0 = t.scale;
+			if (alone) {
+				const c = t.localBox.getCenter(new THREE.Vector3());
+				const h = t.localBox.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+				const s1 = { x: round3(s0.x * factor.x), y: round3(s0.y * factor.y), z: round3(s0.z * factor.z) };
+				const shift = new THREE.Vector3();
+				for (const a of ['x', 'y', 'z'] as Axis[]) shift[a] = (c[a] + h[a] * pinSides[a]) * (s0[a] - s1[a]);
+				shift.applyQuaternion(t.localQ);
+				t.node.transform.scale = s1;
+				t.node.transform.position = { x: round3(t.pos.x + shift.x), y: round3(t.pos.y + shift.y), z: round3(t.pos.z + shift.z) };
+			} else {
+				// Several at once: stretch the whole arrangement. Each object
+				// takes the stretch on whichever of its own axes points that way.
+				const s1 = { ...s0 };
+				if (axes.length === 3) for (const a of axes) s1[a] = round3(s0[a] * k);
+				else
+					for (const a of axes) {
+						const w = AXIS_INFO.find((i) => i.axis === a)!.dir.clone().applyQuaternion(t.worldQ.clone().invert());
+						const own = (['x', 'y', 'z'] as Axis[]).reduce((m, q) => (Math.abs(w[q]) > Math.abs(w[m]) ? q : m), 'x' as Axis);
+						s1[own] = round3(s0[own] * k);
+					}
+				t.node.transform.scale = s1;
+				const rel = t.worldPos.clone().sub(pinAt);
+				rel.set(rel.x * factor.x, rel.y * factor.y, rel.z * factor.z).add(pinAt);
+				const local = t.parent.worldToLocal(rel);
+				t.node.transform.position = { x: round3(local.x), y: round3(local.y), z: round3(local.z) };
+			}
+		}
+		const show = (a: Axis) => `${SIZE_NAME[a]} ${f(size[a] * factor[a])}`;
+		drag.readout = axes.length === 1 ? show(axes[0]) : axes.map(show).join('   ');
+		return alone;
+	}
+
+	#onDragUp = () => {
+		const drag = this.#drag;
+		this.#endDrag();
+		if (!drag) return;
+		if (drag.started) this.noticeLinkedEdit(drag.follows.reduce((n, fo) => n + fo.members.length, 0));
 		this.requestSync();
+	};
+
+	#endDrag() {
+		window.removeEventListener('pointermove', this.#onDragMove);
+		window.removeEventListener('pointerup', this.#onDragUp);
+		this.#drag = null;
+		this.dragReadout = null;
+		this.#guides.clear();
+		this.renderer.domElement.style.cursor = '';
 		setTimeout(() => {
 			this.gizmoWasDragging = false;
 		}, 0);
-	};
+	}
+
+	/** Escape mid-drag puts everything back. Returns whether there was a drag. */
+	cancelDrag(): boolean {
+		const drag = this.#drag;
+		if (!drag) return false;
+		this.#endDrag();
+		if (drag.started) this.undo();
+		return true;
+	}
 
 	#marqueeStart: { x0: number; y0: number; model: boolean } | null = null;
 

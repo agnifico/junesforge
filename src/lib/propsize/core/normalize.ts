@@ -17,9 +17,11 @@
 import { GEO_DEFS } from './geometry';
 import { defaultMaterial, defaultTexture } from './materials';
 import { defaultTransform } from './utils';
+import { DEFAULT_LINK_PARTS } from './types';
 import type {
 	Asset,
 	GeometryParams,
+	LinkParts,
 	MaterialSpec,
 	Profile,
 	ProfileSegment,
@@ -196,6 +198,18 @@ function inferKind(raw: Record<string, unknown>): SceneNode['kind'] {
 	return 'group';
 }
 
+function normalizeLinkParts(raw: unknown): LinkParts | null {
+	if (!isObj(raw)) return null;
+	const d = DEFAULT_LINK_PARTS;
+	return {
+		shape: bool(raw.shape, d.shape),
+		size: bool(raw.size, d.size),
+		rotation: bool(raw.rotation, d.rotation),
+		position: bool(raw.position, d.position),
+		material: bool(raw.material, d.material)
+	};
+}
+
 export function normalizeDoc(input: unknown): NormalizeResult | null {
 	if (!isObj(input) || !Array.isArray(input.nodes)) return null;
 
@@ -239,6 +253,8 @@ export function normalizeDoc(input: unknown): NormalizeResult | null {
 			visible: bool(raw.visible, true),
 			locked: bool(raw.locked, false),
 			dataLink: typeof raw.dataLink === 'string' && raw.dataLink ? raw.dataLink : null,
+			linkParts: normalizeLinkParts(raw.linkParts),
+			linkFlip: isObj(raw.linkFlip) ? vec3(raw.linkFlip, { x: 1, y: 1, z: 1 }) : null,
 			transform: normalizeTransform(raw.transform)
 		};
 

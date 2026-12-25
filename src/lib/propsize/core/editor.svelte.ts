@@ -1,7 +1,9 @@
-import type { MaterialSpec } from './types';
+import type { LinkParts, MaterialSpec } from './types';
+import { DEFAULT_LINK_PARTS } from './types';
 import { readLocal, writeLocal } from './storage';
 
-export type GizmoMode = 'translate' | 'rotate' | 'scale';
+/** `points` carries one object by a corner and drops it on another's. */
+export type GizmoMode = 'translate' | 'rotate' | 'scale' | 'points';
 export type EditSelectMode = 'vertex' | 'edge' | 'face';
 export type Axis = 'x' | 'y' | 'z';
 export type TransformStyle = 'together' | 'each';
@@ -28,6 +30,9 @@ class EditorStore {
 	// One toggle, two editable amounts. Cycling through a fixed list of steps
 	// meant the amount you wanted was often not on the list; the step is now a
 	// setting and the button just turns it on and off.
+	/** Lining up with other objects and evening out gaps while dragging. */
+	smartSnap = $state(true);
+	/** Rounding to the grid. */
 	snapEnabled = $state(false);
 	snapStep = $state(0.5);
 	snapAngle = $state(15);
@@ -42,25 +47,42 @@ class EditorStore {
 	// ---- settings ----------------------------------------------------------
 	settingsOpen = $state(false);
 	sessionOpen = $state(false);
-	/** The hint strip along the bottom of the viewport. */
+	/** The one-line tip above the tools. */
 	showShortcutStrip = $state(true);
 	/** Import JSON is an authoring escape hatch, not something most users need. */
 	showImportJson = $state(false);
 	/** Which way "down" is for Drop to ground. */
 	dropAxis = $state<'x' | 'y' | 'z'>('y');
+	/** Which folded sections of the right panel are open, by name. */
+	openSections = $state<Record<string, boolean>>({});
+	toggleSection(name: string, open: boolean) {
+		this.openSections = { ...this.openSections, [name]: open };
+		this.persistSettings();
+	}
 	inspectorTab = $state<'shape' | 'surface'>('shape');
 	batchIncludeChildren = $state(true);
 	/** Multi-object rotate/scale: one pivot vs each object's own origin. */
 	transformStyle = $state<TransformStyle>('together');
+	/** Which side stays put when a size is typed: -1, 0 or 1 on each axis. */
+	growFrom = $state({ x: 0, y: -1, z: 0 });
+	/** Typing one size changes the other two to match. */
+	keepRatio = $state(false);
+	/** What a new linked copy shares with its original. */
+	linkDefaults = $state<LinkParts>({ ...DEFAULT_LINK_PARTS });
+	/** Right-click menu, in window pixels. */
+	contextMenu = $state<{ x: number; y: number } | null>(null);
 	/** Axes in the link group. Two or more on → those axes scale together. */
 	scaleLink = $state({ x: false, y: false, z: false });
 	/** Screen-space box select overlay, in viewport-local CSS pixels. */
 	marquee = $state<{ x: number; y: number; w: number; h: number } | null>(null);
 	collapsed = $state<Set<string>>(new Set());
 	exportOpen = $state(false);
-	exportTab = $state<'code' | 'json' | 'r3f' | 'threlte'>('code');
+	/** Which kind of export the dialog is showing: a 3D file, code, or a picture. */
+	exportTab = $state<'file' | 'code' | 'image' | 'project'>('file');
+	/** The gallery of saved props, full screen over the editor. */
+	galleryOpen = $state(false);
+	shortcutsOpen = $state(false);
 	exportName = $state('MyProp');
-	helpOpen = $state(false);
 	libraryOpen = $state(false);
 	leftPanelOpen = $state(true);
 	rightPanelOpen = $state(true);
@@ -71,6 +93,9 @@ class EditorStore {
 	editSelectMode = $state<EditSelectMode>('vertex');
 	modelProportional = $state(false);
 	modelPropRadius = $state(1);
+	/** How far Inset and Bevel go, whether pressed as a key or a button. */
+	insetAmount = $state(0.2);
+	bevelAmount = $state(0.15);
 	toastMsg = $state('');
 	materialClipboard = $state<MaterialSpec | null>(null);
 	/** Dimensions copied off one object, ready to paste onto others. Same shape
@@ -99,8 +124,8 @@ class EditorStore {
 		this.persistSettings();
 		this.toast(
 			this.snapEnabled
-				? `Snapping on — ${this.snapStep} units, ${this.snapAngle}° on rotate`
-				: 'Snapping off — free movement'
+				? `Grid on: moves in steps of ${this.snapStep}, turns in steps of ${this.snapAngle}°`
+				: 'Grid off'
 		);
 	}
 
@@ -137,6 +162,11 @@ class EditorStore {
 			EditorStore.SETTINGS_KEY,
 			JSON.stringify({
 					bgColor: this.bgColor,
+					smartSnap: this.smartSnap,
+					growFrom: this.growFrom,
+					keepRatio: this.keepRatio,
+					linkDefaults: this.linkDefaults,
+					openSections: this.openSections,
 					snapEnabled: this.snapEnabled,
 					snapStep: this.snapStep,
 					snapAngle: this.snapAngle,
@@ -159,6 +189,17 @@ class EditorStore {
 			if (!raw) return;
 			const s = JSON.parse(raw);
 			if (typeof s.bgColor === 'string') this.bgColor = s.bgColor;
+			if (typeof s.smartSnap === 'boolean') this.smartSnap = s.smartSnap;
+			if (typeof s.keepRatio === 'boolean') this.keepRatio = s.keepRatio;
+			if (s.growFrom && [s.growFrom.x, s.growFrom.y, s.growFrom.z].every((v) => v === -1 || v === 0 || v === 1))
+				this.growFrom = { x: s.growFrom.x, y: s.growFrom.y, z: s.growFrom.z };
+			if (s.linkDefaults && typeof s.linkDefaults === 'object') {
+				const next = { ...DEFAULT_LINK_PARTS };
+				for (const k of Object.keys(next) as (keyof LinkParts)[])
+					if (typeof s.linkDefaults[k] === 'boolean') next[k] = s.linkDefaults[k];
+				this.linkDefaults = next;
+			}
+			if (s.openSections && typeof s.openSections === 'object') this.openSections = { ...s.openSections };
 			if (typeof s.snapEnabled === 'boolean') this.snapEnabled = s.snapEnabled;
 			if (Number.isFinite(s.snapStep) && s.snapStep > 0) this.snapStep = s.snapStep;
 			if (Number.isFinite(s.snapAngle) && s.snapAngle > 0) this.snapAngle = s.snapAngle;
@@ -215,6 +256,11 @@ class EditorStore {
 		if (this.#toastTimer) clearTimeout(this.#toastTimer);
 		this.toastMsg = '';
 		this.toastAction = null;
+	}
+
+	/** Something is open over the editor and owns the keyboard. */
+	get blocked(): boolean {
+		return !!this.activePrompt || this.exportOpen || this.galleryOpen || this.shortcutsOpen;
 	}
 
 	/** A small generic popup for prompting/confirming/notifying — the one

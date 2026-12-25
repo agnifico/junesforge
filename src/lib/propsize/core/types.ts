@@ -78,6 +78,33 @@ export type MaterialSpec = {
 	texture: TextureSpec;
 };
 
+/**
+ * What a group of linked copies keeps in common. Chosen per link group, and
+ * stored identically on every member, so there is no "original" to look up.
+ *
+ *  - shape:    the form itself (type, sliders, outline, mesh)
+ *  - size:     how big it is, whether typed or dragged
+ *  - rotation: how it's turned
+ *  - position: moving one moves the rest. Off for ordinary copies; on for
+ *              mirrored sets, where pulling one leg in should pull in all four
+ *  - material: colour and surface
+ */
+export type LinkParts = {
+	shape: boolean;
+	size: boolean;
+	rotation: boolean;
+	position: boolean;
+	material: boolean;
+};
+
+export const DEFAULT_LINK_PARTS: LinkParts = {
+	shape: true,
+	size: true,
+	rotation: true,
+	position: false,
+	material: true
+};
+
 type NodeBase = {
 	id: string;
 	name: string;
@@ -85,11 +112,15 @@ type NodeBase = {
 	visible: boolean;
 	locked: boolean;
 	transform: { position: Vec3; rotation: Vec3; scale: Vec3 };
-	/**
-	 * Shared data with other nodes of the same link. Transform stays per-object.
-	 * Shape / mesh asset edits on any member update the rest. Null = independent.
-	 */
+	/** Link group this node belongs to. Null = independent. */
 	dataLink: string | null;
+	/** What the group shares. Missing on documents saved before links had
+	 *  options, which reads as DEFAULT_LINK_PARTS. */
+	linkParts?: LinkParts | null;
+	/** Which axes this copy mirrors relative to the rest of its group (1 or -1
+	 *  each). Lets a mirrored table leg splay outward when its twin does,
+	 *  without giving a plain box a negative scale. */
+	linkFlip?: Vec3 | null;
 };
 
 export type PrimitiveNode = NodeBase & {

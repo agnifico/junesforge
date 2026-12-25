@@ -4,8 +4,12 @@
 	import { PRIMITIVE_TYPES, GEO_DEFS } from '$lib/propsize/core/geometry';
 	import { ICONS, TOOLBAR_ICONS } from '$lib/propsize/core/icons';
 	import { loadProjectFromJSON, lastLoadRepairs } from '$lib/propsize/core/serialize';
+	import { galleryStore } from '$lib/propsize/core/gallery-store.svelte';
+	import { TOOL_ICONS } from '$lib/propsize/core/icons';
+	import { keymap } from '$lib/propsize/core/keymap.svelte';
 	import SessionMenu from './SessionMenu.svelte';
 	import SettingsPanel from './SettingsPanel.svelte';
+	import type { PrimitiveType } from '$lib/propsize/core/types';
 	import type { SceneEngine } from '$lib/propsize/core/scene-engine.svelte';
 
 	let { engine }: { engine: SceneEngine } = $props();
@@ -18,8 +22,7 @@
 	// an expanding strip means the thing you're aiming at keeps moving, which
 	// is what makes hover menus feel flickery. A short grace period on the way
 	// out covers the diagonal path from the button to the panel.
-	const QUICK_SHAPES = 6;
-	let quickTypes = $derived(PRIMITIVE_TYPES.slice(0, QUICK_SHAPES));
+	const quickTypes: PrimitiveType[] = ['box', 'cylinder', 'sphere', 'cone', 'torus', 'plane'];
 
 	let shapesOpen = $state(false);
 	let shapesPinned = $state(false);
@@ -68,16 +71,20 @@
 	// The popovers can't live inside .tbar-actions — that strip scrolls
 	// horizontally, which would clip them. They're rendered outside it and
 	// pinned to the button they belong to instead.
-	let popPos = $state({ top: 0, right: 0 });
+	let popPos = $state({ top: 0, left: 0, tail: 0 });
 
 	/** Only one popover at a time, and clicking outside closes it. */
 	function toggle(which: 'session' | 'settings', e: MouseEvent) {
 		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-		popPos = { top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) };
+		const left = Math.max(8, Math.min(r.left, window.innerWidth - 308));
+		popPos = { top: r.bottom + 8, left, tail: r.left + r.width / 2 - left - 5 };
 		const opening = which === 'session' ? !editorStore.sessionOpen : !editorStore.settingsOpen;
 		editorStore.sessionOpen = which === 'session' && opening;
 		editorStore.settingsOpen = which === 'settings' && opening;
 	}
+	/** What the title says: saved, changed since, or never kept. */
+	let kept = $derived(!galleryStore.current ? 'Not saved' : galleryStore.hasUnsavedChanges ? 'Changed' : 'Saved');
+
 	function closePopovers() {
 		editorStore.sessionOpen = false;
 		editorStore.settingsOpen = false;
@@ -94,7 +101,7 @@
 				engine.resetSceneObjects();
 				const repairs = lastLoadRepairs();
 				editorStore.toast(
-					repairs.length ? `Project imported — ${repairs.join(', ')}` : 'Project imported'
+					repairs.length ? `Project opened. ${repairs.join(', ')}` : 'Project opened'
 				);
 			} else {
 				editorStore.toast('Could not read that file');
@@ -104,16 +111,28 @@
 	}
 </script>
 
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key === 'Escape' && (editorStore.sessionOpen || editorStore.settingsOpen || shapesOpen)) {
+			closePopovers();
+			closeShapes();
+			e.stopImmediatePropagation();
+		}
+	}}
+/>
+
 <div id="topbar">
 	<div class="brand">
-		<svg class="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-			<path d="M12 2 L21 7 L21 17 L12 22 L3 17 L3 7 Z" />
-			<path d="M3 7 L12 12 L21 7 M12 12 L12 22" />
-		</svg>
-		<span class="brand-text">
-			<a href="/propsize" class="brand-name">PROPSIZE</a>
-			<small>3D Fundamentals</small>
-		</span>
+		<a href="/propsize" aria-label="Propsize home">
+			<svg class="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+				<path d="M12 2 L21 7 L21 17 L12 22 L3 17 L3 7 Z" />
+				<path d="M3 7 L12 12 L21 7 M12 12 L12 22" />
+			</svg>
+		</a>
+		<button type="button" class="file" aria-expanded={editorStore.sessionOpen} title="Name, save and open" onclick={(e) => toggle('session', e)}>
+			<b>{galleryStore.current?.name ?? 'Untitled'}</b>
+			<small class:kept={kept === 'Saved'}>{kept}</small>
+		</button>
 	</div>
 
 	<div class="tray">
@@ -121,7 +140,8 @@
 			<button
 				type="button"
 				class="tray-btn"
-				title={'Add ' + GEO_DEFS[type].label}
+				title="Add {GEO_DEFS[type].label.toLowerCase()}"
+				aria-label="Add {GEO_DEFS[type].label.toLowerCase()}"
 				onclick={() => engine.addPrimitive(type)}
 			>
 				{@html GEO_DEFS[type].icon}
@@ -131,23 +151,19 @@
 			type="button"
 			class="tray-btn tray-more"
 			class:active={shapesOpen}
-			title="All shapes"
+			aria-expanded={shapesOpen}
 			onmouseenter={openShapes}
 			onmouseleave={scheduleClose}
 			onclick={onShapesClick}
 		>
-			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-				<rect x="3" y="3" width="7" height="7" rx="1.5" />
-				<rect x="14" y="3" width="7" height="7" rx="1.5" />
-				<rect x="3" y="14" width="7" height="7" rx="1.5" />
-				<path d="M14 17.5h7M17.5 14v7" />
-			</svg>
+			All shapes
 		</button>
 		<div class="sep"></div>
 		<button
 			type="button"
 			class="tray-btn"
-			title="Add empty group"
+			title="Add an empty group"
+			aria-label="Add an empty group"
 			onclick={() => engine.addGroup()}
 		>
 			{@html ICONS.group}
@@ -157,7 +173,8 @@
 	<div class="tbar-actions">
 		<button
 			class="btn icon-only"
-			title="Undo (Ctrl/Cmd+Z)"
+			title={keymap.title('Undo', 'edit.undo')}
+			aria-label="Undo"
 			disabled={!docStore.canUndo}
 			onclick={() => engine.undo()}
 		>
@@ -167,7 +184,8 @@
 		</button>
 		<button
 			class="btn icon-only"
-			title="Redo (Ctrl/Cmd+Shift+Z)"
+			title={keymap.title('Redo', 'edit.redo')}
+			aria-label="Redo"
 			disabled={!docStore.canRedo}
 			onclick={() => engine.redo()}
 		>
@@ -175,24 +193,13 @@
 				><path d="M15 14l5-5-5-5" /><path d="M20 9H10a6 6 0 0 0 0 12h2.5" /></svg
 			>
 		</button>
-		<!-- The amount is always shown; only the styling says whether it's on, so
-		     you can see what you'd be turning on before you turn it on. -->
-		<button
-			class="btn snap-btn"
-			class:active={editorStore.snapEnabled}
-			title={`Rounds every move to a fixed grid. ${editorStore.snapStep} units, ${editorStore.snapAngle}° on rotate — change the amounts in Settings. (X)`}
-			onclick={() => editorStore.toggleSnap()}
-		>
-			Snap {editorStore.snapStep}
-		</button>
-		<button class="btn icon-only" title="Shortcuts (?)" onclick={() => (editorStore.helpOpen = !editorStore.helpOpen)}
-			>?</button
-		>
 		<div class="sep"></div>
 		<button
 			class="btn icon-only"
 			class:active={editorStore.leftPanelOpen}
-			title="Toggle the hierarchy / library panel"
+			title="Show the object list"
+			aria-label="Show the object list"
+			aria-pressed={editorStore.leftPanelOpen}
 			onclick={() => (editorStore.leftPanelOpen = !editorStore.leftPanelOpen)}
 		>
 			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
@@ -202,40 +209,29 @@
 		<button
 			class="btn icon-only"
 			class:active={editorStore.rightPanelOpen}
-			title="Toggle the inspector panel"
+			title="Show properties"
+			aria-label="Show properties"
+			aria-pressed={editorStore.rightPanelOpen}
 			onclick={() => (editorStore.rightPanelOpen = !editorStore.rightPanelOpen)}
 		>
 			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
 				><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></svg
 			>
 		</button>
-		<!-- <button
-			class="btn"
-			class:active={editorStore.leftTab === 'library' && editorStore.leftPanelOpen}
-			onclick={() => {
-				editorStore.leftTab = 'library';
-				editorStore.leftPanelOpen = true;
-			}}>Library</button
-		> -->
-		<button
-			class="btn icon-only"
-			class:active={editorStore.sessionOpen}
-			title="Save & load sessions"
-			onclick={(e) => toggle('session', e)}
-		>
-			{@html TOOLBAR_ICONS.session}
-		</button>
+		<button class="btn icon-only" title={keymap.title('Shortcuts', 'app.shortcuts')} aria-label="Shortcuts" onclick={() => (editorStore.shortcutsOpen = true)}>?</button>
 		<button
 			class="btn icon-only"
 			class:active={editorStore.settingsOpen}
 			title="Settings"
+			aria-label="Settings"
+			aria-expanded={editorStore.settingsOpen}
 			onclick={(e) => toggle('settings', e)}
 		>
 			{@html TOOLBAR_ICONS.settings}
 		</button>
 
 		{#if editorStore.showImportJson}
-			<button class="btn" onclick={() => fileInputEl.click()}>Import JSON</button>
+			<button class="btn" onclick={() => fileInputEl.click()}>Open project file</button>
 		{/if}
 		<input
 			type="file"
@@ -244,7 +240,9 @@
 			onchange={onImportChange}
 			style="display:none;"
 		/>
-		<button class="btn primary" onclick={() => (editorStore.exportOpen = true)}>Export</button>
+		<div class="sep"></div>
+		<button class="btn" title={keymap.title('Your saved props', 'app.gallery')} onclick={() => (editorStore.galleryOpen = true)}>{@html TOOL_ICONS.gallery}Gallery</button>
+		<button class="btn primary" title={keymap.title('Export', 'app.export')} onclick={() => (editorStore.exportOpen = true)}>Export</button>
 	</div>
 </div>
 
@@ -286,7 +284,7 @@
 {#if editorStore.sessionOpen || editorStore.settingsOpen}
 	<!-- Catches the next click anywhere else, the way any menu does. -->
 	<div class="pop-scrim" role="presentation" onclick={closePopovers}></div>
-	<div class="pop-layer" style="top:{popPos.top}px; right:{popPos.right}px;">
+	<div class="pop-layer" style="top:{popPos.top}px; left:{popPos.left}px; --tail:{popPos.tail}px;">
 		{#if editorStore.sessionOpen}
 			<SessionMenu {engine} />
 		{:else}
@@ -294,3 +292,45 @@
 		{/if}
 	</div>
 {/if}
+
+<style>
+	.brand a {
+		display: flex;
+		border-radius: 4px;
+	}
+	.file {
+		min-width: 0;
+		display: grid;
+		gap: 2px;
+		padding: 5px 9px;
+		background: none;
+		border: 0;
+		border-radius: 6px;
+		color: var(--ink-0);
+		text-align: left;
+		cursor: pointer;
+	}
+	.file:hover,
+	.file[aria-expanded='true'] {
+		background: var(--bg-2);
+	}
+	.file b {
+		max-width: 170px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		font: 600 14px/1.2 var(--font-disp);
+	}
+	.file small {
+		font: 400 11.5px/1.2 var(--font-body);
+		letter-spacing: 0;
+		color: var(--brass-hi);
+	}
+	.file small.kept {
+		color: var(--ink-1);
+	}
+	button:focus-visible,
+	a:focus-visible {
+		outline: 2px solid var(--brass-hi);
+		outline-offset: 1px;
+	}
+</style>

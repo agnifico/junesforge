@@ -14,6 +14,7 @@ import type {
 	Asset,
 	GroupNode,
 	ImportedNode,
+	LinkParts,
 	MaterialSpec,
 	MeshNode,
 	PrimitiveNode,
@@ -23,7 +24,7 @@ import type {
 	TextureSpec,
 	Vec3
 } from './types';
-import { emptyDoc, isAuthoredMesh, isGroup, isImported, isMeshNode, isPrimitive } from './types';
+import { DEFAULT_LINK_PARTS, emptyDoc, isAuthoredMesh, isGroup, isImported, isMeshNode, isPrimitive } from './types';
 import { GEO_DEFS, defaultGroundY } from './geometry';
 import { defaultMaterial, defaultTexture, shadeColor } from './materials';
 import { randomPaletteColor } from './palette';
@@ -35,41 +36,6 @@ const COALESCE_MS = 900;
 /** One undo step. See `DocumentStore.#snapshot` for why assets are held apart
  *  from the JSON rather than serialised into it. */
 type Snapshot = { json: string; assets: Record<string, Asset> };
-
-/**
- * Names the original/copy pair for a top-level duplicate.
- *
- * "Object" duplicated for the first time promotes the original to "Object 1"
- * and names the copy "Object 2" — the number only shows up once there's
- * something to distinguish. Duplicating an already-numbered "Object 2" just
- * increments to "Object 3"; the original keeps its name. Either way, if the
- * natural next name is already taken by some unrelated object, fall back to
- * "<base> <num> - <k>" rather than silently skipping ahead to a number that
- * would misleadingly suggest it was derived from that unrelated object.
- */
-function duplicateNames(sourceName: string, isTaken: (name: string) => boolean) {
-	const m = sourceName.match(/^(.*) (\d+)$/);
-	if (m) {
-		const base = m[1];
-		const num = parseInt(m[2], 10);
-		const plain = `${base} ${num + 1}`;
-		if (!isTaken(plain)) return { renameOriginal: null as string | null, copyName: plain };
-		let k = num + 1;
-		let alt = `${base} ${num} - ${k}`;
-		while (isTaken(alt)) alt = `${base} ${num} - ${++k}`;
-		return { renameOriginal: null as string | null, copyName: alt };
-	}
-	const base = sourceName;
-	const origCandidate = `${base} 1`;
-	const copyCandidate = `${base} 2`;
-	if (!isTaken(origCandidate) && !isTaken(copyCandidate)) {
-		return { renameOriginal: origCandidate, copyName: copyCandidate };
-	}
-	let k = 2;
-	let alt = `${base} 1 - ${k}`;
-	while (isTaken(alt)) alt = `${base} 1 - ${++k}`;
-	return { renameOriginal: isTaken(origCandidate) ? null : origCandidate, copyName: alt };
-}
 
 class DocumentStore {
 	doc = $state<PropsizeDoc>(emptyDoc());
@@ -243,74 +209,106 @@ class DocumentStore {
 		else this.doc.nodes.splice(i + 1, 0, node);
 	}
 
+	/** The end of the row of copies `id` heads, so they list as 1, 2, 3. */
+	#lastOfRun(id: string): string {
+		const node = this.node(id)!;
+		const base = node.name.replace(/ \d+$/, '');
+		const row = this.children(node.parentId);
+		let i = row.findIndex((n) => n.id === id);
+		while (row[i + 1] && row[i + 1].name.startsWith(base + ' ') && /^\d+$/.test(row[i + 1].name.slice(base.length + 1))) i++;
+		return row[i].id;
+	}
+
+	/** "Leg" while it's the only one, then "Leg 2", "Leg 3". A name that's
+	 *  already on screen is never handed out twice. */
+	nextName(name: string): string {
+		const base = name.replace(/ \d+$/, '');
+		let top = 0;
+		for (const n of this.doc.nodes) {
+			if (n.name === base) top = Math.max(top, 1);
+			else if (n.name.startsWith(base + ' ') && /^\d+$/.test(n.name.slice(base.length + 1)))
+				top = Math.max(top, Number(n.name.slice(base.length + 1)));
+		}
+		return top ? `${base} ${top + 1}` : base;
+	}
+
 	/**
-	 * Duplicate a subtree. The copy keeps two of three coordinates — only X is
-	 * offset, by the source's own width so it lands beside rather than inside —
-	 * and the top-level clone is inserted directly below its original. See
-	 * `duplicateNames` for how the original and the copy get named.
+	 * Duplicate a subtree. The copy lands exactly on its source; where it goes
+	 * next (beside it, a repeat of the last step, a mirrored corner) is the
+	 * caller's business. The top-level clone is inserted directly below its
+	 * original and takes the next free number.
 	 *
-	 * The two modes are deliberately absolute, with nothing shared halfway:
-	 *
-	 *  - **Copy** (`linked: false`) is a fully independent object. Geometry,
-	 *    material and mesh data are all cloned, so nothing you do to either
-	 *    copy can ever reach the other.
-	 *  - **Link** (`linked: true`) shares *everything that describes the
-	 *    object* — its shape and its paint — with every other member of the
-	 *    same link group. Only the transform (position, rotation, scale) is
-	 *    per-copy, because otherwise the copies would sit on top of each other
-	 *    and there'd be no point to them.
-	 *
-	 * Link membership is symmetric: there is no "original". Editing any member
-	 * updates the whole group, which is why breaking a link (see
-	 * `DocumentStore.unlink`) has to be an explicit act rather than something
-	 * an edit does behind your back.
+	 *  - `link: null` makes a fully independent object: geometry, material and
+	 *    mesh data are all cloned, so nothing you do to one reaches the other.
+	 *  - `link: {...}` joins (or opens) a link group that shares the ticked
+	 *    parts. Joining an existing group keeps that group's own choice, so
+	 *    making a fifth table leg can't quietly change what the other four do.
 	 */
-	duplicate(id: string, widthOf: (id: string) => number, snap = 0, linked = false): string | null {
+	duplicate(id: string, link: LinkParts | null = null): string | null {
 		const src = this.node(id);
 		if (!src) return null;
-		const isTaken = (name: string) => this.doc.nodes.some((n) => n.id !== id && n.name === name);
-		const { renameOriginal, copyName } = duplicateNames(src.name, isTaken);
+		const copyName = this.nextName(src.name);
 
 		const cloneInto = (srcId: string, parentId: string | null, sibling: boolean): string => {
 			const s = this.node(srcId)!;
 			const clone: SceneNode = structuredClone($state.snapshot(s)) as SceneNode;
 			clone.id = this.newId();
 			clone.parentId = parentId;
-			clone.name = srcId === id ? copyName : `${s.name} copy`;
-			if (linked) {
-				// Join (or open) the source's link group. `clone` is a structural
-				// copy of `s`, so it already points at the same materialId and
-				// the same mesh/model assetId — which is exactly what shared
-				// paint and shared shape mean. Nothing to clone, nothing to
-				// re-point: leaving those references alone *is* the link.
-				if (!s.dataLink) s.dataLink = this.newId('link');
+			clone.name = srcId === id ? copyName : s.name;
+			if (link) {
+				if (!s.dataLink) {
+					s.dataLink = this.newId('link');
+					s.linkParts = { ...link };
+				}
 				clone.dataLink = s.dataLink;
+				clone.linkParts = { ...this.linkPartsOf(s) };
+				const parts = clone.linkParts;
+				if (!parts.shape) this.#ownShape(clone);
+				if (!parts.material) this.#ownMaterial(clone);
 			} else {
-				// A plain copy owes nothing to its source. Everything the node
-				// points at gets its own instance, so the two can diverge
-				// completely from this moment on.
 				clone.dataLink = null;
-				if (isAuthoredMesh(clone) && isAuthoredMesh(s)) {
-					clone.assetId = this.cloneMeshAsset(s.assetId) ?? clone.assetId;
-				}
-				if (isPrimitive(clone) || isAuthoredMesh(clone)) {
-					clone.materialId = this.#cloneMaterial(clone.materialId);
-				} else if (isImported(clone) && clone.materialOverride) {
-					clone.materialOverride = this.#cloneMaterial(clone.materialOverride);
-				}
+				clone.linkParts = null;
+				clone.linkFlip = null;
+				this.#ownShape(clone);
+				this.#ownMaterial(clone);
 			}
-			if (parentId === s.parentId) {
-				const w = Math.max(0.5, widthOf(srcId));
-				const step = snap > 0 ? Math.max(snap, Math.round(w / snap) * snap) : w;
-				clone.transform.position.x = round3(s.transform.position.x + step);
-			}
-			this.insertNode(clone, sibling ? srcId : undefined);
+			this.insertNode(clone, sibling ? this.#lastOfRun(srcId) : undefined);
 			for (const c of this.children(srcId)) cloneInto(c.id, clone.id, false);
 			return clone.id;
 		};
 
-		if (renameOriginal) src.name = renameOriginal;
 		return cloneInto(id, src.parentId, true);
+	}
+
+	/** Give a node a private copy of its mesh data (primitives carry theirs). */
+	#ownShape(node: SceneNode) {
+		if (isAuthoredMesh(node)) node.assetId = this.cloneMeshAsset(node.assetId) ?? node.assetId;
+	}
+	#ownMaterial(node: SceneNode) {
+		if (isPrimitive(node) || isAuthoredMesh(node)) node.materialId = this.#cloneMaterial(node.materialId);
+		else if (isImported(node) && node.materialOverride)
+			node.materialOverride = this.#cloneMaterial(node.materialOverride);
+	}
+
+	linkPartsOf(node: SceneNode): LinkParts {
+		return node.linkParts ?? DEFAULT_LINK_PARTS;
+	}
+
+	/**
+	 * Change what a whole link group shares. Parts switched off are handed out
+	 * as private copies so nobody's look changes; parts switched on start
+	 * following from `node`'s version.
+	 */
+	setLinkParts(node: SceneNode, next: LinkParts) {
+		const prev = this.linkPartsOf(node);
+		const members = this.linkGroup(node.dataLink);
+		for (const n of members) {
+			if (n.id !== node.id) {
+				if (prev.shape && !next.shape) this.#ownShape(n);
+				if (prev.material && !next.material) this.#ownMaterial(n);
+			}
+			n.linkParts = { ...next };
+		}
 	}
 
 	/** Every node in `link`, in document order. A group of one is a leftover
@@ -335,15 +333,12 @@ class DocumentStore {
 		const link = node.dataLink;
 		if (!link) return 0;
 		const others = this.linkGroup(link).filter((n) => n.id !== node.id).length;
-		if (isAuthoredMesh(node)) {
-			node.assetId = this.cloneMeshAsset(node.assetId) ?? node.assetId;
-		}
-		if (isPrimitive(node) || isAuthoredMesh(node)) {
-			node.materialId = this.#cloneMaterial(node.materialId);
-		} else if (isImported(node) && node.materialOverride) {
-			node.materialOverride = this.#cloneMaterial(node.materialOverride);
-		}
+		const parts = this.linkPartsOf(node);
+		if (parts.shape) this.#ownShape(node);
+		if (parts.material) this.#ownMaterial(node);
 		node.dataLink = null;
+		node.linkParts = null;
+		node.linkFlip = null;
 		this.tidyLinks();
 		return others;
 	}
@@ -356,7 +351,11 @@ class DocumentStore {
 			if (n.dataLink) counts.set(n.dataLink, (counts.get(n.dataLink) ?? 0) + 1);
 		}
 		for (const n of this.doc.nodes) {
-			if (n.dataLink && (counts.get(n.dataLink) ?? 0) < 2) n.dataLink = null;
+			if (n.dataLink && (counts.get(n.dataLink) ?? 0) < 2) {
+				n.dataLink = null;
+				n.linkParts = null;
+				n.linkFlip = null;
+			}
 		}
 	}
 

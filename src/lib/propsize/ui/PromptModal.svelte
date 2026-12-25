@@ -1,50 +1,48 @@
 <script lang="ts">
 	/**
-	 * Propsize's one generic popup: a title, an optional line of body text, and
-	 * a row of buttons. Anything that needs to ask a small yes/no or
-	 * pick-one-of-a-few question — or just notify with an OK — should call
-	 * editorStore.prompt(...) rather than growing a bespoke modal for it.
+	 * The one small popup for yes/no and pick-one questions. Anything that needs
+	 * to ask calls editorStore.prompt(...) instead of building its own.
 	 */
 	import { editorStore } from '$lib/propsize/core/editor.svelte';
 
+	let dialog = $state<HTMLDialogElement>();
+	let p = $derived(editorStore.activePrompt);
+
 	$effect(() => {
-		if (!editorStore.activePrompt) return;
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === 'Escape') editorStore.resolvePrompt(null);
-		};
-		window.addEventListener('keydown', onKey);
-		return () => window.removeEventListener('keydown', onKey);
+		if (!p || !dialog) return;
+		if (!dialog.open) dialog.showModal();
+		dialog.querySelector<HTMLElement>('.primary')?.focus();
 	});
 </script>
 
-{#if editorStore.activePrompt}
-	{@const p = editorStore.activePrompt}
-	<div
-		class="ps-modal-backdrop show"
-		onclick={(e) => {
-			if (e.target === e.currentTarget) editorStore.resolvePrompt(null);
+{#if p}
+	<dialog
+		class="ps-modal prompt-modal"
+		bind:this={dialog}
+		aria-labelledby="prompt-title"
+		oncancel={(e) => {
+			e.preventDefault();
+			editorStore.resolvePrompt(null);
 		}}
+		onclick={(e) => e.target === e.currentTarget && editorStore.resolvePrompt(null)}
 	>
-		<div class="ps-modal prompt-modal">
-			<div class="ps-modal-head">
-				<h2>{p.title}</h2>
-			</div>
-			{#if p.body}
-				<div class="ps-modal-body"><p class="prompt-body">{p.body}</p></div>
-			{/if}
-			<div class="ps-modal-foot">
-				{#each p.choices as choice (choice.value)}
-					<button
-						type="button"
-						class="btn"
-						class:primary={choice.primary}
-						class:danger={choice.danger}
-						onclick={() => editorStore.resolvePrompt(choice.value)}
-					>
-						{choice.label}
-					</button>
-				{/each}
-			</div>
+		<div class="ps-modal-head"><h2 id="prompt-title">{p.title}</h2></div>
+		{#if p.body}<div class="ps-modal-body"><p class="prompt-body">{p.body}</p></div>{/if}
+		<div class="ps-modal-foot">
+			{#each p.choices as choice (choice.value)}
+				<button type="button" class="btn" class:primary={choice.primary} class:danger={choice.danger} onclick={() => editorStore.resolvePrompt(choice.value)}>{choice.label}</button>
+			{/each}
 		</div>
-	</div>
+	</dialog>
 {/if}
+
+<style>
+	dialog {
+		margin: auto;
+		padding: 0;
+		color: var(--ink-0);
+	}
+	dialog::backdrop {
+		background: rgba(9, 10, 11, 0.6);
+	}
+</style>

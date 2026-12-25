@@ -17,7 +17,9 @@
 	import LeftPanel from '$lib/propsize/ui/LeftPanel.svelte';
 	import Viewport from '$lib/propsize/ui/Viewport.svelte';
 	import Inspector from '$lib/propsize/ui/Inspector.svelte';
-	import HelpOverlay from '$lib/propsize/ui/HelpOverlay.svelte';
+	import ContextMenu from '$lib/propsize/ui/ContextMenu.svelte';
+	import Gallery from '$lib/propsize/ui/Gallery.svelte';
+	import Shortcuts from '$lib/propsize/ui/Shortcuts.svelte';
 	import ExportModal from '$lib/propsize/ui/ExportModal.svelte';
 	import Toast from '$lib/propsize/ui/Toast.svelte';
 	import PromptModal from '$lib/propsize/ui/PromptModal.svelte';
@@ -27,9 +29,9 @@
 	// The Library tab needs more room than the tree, and a collapsed panel
 	// gives its width back to the viewport.
 	let leftWidth = $derived(
-		!editorStore.leftPanelOpen ? '0px' : editorStore.leftTab === 'library' ? '340px' : '250px'
+		!editorStore.leftPanelOpen ? '0px' : editorStore.leftTab === 'library' ? '320px' : '240px'
 	);
-	let rightWidth = $derived(editorStore.rightPanelOpen ? '320px' : '0px');
+	let rightWidth = $derived(editorStore.rightPanelOpen ? '300px' : '0px');
 
 	/**
 	 * The home page's hero/marquee link here with `?sample=<slug>` to open one
@@ -67,6 +69,7 @@
 	}
 
 	onMount(() => {
+		if (window.innerWidth <= 860) editorStore.leftPanelOpen = false;
 		editorStore.loadRecentColors();
 		// Preferences before the first render of the scene, so the saved
 		// background colour doesn't flash the default first.
@@ -148,8 +151,10 @@
 			<Inspector {engine} />
 		{/if}
 	</div>
-	<HelpOverlay />
-	<ExportModal />
+	<Gallery {engine} />
+	<ExportModal {engine} />
+	<Shortcuts />
+	<ContextMenu {engine} />
 	<Toast />
 	<PromptModal />
 </div>

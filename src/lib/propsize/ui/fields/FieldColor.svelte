@@ -28,13 +28,13 @@
 </script>
 
 <div class="color-row">
-	<input type="color" value={mixed ? '#000000' : value} oninput={handleInput} onchange={commit} />
+	<input type="color" aria-label={label} class:mixed value={mixed ? '#96897c' : value} oninput={handleInput} onchange={commit} />
 	<span class="fname">{label}</span>
 	<span class="hex" class:mixed>{mixed ? 'mixed' : value}</span>
 </div>
 {#if showRecents && editorStore.recentColors.length}
 	<div class="recent-strip">
-		<span class="recent-label">recent</span>
+		<span class="recent-label">Recent</span>
 		{#each editorStore.recentColors as c (c)}
 			<div
 				class="swatch sm"

@@ -1,82 +1,565 @@
 <script lang="ts">
+	/**
+	 * Export, in four tabs: a 3D file, code, a picture, or the project itself.
+	 *
+	 * The component is always mounted, but its contents only exist while it's
+	 * open. Measuring the scene and generating code both walk the whole
+	 * document, and doing that behind a closed dialog would run on every edit.
+	 */
+	import { tick, untrack } from 'svelte';
+	import { docStore } from '$lib/propsize/core/document.svelte';
+	import { galleryStore } from '$lib/propsize/core/gallery-store.svelte';
 	import { editorStore } from '$lib/propsize/core/editor.svelte';
-	import { generateThreeCode } from '$lib/propsize/core/emit-three';
+	import { emitThree, planScene } from '$lib/propsize/core/emit-three';
+	import type { EmitImage } from '$lib/propsize/core/emit-three';
+	import { emitR3F, emitThrelte } from '$lib/propsize/core/emit-jsx';
+	import {
+		EXPORT_FORMATS,
+		STL_UNITS,
+		exportFile,
+		exportImage,
+		exportPartsFile,
+		exportTree,
+		fileBase,
+		imageSize,
+		isMissingImport,
+		measureExport,
+		saveBlob
+	} from '$lib/propsize/core/export-files';
+	import type { ExportFormat, ExportScope } from '$lib/propsize/core/export-files';
 	import { serializeProject } from '$lib/propsize/core/serialize';
 	import { TOOLBAR_ICONS } from '$lib/propsize/core/icons';
+	import type { SceneEngine } from '$lib/propsize/core/scene-engine.svelte';
+	import FieldSegmented from './fields/FieldSegmented.svelte';
+	import FieldToggle from './fields/FieldToggle.svelte';
 
-	function safeName() {
-		return editorStore.exportName.replace(/[^a-zA-Z0-9]/g, '') || 'MyProp';
-	}
+	let { engine }: { engine: SceneEngine } = $props();
 
-	// The dialog is always mounted (it fades in with a class), so without the
-	// exportOpen check this regenerated the whole export on every edit while
-	// the dialog was closed.
-	let output = $derived(
-		!editorStore.exportOpen
-			? ''
-			: editorStore.exportTab === 'json'
-				? serializeProject()
-				: generateThreeCode(safeName())
+	type Tab = typeof editorStore.exportTab;
+	type Flavour = 'three' | 'r3f' | 'threlte';
+
+	const TABS: { id: Tab; label: string }[] = [
+		{ id: 'file', label: '3D file' },
+		{ id: 'code', label: 'Code' },
+		{ id: 'image', label: 'Image' },
+		{ id: 'project', label: 'Project' }
+	];
+	const FLAVOURS: { value: Flavour; label: string }[] = [
+		{ value: 'three', label: 'three.js' },
+		{ value: 'r3f', label: 'React Three Fiber' },
+		{ value: 'threlte', label: 'Threlte' }
+	];
+
+	let format = $state<ExportFormat>('glb');
+	let wantScope = $state<ExportScope>('all');
+	let ground = $state(true);
+	let stlUnit = $state('cm');
+	let flavour = $state<Flavour>('three');
+	let imageScale = $state('2');
+	let transparent = $state(false);
+	let shadow = $state(true);
+	let busy = $state(false);
+	let error = $state('');
+
+	let dialogEl = $state<HTMLDivElement>();
+	let open = $derived(editorStore.exportOpen);
+	let tab = $derived(editorStore.exportTab);
+	let hasSelection = $derived(docStore.selectedIds.length > 0);
+	let scope = $derived<ExportScope>(hasSelection ? wantScope : 'all');
+	let chosen = $derived(EXPORT_FORMATS.find((f) => f.id === format)!);
+	let stlMm = $derived(STL_UNITS.find((u) => u.value === stlUnit)?.mm ?? 10);
+
+	let stats = $derived(open && tab === 'file' ? measureExport(engine, scope) : null);
+	let plan = $derived(
+		open && tab === 'code'
+			? planScene(exportTree(scope), {
+					name: editorStore.exportName,
+					isMissing: (node) => isMissingImport(engine, node)
+				})
+			: null
 	);
+	let code = $derived(
+		!plan ? '' : flavour === 'three' ? emitThree(plan) : flavour === 'r3f' ? emitR3F(plan) : emitThrelte(plan)
+	);
+	let codeImages = $derived(plan?.images.filter((i) => !i.inline) ?? []);
+	let shot = $derived(open && tab === 'image' ? imageSize(engine, Number(imageScale)) : null);
+
+	const n = (v: number) => (Math.round(v * 100) / 100).toLocaleString();
+	const count = (v: number, one: string, many = one + 's') => `${v.toLocaleString()} ${v === 1 ? one : many}`;
+	const list = (names: string[]) =>
+		names.length > 4 ? `${names.slice(0, 4).join(', ')} and ${names.length - 4} more` : names.join(', ');
+
+	/** Printed size, in whichever unit gives a number a person can picture. */
+	let printed = $derived.by(() => {
+		if (!stats?.size || format !== 'stl') return '';
+		const { x, y, z } = stats.size;
+		const big = Math.max(x, y, z) * stlMm;
+		const [div, unit] = big >= 1000 ? [1000, 'm'] : big >= 10 ? [10, 'cm'] : [1, 'mm'];
+		return `${[x, z, y].map((v) => n((v * stlMm) / div)).join(' × ')} ${unit}`;
+	});
+
+	// ---- open and close ----------------------------------------------------------
+	const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), [tabindex="0"]';
+
+	$effect(() => {
+		if (!open) return;
+		const before = document.activeElement as HTMLElement | null;
+		error = '';
+		untrack(() => {
+			if (galleryStore.current) editorStore.exportName = galleryStore.current.name;
+		});
+		void tick().then(() => dialogEl?.focus());
+		return () => {
+			if (before?.isConnected) before.focus();
+		};
+	});
 
 	function close() {
 		editorStore.exportOpen = false;
 	}
-	async function copy() {
-		try {
-			await navigator.clipboard.writeText(output);
-			editorStore.toast('Copied to clipboard');
-		} catch {
-			editorStore.toast('Copy failed — select and copy manually');
+	function onKeydown(e: KeyboardEvent) {
+		// The dialog owns the keyboard while it's up. Letting these through would
+		// have the viewport act on them as well.
+		e.stopPropagation();
+		if (e.key === 'Escape') {
+			e.preventDefault();
+			close();
+			return;
+		}
+		if (e.key !== 'Tab' || !dialogEl) return;
+		const items = [...dialogEl.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent);
+		if (!items.length) return;
+		const first = items[0];
+		const last = items[items.length - 1];
+		const at = document.activeElement;
+		if (e.shiftKey && (at === first || at === dialogEl)) {
+			e.preventDefault();
+			last.focus();
+		} else if (!e.shiftKey && at === last) {
+			e.preventDefault();
+			first.focus();
 		}
 	}
-	function download() {
-		const isCode = editorStore.exportTab === 'code';
-		const blob = new Blob([output], { type: isCode ? 'text/javascript' : 'application/json' });
-		const a = document.createElement('a');
-		a.href = URL.createObjectURL(blob);
-		a.download = isCode ? `create${safeName()}.js` : `${safeName()}.propsize.json`;
-		a.click();
-		// Revoking in the same tick can cancel the download in some browsers.
-		setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+	function onTabKey(e: KeyboardEvent) {
+		if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+		e.preventDefault();
+		const i = TABS.findIndex((t) => t.id === tab);
+		const next = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length];
+		setTab(next.id);
+		dialogEl?.querySelector<HTMLElement>(`#export-tab-${next.id}`)?.focus();
+	}
+	function setTab(id: Tab) {
+		editorStore.exportTab = id;
+		error = '';
+	}
+
+	// ---- saving -------------------------------------------------------------------
+	async function run(job: () => Promise<string>) {
+		if (busy) return;
+		busy = true;
+		error = '';
+		try {
+			editorStore.toast(await job());
+		} catch (e) {
+			console.error('Propsize: export failed', e);
+			error = e instanceof Error ? e.message : 'The export failed.';
+		} finally {
+			busy = false;
+		}
+	}
+	const saved = (name: string, notes: string[]) => [`Saved ${name}`, ...notes].join('. ');
+
+	const downloadFile = () =>
+		run(async () => {
+			const out = await exportFile(engine, { format, scope, name: editorStore.exportName, ground, stlMm });
+			saveBlob(out.blob, out.filename);
+			return saved(out.filename, [
+				...(out.missing.length ? [`Left out ${list(out.missing)}`] : []),
+				...out.warnings
+			]);
+		});
+
+	const downloadParts = () =>
+		run(async () => {
+			if (!plan) return '';
+			const out = await exportPartsFile(engine, plan.parts, plan.partsFile);
+			saveBlob(out.blob, out.filename);
+			return saved(out.filename, out.warnings);
+		});
+
+	const downloadImage = (img: EmitImage) =>
+		run(async () => {
+			saveBlob(await (await fetch(img.url)).blob(), img.filename);
+			return `Saved ${img.filename}`;
+		});
+
+	const downloadPicture = () =>
+		run(async () => {
+			const name = `${fileBase(editorStore.exportName)}.png`;
+			saveBlob(await exportImage(engine, { scale: Number(imageScale), transparent, shadow }), name);
+			return `Saved ${name}`;
+		});
+
+	function downloadCode() {
+		if (!plan) return;
+		const ext = { three: 'js', r3f: 'jsx', threlte: 'svelte' }[flavour];
+		const name = flavour === 'three' ? `create${plan.name}.${ext}` : `${plan.name}.${ext}`;
+		saveBlob(new Blob([code], { type: 'text/plain' }), name);
+		editorStore.toast(`Saved ${name}`);
+	}
+	async function copyCode() {
+		try {
+			await navigator.clipboard.writeText(code);
+			editorStore.toast('Copied');
+		} catch {
+			error = 'The browser blocked copying. Select the code and copy it by hand.';
+		}
+	}
+	function downloadProject() {
+		const name = `${fileBase(editorStore.exportName)}.propsize.json`;
+		saveBlob(new Blob([serializeProject()], { type: 'application/json' }), name);
+		editorStore.toast(`Saved ${name}`);
 	}
 </script>
 
-<div
-	class="ps-modal-backdrop"
-	class:show={editorStore.exportOpen}
-	onclick={(e) => {
-		if (e.target === e.currentTarget) close();
-	}}
->
-	<div class="ps-modal">
-		<div class="ps-modal-head">
-			<h2>Export</h2>
-			<div class="ps-modal-tabs">
-				<button
-					type="button"
-					class="ps-mtab"
-					class:active={editorStore.exportTab === 'code'}
-					onclick={() => (editorStore.exportTab = 'code')}>three.js</button
-				>
-				<button
-					type="button"
-					class="ps-mtab"
-					class:active={editorStore.exportTab === 'json'}
-					onclick={() => (editorStore.exportTab = 'json')}>json</button
-				>
+{#snippet nameField()}
+	<label class="field-row">
+		<span>Name</span>
+		<input type="text" class="name" bind:value={editorStore.exportName} spellcheck="false" placeholder="MyProp" />
+	</label>
+{/snippet}
+
+{#snippet scopeField()}
+	<FieldSegmented
+		label="What to export"
+		value={scope}
+		options={[
+			{ value: 'all', label: 'Everything' },
+			...(hasSelection ? [{ value: 'selection', label: `Selected (${docStore.selectionRoots().length})` }] : [])
+		]}
+		onchange={(v) => (wantScope = v as ExportScope)}
+	/>
+{/snippet}
+
+{#if open}
+	<div
+		class="ps-modal-backdrop show"
+		role="presentation"
+		onclick={(e) => {
+			if (e.target === e.currentTarget) close();
+		}}
+	>
+		<div
+			class="ps-modal"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="export-title"
+			tabindex="-1"
+			bind:this={dialogEl}
+			onkeydown={onKeydown}
+		>
+			<div class="ps-modal-head">
+				<h2 id="export-title">Export</h2>
+				<div class="ps-modal-tabs" role="tablist" aria-label="Export type">
+					{#each TABS as t (t.id)}
+						<button
+							type="button"
+							class="ps-mtab"
+							class:active={tab === t.id}
+							id="export-tab-{t.id}"
+							role="tab"
+							aria-selected={tab === t.id}
+							aria-controls="export-panel"
+							tabindex={tab === t.id ? 0 : -1}
+							onclick={() => setTab(t.id)}
+							onkeydown={onTabKey}>{t.label}</button
+						>
+					{/each}
+				</div>
+				<button type="button" class="ps-modal-close" onclick={close} aria-label="Close">
+					{@html TOOLBAR_ICONS.close}
+				</button>
 			</div>
-			<button class="ps-modal-close" onclick={close} aria-label="Close">{@html TOOLBAR_ICONS.close}</button>
-		</div>
-		<div class="ps-modal-body">
-			{#if editorStore.exportTab === 'code'}
-				<input type="text" bind:value={editorStore.exportName} spellcheck="false" placeholder="MyProp" />
-			{/if}
-			<pre class="ps-code-out">{output}</pre>
-		</div>
-		<div class="ps-modal-foot">
-			<button class="btn" onclick={copy}>Copy to clipboard</button>
-			<button class="btn primary" onclick={download}>Download file</button>
+
+			<div class="ps-modal-body" id="export-panel" role="tabpanel" aria-labelledby="export-tab-{tab}">
+				{#if tab === 'file'}
+					<div class="formats" role="radiogroup" aria-label="File type">
+						{#each EXPORT_FORMATS as f (f.id)}
+							<label class="format" class:on={format === f.id}>
+								<input type="radio" name="export-format" value={f.id} bind:group={format} />
+								<b>{f.label}</b>
+								<span>{f.use}</span>
+							</label>
+						{/each}
+					</div>
+					<div class="options">
+						{@render nameField()}
+						{@render scopeField()}
+						<FieldToggle
+							label="Centre it and sit it on the ground"
+							value={ground}
+							onchange={(v) => (ground = v)}
+						/>
+						{#if format === 'stl'}
+							<FieldSegmented
+								label="One unit prints as"
+								value={stlUnit}
+								options={STL_UNITS}
+								onchange={(v) => (stlUnit = v)}
+							/>
+						{/if}
+					</div>
+					{#if stats}
+						<dl class="readout">
+							<div>
+								<dt>Size</dt>
+								<dd>
+									{#if stats.size}{n(stats.size.x)} × {n(stats.size.y)} × {n(stats.size.z)}{:else}Empty{/if}
+								</dd>
+								<dd class="sub">width × height × depth</dd>
+							</div>
+							<div>
+								<dt>Detail</dt>
+								<dd>{count(stats.triangles, 'triangle')}</dd>
+								<dd class="sub">{count(stats.objects, 'object')}</dd>
+							</div>
+							{#if printed}
+								<div>
+									<dt>Prints at</dt>
+									<dd>{printed}</dd>
+									<dd class="sub">width × depth × height</dd>
+								</div>
+							{/if}
+						</dl>
+						{#if stats.missing.length}
+							<p class="note">
+								{list(stats.missing)}
+								{stats.missing.length === 1 ? "isn't" : "aren't"} loaded, so
+								{stats.missing.length === 1 ? 'it' : 'they'} won't be in the file. Reconnect the folder in Library to
+								include {stats.missing.length === 1 ? 'it' : 'them'}.
+							</p>
+						{/if}
+						{#if stats.wireframe}
+							<p class="note">Wireframe is only a way of drawing here. The file will have solid surfaces.</p>
+						{/if}
+					{/if}
+				{:else if tab === 'code' && plan}
+					<div class="options">
+						{@render nameField()}
+						<FieldSegmented
+							label="Written for"
+							value={flavour}
+							options={FLAVOURS}
+							onchange={(v) => (flavour = v as Flavour)}
+						/>
+						{@render scopeField()}
+					</div>
+					{#if plan.parts.length || codeImages.length}
+						<div class="files">
+							<p>
+								This code loads {plan.parts.length + codeImages.length === 1 ? 'a file' : 'some files'}. Put
+								{plan.parts.length + codeImages.length === 1 ? 'it' : 'them'} in your site's public folder.
+							</p>
+							{#if plan.parts.length}
+								<button type="button" class="btn" disabled={busy} onclick={downloadParts}>{plan.partsFile}</button>
+							{/if}
+							{#each codeImages as img (img.constant)}
+								<button type="button" class="btn" disabled={busy} onclick={() => downloadImage(img)}>
+									{img.filename}
+								</button>
+							{/each}
+						</div>
+					{/if}
+					{#if plan.missing.length}
+						<p class="note">
+							{list(plan.missing)}
+							{plan.missing.length === 1 ? "isn't" : "aren't"} loaded, so the code has an empty group in
+							{plan.missing.length === 1 ? 'its' : 'their'} place.
+						</p>
+					{/if}
+					<!-- A scrolling region has to be reachable from the keyboard. -->
+					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+					<pre class="ps-code-out" tabindex="0" aria-label="Generated code">{code}</pre>
+				{:else if tab === 'image'}
+					<p class="lead">A picture of the view behind this window. Close it to change the angle.</p>
+					<div class="options">
+						{@render nameField()}
+						<FieldSegmented
+							label="Size"
+							value={imageScale}
+							options={[
+								{ value: '1', label: 'Screen size' },
+								{ value: '2', label: '2×' },
+								{ value: '4', label: '4×' }
+							]}
+							onchange={(v) => (imageScale = v)}
+						/>
+						<FieldToggle label="Transparent background" value={transparent} onchange={(v) => (transparent = v)} />
+						<FieldToggle label="Shadow on the ground" value={shadow} onchange={(v) => (shadow = v)} />
+					</div>
+					{#if shot}
+						<dl class="readout">
+							<div>
+								<dt>Picture</dt>
+								<dd>{shot.width.toLocaleString()} × {shot.height.toLocaleString()}</dd>
+								<dd class="sub">pixels, PNG</dd>
+							</div>
+						</dl>
+						{#if shot.scale < Number(imageScale)}
+							<p class="note">This is the largest picture your graphics card can draw.</p>
+						{/if}
+					{/if}
+				{:else if tab === 'project'}
+					<p class="lead">
+						Saves the whole scene as a file you can open in Propsize again, on any computer, with every shape still
+						editable. Other 3D apps can't read it.
+					</p>
+					<div class="options">{@render nameField()}</div>
+				{/if}
+				{#if error}<p class="error" role="alert">{error}</p>{/if}
+			</div>
+
+			<div class="ps-modal-foot">
+				{#if tab === 'file'}
+					<button type="button" class="btn primary" disabled={busy || !stats?.triangles} onclick={downloadFile}>
+						{busy ? 'Preparing…' : `Download ${chosen.label}`}
+					</button>
+				{:else if tab === 'code'}
+					<button type="button" class="btn" onclick={downloadCode}>Download</button>
+					<button type="button" class="btn primary" onclick={copyCode}>Copy code</button>
+				{:else if tab === 'image'}
+					<button type="button" class="btn primary" disabled={busy} onclick={downloadPicture}>
+						{busy ? 'Drawing…' : 'Download PNG'}
+					</button>
+				{:else}
+					<button type="button" class="btn primary" onclick={downloadProject}>Download project</button>
+				{/if}
+			</div>
 		</div>
 	</div>
-</div>
+{/if}
+
+<style>
+	.ps-modal:focus {
+		outline: none;
+	}
+	.formats {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+		gap: 6px;
+		margin-bottom: 16px;
+	}
+	.format {
+		position: relative;
+		display: block;
+		padding: 10px 12px;
+		background: var(--bg-2);
+		border: 1px solid var(--edge);
+		border-radius: 6px;
+		cursor: pointer;
+		line-height: 1.45;
+	}
+	.format input {
+		position: absolute;
+		opacity: 0;
+	}
+	.format b {
+		display: block;
+		font-family: var(--font-disp);
+		font-size: 14px;
+		color: var(--ink-0);
+	}
+	.format span {
+		font-size: 11.5px;
+		color: var(--ink-1);
+	}
+	.format:hover {
+		border-color: var(--brass-dim);
+	}
+	.format.on {
+		border-color: var(--brass);
+		background: var(--bg-3);
+	}
+	.format.on b {
+		color: var(--brass-hi);
+	}
+	.format:focus-within {
+		outline: 2px solid var(--brass-hi);
+		outline-offset: 2px;
+	}
+	.options {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		max-width: 420px;
+		margin-bottom: 14px;
+	}
+	.field-row {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		font-size: 12px;
+		color: var(--ink-1);
+	}
+	.options .field-row input.name {
+		flex: 1;
+		margin: 0;
+	}
+	.lead,
+	.note,
+	.error,
+	.files p {
+		margin: 0 0 12px;
+		font-size: 12.5px;
+		line-height: 1.55;
+		color: var(--ink-1);
+		max-width: 60ch;
+	}
+	.note {
+		padding-left: 10px;
+		border-left: 2px solid var(--brass-dim);
+	}
+	.error {
+		color: var(--danger-hi);
+	}
+	.files {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-bottom: 12px;
+	}
+	.files p {
+		flex-basis: 100%;
+		margin-bottom: 2px;
+	}
+	.files .btn {
+		font-family: var(--font-body);
+	font-variant-numeric: tabular-nums;
+		font-size: 11.5px;
+	}
+	.readout {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px 28px;
+		margin: 0 0 14px;
+	}
+	.readout dt {
+		font-size: 11.5px;
+		color: var(--ink-1);
+	}
+	.readout dd {
+		margin: 2px 0 0;
+		font-family: var(--font-body);
+	font-variant-numeric: tabular-nums;
+		font-size: 13px;
+		color: var(--ink-0);
+	}
+	.readout dd.sub {
+		font-size: 10.5px;
+		color: var(--ink-1);
+	}
+	.ps-code-out:focus-visible {
+		outline: 2px solid var(--brass-hi);
+		outline-offset: 2px;
+	}
+</style>

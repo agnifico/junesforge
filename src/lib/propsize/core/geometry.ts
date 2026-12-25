@@ -60,22 +60,22 @@ function emitShapeConstructor(profile: Profile): string {
 
 /** Shared trailing fields for the shapes that can be swept through part of a turn. */
 const ARC_FIELDS: GeoField[] = [
-	{ key: 'thetaStart', label: 'Sweep start', min: 0, max: 360, step: 1, unit: '°' },
-	{ key: 'thetaLength', label: 'Sweep', min: 1, max: 360, step: 1, unit: '°' }
+	{ key: 'thetaStart', label: 'Slice start', min: 0, max: 360, step: 1, unit: '°' },
+	{ key: 'thetaLength', label: 'Slice', min: 1, max: 360, step: 1, unit: '°' }
 ];
 
 export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 	box: {
-		label: 'Cube',
+		label: 'Box',
 		icon: ICONS.box,
 		defaults: { width: 1, height: 1, depth: 1, wSeg: 1, hSeg: 1, dSeg: 1 },
 		fields: [
 			{ key: 'width', label: 'Width', min: 0.05, max: 8, step: 0.05 },
 			{ key: 'height', label: 'Height', min: 0.05, max: 8, step: 0.05 },
 			{ key: 'depth', label: 'Depth', min: 0.05, max: 8, step: 0.05 },
-			{ key: 'wSeg', label: 'Width segs', min: 1, max: 16, step: 1, int: true },
-			{ key: 'hSeg', label: 'Height segs', min: 1, max: 16, step: 1, int: true },
-			{ key: 'dSeg', label: 'Depth segs', min: 1, max: 16, step: 1, int: true }
+			{ key: 'wSeg', label: 'Columns', min: 1, max: 16, step: 1, int: true },
+			{ key: 'hSeg', label: 'Rows', min: 1, max: 16, step: 1, int: true },
+			{ key: 'dSeg', label: 'Layers', min: 1, max: 16, step: 1, int: true }
 		],
 		build: (p) =>
 			new THREE.BoxGeometry(
@@ -97,12 +97,12 @@ export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 		defaults: { radius: 0.75, wSeg: 8, hSeg: 6, phiStart: 0, phiLength: 360, thetaStart: 0, thetaLength: 180 },
 		fields: [
 			{ key: 'radius', label: 'Radius', min: 0.05, max: 6, step: 0.05 },
-			{ key: 'wSeg', label: 'Width segs', min: 3, max: 48, step: 1, int: true },
-			{ key: 'hSeg', label: 'Height segs', min: 2, max: 32, step: 1, int: true },
-			{ key: 'phiStart', label: 'Sweep start', min: 0, max: 360, step: 1, unit: '°' },
-			{ key: 'phiLength', label: 'Sweep', min: 1, max: 360, step: 1, unit: '°' },
-			{ key: 'thetaStart', label: 'From pole', min: 0, max: 180, step: 1, unit: '°' },
-			{ key: 'thetaLength', label: 'Pole span', min: 1, max: 180, step: 1, unit: '°' }
+			{ key: 'wSeg', label: 'Columns', min: 3, max: 48, step: 1, int: true },
+			{ key: 'hSeg', label: 'Rows', min: 2, max: 32, step: 1, int: true },
+			{ key: 'phiStart', label: 'Slice start', min: 0, max: 360, step: 1, unit: '°' },
+			{ key: 'phiLength', label: 'Slice', min: 1, max: 360, step: 1, unit: '°' },
+			{ key: 'thetaStart', label: 'Cut from top', min: 0, max: 180, step: 1, unit: '°' },
+			{ key: 'thetaLength', label: 'Height kept', min: 1, max: 180, step: 1, unit: '°' }
 		],
 		build: (p) =>
 			new THREE.SphereGeometry(
@@ -162,9 +162,9 @@ export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 		defaults: { radius: 0.6, tube: 0.25, radialSeg: 8, tubularSeg: 20, arc: 360 },
 		fields: [
 			{ key: 'radius', label: 'Radius', min: 0.05, max: 6, step: 0.05 },
-			{ key: 'tube', label: 'Tube', min: 0.02, max: 2, step: 0.02 },
-			{ key: 'radialSeg', label: 'Radial segs', min: 3, max: 32, step: 1, int: true },
-			{ key: 'tubularSeg', label: 'Tubular segs', min: 3, max: 64, step: 1, int: true },
+			{ key: 'tube', label: 'Thickness', min: 0.02, max: 2, step: 0.02 },
+			{ key: 'radialSeg', label: 'Sides', min: 3, max: 32, step: 1, int: true },
+			{ key: 'tubularSeg', label: 'Smoothness', min: 3, max: 64, step: 1, int: true },
 			{ key: 'arc', label: 'Arc', min: 10, max: 360, step: 5, unit: '°' }
 		],
 		build: (p) =>
@@ -184,11 +184,11 @@ export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 		defaults: { radius: 0.5, tube: 0.18, tubularSeg: 64, radialSeg: 8, p: 2, q: 3 },
 		fields: [
 			{ key: 'radius', label: 'Radius', min: 0.05, max: 5, step: 0.05 },
-			{ key: 'tube', label: 'Tube', min: 0.02, max: 1.5, step: 0.02 },
-			{ key: 'tubularSeg', label: 'Tubular segs', min: 8, max: 200, step: 1, int: true },
-			{ key: 'radialSeg', label: 'Radial segs', min: 3, max: 32, step: 1, int: true },
-			{ key: 'p', label: 'P (winds)', min: 1, max: 10, step: 1, int: true },
-			{ key: 'q', label: 'Q (winds)', min: 1, max: 10, step: 1, int: true }
+			{ key: 'tube', label: 'Thickness', min: 0.02, max: 1.5, step: 0.02 },
+			{ key: 'tubularSeg', label: 'Smoothness', min: 8, max: 200, step: 1, int: true },
+			{ key: 'radialSeg', label: 'Sides', min: 3, max: 32, step: 1, int: true },
+			{ key: 'p', label: 'Loops around', min: 1, max: 10, step: 1, int: true },
+			{ key: 'q', label: 'Loops through', min: 1, max: 10, step: 1, int: true }
 		],
 		build: (p) =>
 			new THREE.TorusKnotGeometry(
@@ -207,11 +207,11 @@ export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 		icon: ICONS.cylinder,
 		defaults: { radiusTop: 0.5, radiusBottom: 0.5, height: 1.2, radialSeg: 8, heightSeg: 1, openEnded: false, thetaStart: 0, thetaLength: 360 },
 		fields: [
-			{ key: 'radiusTop', label: 'Radius top', min: 0, max: 5, step: 0.05 },
-			{ key: 'radiusBottom', label: 'Radius bottom', min: 0, max: 5, step: 0.05 },
+			{ key: 'radiusTop', label: 'Top radius', min: 0, max: 5, step: 0.05 },
+			{ key: 'radiusBottom', label: 'Bottom radius', min: 0, max: 5, step: 0.05 },
 			{ key: 'height', label: 'Height', min: 0.05, max: 8, step: 0.05 },
-			{ key: 'radialSeg', label: 'Radial segs', min: 3, max: 32, step: 1, int: true },
-			{ key: 'heightSeg', label: 'Height segs', min: 1, max: 16, step: 1, int: true },
+			{ key: 'radialSeg', label: 'Sides', min: 3, max: 32, step: 1, int: true },
+			{ key: 'heightSeg', label: 'Rows', min: 1, max: 16, step: 1, int: true },
 			{ key: 'openEnded', label: 'Open ended', bool: true },
 			...ARC_FIELDS
 		],
@@ -231,8 +231,8 @@ export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 		fields: [
 			{ key: 'radius', label: 'Radius', min: 0.05, max: 5, step: 0.05 },
 			{ key: 'height', label: 'Height', min: 0.05, max: 8, step: 0.05 },
-			{ key: 'radialSeg', label: 'Radial segs', min: 3, max: 32, step: 1, int: true },
-			{ key: 'heightSeg', label: 'Height segs', min: 1, max: 16, step: 1, int: true },
+			{ key: 'radialSeg', label: 'Sides', min: 3, max: 32, step: 1, int: true },
+			{ key: 'heightSeg', label: 'Rows', min: 1, max: 16, step: 1, int: true },
 			{ key: 'openEnded', label: 'Open ended', bool: true },
 			...ARC_FIELDS
 		],
@@ -251,8 +251,8 @@ export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 		fields: [
 			{ key: 'width', label: 'Width', min: 0.05, max: 10, step: 0.05 },
 			{ key: 'height', label: 'Height', min: 0.05, max: 10, step: 0.05 },
-			{ key: 'wSeg', label: 'Width segs', min: 1, max: 32, step: 1, int: true },
-			{ key: 'hSeg', label: 'Height segs', min: 1, max: 32, step: 1, int: true }
+			{ key: 'wSeg', label: 'Columns', min: 1, max: 32, step: 1, int: true },
+			{ key: 'hSeg', label: 'Rows', min: 1, max: 32, step: 1, int: true }
 		],
 		build: (p) =>
 			new THREE.PlaneGeometry(p.width as number, p.height as number, p.wSeg as number, p.hSeg as number),
@@ -265,7 +265,7 @@ export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 		defaults: { radius: 0.75, segments: 24, thetaStart: 0, thetaLength: 360 },
 		fields: [
 			{ key: 'radius', label: 'Radius', min: 0.05, max: 6, step: 0.05 },
-			{ key: 'segments', label: 'Segments', min: 3, max: 64, step: 1, int: true },
+			{ key: 'segments', label: 'Sides', min: 3, max: 64, step: 1, int: true },
 			...ARC_FIELDS
 		],
 		build: (p) =>
@@ -281,8 +281,8 @@ export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 		fields: [
 			{ key: 'innerRadius', label: 'Inner radius', min: 0, max: 6, step: 0.05 },
 			{ key: 'outerRadius', label: 'Outer radius', min: 0.05, max: 6, step: 0.05 },
-			{ key: 'thetaSegments', label: 'Segments', min: 3, max: 64, step: 1, int: true },
-			{ key: 'phiSegments', label: 'Radial segs', min: 1, max: 16, step: 1, int: true },
+			{ key: 'thetaSegments', label: 'Sides', min: 3, max: 64, step: 1, int: true },
+			{ key: 'phiSegments', label: 'Sides', min: 1, max: 16, step: 1, int: true },
 			...ARC_FIELDS
 		],
 		build: (p) =>
@@ -300,9 +300,9 @@ export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 		fields: [
 			{ key: 'radius', label: 'Radius', min: 0.02, max: 4, step: 0.05 },
 			{ key: 'height', label: 'Body height', min: 0, max: 8, step: 0.05 },
-			{ key: 'capSegments', label: 'Cap segs', min: 1, max: 24, step: 1, int: true },
-			{ key: 'radialSegments', label: 'Radial segs', min: 3, max: 48, step: 1, int: true },
-			{ key: 'heightSegments', label: 'Height segs', min: 1, max: 16, step: 1, int: true }
+			{ key: 'capSegments', label: 'Cap smoothness', min: 1, max: 24, step: 1, int: true },
+			{ key: 'radialSegments', label: 'Sides', min: 3, max: 48, step: 1, int: true },
+			{ key: 'heightSegments', label: 'Rows', min: 1, max: 16, step: 1, int: true }
 		],
 		build: (p) =>
 			new THREE.CapsuleGeometry(
@@ -320,10 +320,10 @@ export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 		// useful for showing a vessel's inside, or for half a column against a wall.
 		defaults: { profile: defaultProfile(), segments: 16, curveSegments: 12, phiStart: 0, phiLength: 360 },
 		fields: [
-			{ key: 'segments', label: 'Revolve segs', min: 3, max: 64, step: 1, int: true },
-			{ key: 'curveSegments', label: 'Curve detail', min: 2, max: 32, step: 1, int: true },
-			{ key: 'phiStart', label: 'Sweep start', min: 0, max: 360, step: 1, unit: '°' },
-			{ key: 'phiLength', label: 'Sweep', min: 1, max: 360, step: 1, unit: '°' }
+			{ key: 'segments', label: 'Sides', min: 3, max: 64, step: 1, int: true },
+			{ key: 'curveSegments', label: 'Curve smoothness', min: 2, max: 32, step: 1, int: true },
+			{ key: 'phiStart', label: 'Slice start', min: 0, max: 360, step: 1, unit: '°' },
+			{ key: 'phiLength', label: 'Slice', min: 1, max: 360, step: 1, unit: '°' }
 		],
 		build: (p) =>
 			new THREE.LatheGeometry(
@@ -358,10 +358,10 @@ export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 			{ key: 'depth', label: 'Depth', min: 0.02, max: 4, step: 0.02 },
 			{ key: 'steps', label: 'Steps', min: 1, max: 12, step: 1, int: true },
 			{ key: 'bevelEnabled', label: 'Bevel', bool: true },
-			{ key: 'bevelThickness', label: 'Bevel thick', min: 0, max: 0.4, step: 0.01 },
-			{ key: 'bevelSize', label: 'Bevel size', min: 0, max: 0.4, step: 0.01 },
-			{ key: 'bevelSegments', label: 'Bevel segs', min: 1, max: 8, step: 1, int: true },
-			{ key: 'curveSegments', label: 'Curve detail', min: 2, max: 32, step: 1, int: true }
+			{ key: 'bevelThickness', label: 'Bevel depth', min: 0, max: 0.4, step: 0.01 },
+			{ key: 'bevelSize', label: 'Bevel width', min: 0, max: 0.4, step: 0.01 },
+			{ key: 'bevelSegments', label: 'Bevel smoothness', min: 1, max: 8, step: 1, int: true },
+			{ key: 'curveSegments', label: 'Curve smoothness', min: 2, max: 32, step: 1, int: true }
 		],
 		build: (p) =>
 			new THREE.ExtrudeGeometry(profileToShape(shapeProf(p)), {
@@ -376,6 +376,22 @@ export const GEO_DEFS: Record<PrimitiveType, GeoDef> = {
 		code: (p) =>
 			`new THREE.ExtrudeGeometry(${emitShapeConstructor(shapeProf(p))}, { depth: ${f(n(p, 'depth'))}, steps: ${p.steps}, bevelEnabled: ${!!p.bevelEnabled}, bevelThickness: ${f(n(p, 'bevelThickness'))}, bevelSize: ${f(n(p, 'bevelSize'))}, bevelSegments: ${p.bevelSegments}, curveSegments: ${p.curveSegments} })`
 	}
+};
+
+/** Fields that say nothing the Size row doesn't already. The inspector leaves
+ *  them out, so there's one place to make something bigger, not two. */
+export const SIZE_ONLY: Partial<Record<PrimitiveType, string[]>> = {
+	box: ['width', 'height', 'depth'],
+	plane: ['width', 'height'],
+	sphere: ['radius'],
+	icosa: ['radius'],
+	octa: ['radius'],
+	dodeca: ['radius'],
+	tetra: ['radius'],
+	cone: ['radius', 'height'],
+	circle: ['radius'],
+	cylinder: ['height'],
+	extrude: ['depth']
 };
 
 export const PRIMITIVE_TYPES = Object.keys(GEO_DEFS) as PrimitiveType[];

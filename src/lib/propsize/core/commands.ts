@@ -41,6 +41,7 @@ export function runAction(id: ActionId, engine: SceneEngine): boolean {
 		case 'select.none':
 			if (engine.cancelDrag()) return true;
 			if (editorStore.contextMenu) { editorStore.contextMenu = null; return true; }
+			if (editorStore.repeat.open) { editorStore.repeat.open = false; return true; }
 			if (inMesh) {
 				if (editorStore.isolationTool === 'model' && engine.hasModelSelection()) engine.clearModelSelection();
 				else engine.exitIsolation();
@@ -50,6 +51,11 @@ export function runAction(id: ActionId, engine: SceneEngine): boolean {
 		case 'select.linked': if (first) engine.selectLinked(first); return true;
 
 		case 'place.drop': engine.dropDown(); return true;
+		case 'place.flat': engine.layFlat(); return true;
+		case 'place.repeat':
+			if (sel.length || editorStore.repeat.open) editorStore.repeat.open = !editorStore.repeat.open;
+			else editorStore.toast('Select something to repeat');
+			return true;
 		case 'place.corners': engine.copyAcross(['x', 'z']); return true;
 		case 'place.smart':
 			editorStore.smartSnap = !editorStore.smartSnap;

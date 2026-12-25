@@ -19,7 +19,11 @@ import { randomPaletteColor } from './palette';
 import { defaultTransform, f, round3, D2R, R2D } from './utils';
 import { applyFollow, captureFollow, eulerQuat, quatDegrees, type Follow } from './link-follow';
 import { shiftBox, snapAxis, snapMove, type SnapBox } from './snapping';
-import { snapPointsOf } from './snap-points';
+import { surfaceOf } from './surface';
+import { marksNear, movedGrip, pickGrip, placedOf, restingTurn, turnToFit, type Grip, type Mark, type View } from './attach';
+import { EdgeLines } from './edge-lines';
+import { reflectByMetal } from './three-utils';
+import { RepeatGhosts } from './repeat-ghosts';
 import { GuidesView } from './guides-view';
 import { SimpleOrbitControls } from './orbit-controls';
 import { isGroup, isPrimitive, isImported, isAuthoredMesh } from './types';
@@ -211,6 +215,7 @@ type DragTarget = {
 	node: SceneNode;
 	parent: THREE.Object3D;
 	pos: Vec3;
+	rot: Vec3;
 	scale: Vec3;
 	worldPos: THREE.Vector3;
 	worldQ: THREE.Quaternion;
@@ -237,9 +242,14 @@ type Drag = {
 	sides: Vec3 | null;
 	resizeAxis: Axis | null;
 	frame: ResizeFrame | null;
-	/** Corner-to-corner: the point being carried, and where it can land. */
-	point: THREE.Vector3 | null;
-	points: THREE.Vector3[];
+	/** Attach: what's being held, what it's on, and everything it could land on. */
+	grip: Grip | null;
+	land: Grip | null;
+	solid: THREE.Mesh[];
+	/** Linked copies that turn along. Fitting to one of those would chase itself. */
+	turning: Set<string>;
+	/** Turning on the spot after a face was attached. */
+	spin: boolean;
 	fromBody: boolean;
 	started: boolean;
 	x0: number;
@@ -251,6 +261,9 @@ type Drag = {
 	others: SnapBox[];
 	readout: string;
 };
+
+/** The ways To corners can mirror. */
+const ACROSS: Record<'both' | 'x' | 'z', Axis[]> = { both: ['x', 'z'], x: ['x'], z: ['z'] };
 
 const SIZE_NAME: Record<Axis, string> = { x: 'W', y: 'H', z: 'D' };
 const signed = (v: number) => (v >= 0 ? '+' : '') + f(v);
@@ -288,6 +301,8 @@ export class SceneEngine {
 	/** Size of each selected top-level object, by id. Republished on every sync,
 	 *  so the Size fields run live while something is being dragged. */
 	selectionSizes = $state.raw<Record<string, Vec3>>({});
+	/** The room the whole selection takes up, square to the world. */
+	overallSize = $state.raw<Vec3 | null>(null);
 	/** Triangles in the selection. */
 	selectionTris = $state(0);
 	modelSelCount = $state(0);
@@ -308,6 +323,8 @@ export class SceneEngine {
 	#gizmoHandles: Record<Exclude<GizmoMode, 'points'>, THREE.Object3D[]> = { translate: [], rotate: [], scale: [] };
 	#drag: Drag | null = null;
 	#guides = new GuidesView();
+	#edges = new EdgeLines();
+	#ghosts = new RepeatGhosts();
 	/** Text that rides along with the cursor during a drag: distance, angle, size. */
 	dragReadout = $state<{ x: number; y: number; text: string } | null>(null);
 	/** Measurements drawn beside snap guides, in viewport pixels. */
@@ -326,7 +343,12 @@ export class SceneEngine {
 		this.camera = new THREE.PerspectiveCamera(45, 1, 0.05, 500);
 		this.camera.position.set(6, 5, 8);
 
-		this.renderer = new THREE.WebGLRenderer({ antialias: true });
+		this.renderer = new THREE.WebGLRenderer({
+			antialias: true,
+			// Keeps the last picture readable, so page-capture tools don't come
+			// back with an empty view.
+			preserveDrawingBuffer: true
+		});
 		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 		this.renderer.shadowMap.enabled = true;
 		this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -354,6 +376,7 @@ export class SceneEngine {
 		// `environment` only — not `background`, which stays the flat studio
 		// colour the user picked.
 		this.scene.environment = this.#envTexture;
+		// How much of it each mesh gets is set as it's drawn: see reflectByMetal.
 
 		this.hemiLight = new THREE.HemisphereLight(0xdfe6ea, 0x2a2620, editorStore.ambientIntensity);
 		this.scene.add(this.hemiLight);
@@ -387,7 +410,8 @@ export class SceneEngine {
 		this.controls.target.set(0, 1.2, 0);
 
 		this.#buildGizmo();
-		this.helpersGroup.add(this.#guides.group);
+		this.helpersGroup.add(this.#guides.group, this.#edges.group, this.#ghosts.group);
+		this.#buildSpinRing();
 
 		this.#resizeObserver = new ResizeObserver(this.#onResize);
 		this.#resizeObserver.observe(holder);
@@ -411,6 +435,8 @@ export class SceneEngine {
 		window.removeEventListener('pointermove', this.#onDragMove);
 		window.removeEventListener('pointerup', this.#onDragUp);
 		this.#guides.dispose();
+		this.#edges.dispose();
+		this.#ghosts.clear();
 		window.removeEventListener('pointermove', this.#onMarqueeMove);
 		window.removeEventListener('pointerup', this.#onMarqueeUp);
 		this.threeObjects.forEach(disposeObject3D);
@@ -450,6 +476,7 @@ export class SceneEngine {
 		this.#stepCamera();
 		this.controls.update();
 		this.#placeOutlines();
+		this.#edges.update(this.sceneRoot, editorStore.showEdges && !editorStore.wireAll && !editorStore.isolatedId);
 		this.#updateGizmoTransform();
 		this.#updateGuideLabels();
 		this.#syncEditSession();
@@ -535,6 +562,9 @@ export class SceneEngine {
 			let obj = this.threeObjects.get(node.id);
 			if (!obj) {
 				obj = this.#createObject(node);
+				obj.traverse((o) => {
+					if ((o as THREE.Mesh).isMesh) o.onBeforeRender = reflectByMetal;
+				});
 				this.threeObjects.set(node.id, obj);
 			} else {
 				this.#updateExistingObject(obj, node);
@@ -1992,6 +2022,14 @@ export class SceneEngine {
 		}
 		this.selectionSizes = sizes;
 		this.selectionTris = tris;
+		const all = new THREE.Box3();
+		for (const n of docStore.selectionRoots().slice(0, 300)) {
+			const b = this.worldBoxOf(n);
+			if (b && !b.isEmpty()) all.union(b);
+		}
+		const { x, y, z } = all.getSize(new THREE.Vector3());
+		this.overallSize = all.isEmpty() ? null : { x, y, z };
+		this.#drawGhosts();
 	}
 
 	// ---- CRUD ---------------------------------------------------------------
@@ -2402,15 +2440,19 @@ export class SceneEngine {
 	repeatInLine(count: number, axis: Axis, gap: number, linked: boolean) {
 		const roots = this.#editableRoots();
 		if (!roots.length || count < 2) return;
+		const step = this.#lineStep(roots, axis, gap);
+		if (step === null) return;
+		this.#repeat(roots, count, linked, (copy, i) => this.nudgeWorld(copy, axis, step * i));
+	}
+	/** From one copy to the next: its own size plus the gap. A gap below zero
+	 *  runs the other way. */
+	#lineStep(roots: SceneNode[], axis: Axis, gap: number): number | null {
 		const box = new THREE.Box3();
 		for (const n of roots) {
 			const b = this.worldBoxOf(n);
 			if (b && !b.isEmpty()) box.union(b);
 		}
-		if (box.isEmpty()) return;
-		const size = box.max[axis] - box.min[axis];
-		const step = (size + Math.abs(gap)) * (gap < 0 ? -1 : 1);
-		this.#repeat(roots, count, linked, (copy, i) => this.nudgeWorld(copy, axis, step * i));
+		return box.isEmpty() ? null : (box.max[axis] - box.min[axis] + Math.abs(gap)) * (gap < 0 ? -1 : 1);
 	}
 
 	/** Copies around a circle through the original, turned to face the middle. */
@@ -2491,48 +2533,116 @@ export class SceneEngine {
 	 * included, so pulling one leg in pulls all of them in.
 	 */
 	copyAcross(axes: Axis[]) {
-		const roots = docStore.selectionRoots();
-		const sized = roots
-			.map((n) => ({ n, b: this.worldBoxOf(n) }))
-			.filter((x): x is { n: SceneNode; b: THREE.Box3 } => !!x.b && !x.b.isEmpty());
-		if (sized.length < 2) {
-			editorStore.toast('Select the piece to copy and the bigger thing it belongs to');
+		const plan = this.#acrossPlan(axes);
+		if (!plan.pieces.length) {
+			editorStore.toast(plan.why);
 			return;
 		}
-		const area = (b: THREE.Box3) => (b.max.x - b.min.x) * (b.max.z - b.min.z);
-		sized.sort((a, b) => area(b.b) - area(a.b));
-		const base = sized[0];
-		const mid = base.b.getCenter(new THREE.Vector3());
 		docStore.mark(null);
 		const made: string[] = [];
-		for (const { n, b } of sized.slice(1)) {
-			const obj = this.threeObjects.get(n.id)!;
-			const c = b.getCenter(new THREE.Vector3());
-			const localMid = (obj.parent ?? this.sceneRoot).worldToLocal(mid.clone());
-			// A piece already on the centre line has nothing to mirror there.
-			const use = axes.filter((a) => Math.abs(c[a] - mid[a]) > 0.01);
-			if (!use.length) continue;
+		for (const { node, mid, flips } of plan.pieces) {
 			const link: LinkParts = { ...editorStore.linkDefaults, shape: true, size: true, rotation: true, position: true };
-			if (n.dataLink) docStore.setLinkParts(n, { ...docStore.linkPartsOf(n), position: true });
-			for (let mask = 1; mask < 1 << use.length; mask++) {
-				const id = docStore.duplicate(n.id, link);
+			if (node.dataLink) docStore.setLinkParts(node, { ...docStore.linkPartsOf(node), position: true });
+			for (const flip of flips) {
+				const id = docStore.duplicate(node.id, link);
 				if (!id) continue;
 				const copy = docStore.node(id)!;
-				use.forEach((a, i) => {
-					if (mask & (1 << i)) this.#reflect(copy, a, localMid[a]);
-				});
+				for (const a of flip) this.#reflect(copy, a, mid[a]);
 				made.push(id);
 			}
 		}
-		if (!made.length) {
-			docStore.undo();
-			editorStore.toast('That piece is already in the middle');
-			return;
-		}
 		this.syncScene();
-		this.setSelection([sized[1].n.id]);
+		this.setSelection([plan.pieces[0].node.id]);
 		editorStore.gizmoMode = 'translate';
 		editorStore.toast(`${made.length} linked ${made.length === 1 ? 'copy' : 'copies'} placed. Edit one and they all change`);
+	}
+
+	/** Which pieces get mirrored across the biggest thing selected, and which ways. */
+	#acrossPlan(axes: Axis[]): { pieces: { node: SceneNode; mid: THREE.Vector3; flips: Axis[][] }[]; why: string } {
+		const sized = docStore.selectionRoots()
+			.map((n) => ({ n, b: this.worldBoxOf(n) }))
+			.filter((x): x is { n: SceneNode; b: THREE.Box3 } => !!x.b && !x.b.isEmpty());
+		if (sized.length < 2) return { pieces: [], why: 'Select the piece to copy and the bigger thing it belongs to' };
+		const area = (b: THREE.Box3) => (b.max.x - b.min.x) * (b.max.z - b.min.z);
+		sized.sort((a, b) => area(b.b) - area(a.b));
+		const middle = sized[0].b.getCenter(new THREE.Vector3());
+		const pieces = [];
+		for (const { n, b } of sized.slice(1)) {
+			const c = b.getCenter(new THREE.Vector3());
+			// A piece already on the centre line has nothing to mirror there.
+			const use = axes.filter((a) => Math.abs(c[a] - middle[a]) > 0.01);
+			const flips: Axis[][] = [];
+			for (let mask = 1; mask < 1 << use.length; mask++) flips.push(use.filter((_, i) => mask & (1 << i)));
+			const parent = this.threeObjects.get(n.id)!.parent ?? this.sceneRoot;
+			if (flips.length) pieces.push({ node: n, mid: parent.worldToLocal(middle.clone()), flips });
+		}
+		return { pieces, why: pieces.length ? '' : 'That piece is already in the middle' };
+	}
+
+	// ---- repeat: what it's about to make -------------------------------------------
+	/** How many copies the open Repeat panel would make. */
+	repeatCount = $state(0);
+	/** Why it would make none. */
+	repeatWhy = $state('');
+
+	runRepeat() {
+		const r = editorStore.repeat;
+		if (r.how === 'line') this.repeatInLine(r.many, r.axis, r.gap, r.linked);
+		else if (r.how === 'circle') this.repeatInCircle(r.many, r.radius, r.linked);
+		else this.copyAcross([...ACROSS[r.across]]);
+	}
+
+	/** See-through copies while the Repeat panel is open. Redrawn after every
+	 *  change, so they follow the original if you move it. */
+	#drawGhosts() {
+		const r = editorStore.repeat;
+		if (!r.open || editorStore.isolatedId) {
+			if (this.#ghosts.group.children.length) this.#ghosts.clear();
+			return;
+		}
+		const roots = this.#editableRoots();
+		const items: { meshes: THREE.Mesh[]; places: THREE.Matrix4[] }[] = [];
+		this.repeatWhy = roots.length ? '' : 'Select something to repeat';
+		if (r.how === 'corners') {
+			const plan = this.#acrossPlan([...ACROSS[r.across]]);
+			this.repeatWhy = plan.why;
+			for (const { node, mid, flips } of plan.pieces) {
+				const parent = (this.threeObjects.get(node.id)!.parent ?? this.sceneRoot).matrixWorld;
+				const back = parent.clone().invert();
+				const places = flips.map((flip) => {
+					const m = new THREE.Matrix4();
+					for (const a of flip) {
+						const i = 'xyz'.indexOf(a);
+						m.elements[i * 5] = -1;
+						m.elements[12 + i] = 2 * mid[a];
+					}
+					return m.premultiply(parent).multiply(back);
+				});
+				items.push({ meshes: this.#meshesIn([node]), places });
+			}
+		} else if (r.how === 'line') {
+			const step = this.#lineStep(roots, r.axis, r.gap);
+			const places = Array.from({ length: step === null ? 0 : r.many - 1 }, (_, i) => {
+				const v = new THREE.Vector3();
+				v[r.axis] = step! * (i + 1);
+				return new THREE.Matrix4().makeTranslation(v);
+			});
+			if (roots.length) items.push({ meshes: this.#meshesIn(roots), places });
+		} else
+			for (const n of roots) {
+				const middle = this.threeObjects.get(n.id)!.getWorldPosition(new THREE.Vector3()).sub(new THREE.Vector3(0, 0, r.radius));
+				const places = Array.from({ length: r.many - 1 }, (_, i) =>
+					new THREE.Matrix4().makeRotationY(((i + 1) / r.many) * Math.PI * 2)
+						.premultiply(new THREE.Matrix4().makeTranslation(middle))
+						.multiply(new THREE.Matrix4().makeTranslation(middle.clone().negate()))
+				);
+				items.push({ meshes: this.#meshesIn([n]), places });
+			}
+		this.repeatCount = r.how === 'corners' ? items.reduce((n, i) => n + i.places.length, 0) : roots.length * (r.many - 1);
+		this.#ghosts.show(items);
+	}
+	refreshRepeat() {
+		if (this.scene) this.#drawGhosts();
 	}
 
 	#clipboard: string[] = [];
@@ -2870,7 +2980,7 @@ export class SceneEngine {
 
 	/**
 	 * Multiply one axis' size by `k`, keeping the side picked in "Grow from"
-	 * where it is. With the lock on, all three sides keep their proportions.
+	 * where it is. Sides paired in the Size row change by the same ratio.
 	 */
 	#stretch(node: SceneNode, axis: Axis, k: number, alone = false) {
 		if (!Number.isFinite(k) || k <= 0) return;
@@ -2882,7 +2992,7 @@ export class SceneEngine {
 		const h = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
 		const t = node.transform;
 		const s0 = { ...t.scale };
-		const axes: Axis[] = editorStore.keepRatio && !alone ? ['x', 'y', 'z'] : [axis];
+		const axes: Axis[] = alone ? [axis] : editorStore.linkedSizeAxes(axis);
 		const shift = new THREE.Vector3();
 		for (const a of axes) {
 			t.scale[a] = round3(s0[a] * k);
@@ -3068,11 +3178,17 @@ export class SceneEngine {
 	}
 
 	// ---- world-space helpers --------------------------------------------------
-	worldBoxOf(node: SceneNode): THREE.Box3 | null {
+	/** Same, from each mesh's own box. For things worked out on every frame. */
+	#quickBox(node: SceneNode): THREE.Box3 | null {
 		const obj = this.threeObjects.get(node.id);
 		if (!obj) return null;
 		obj.updateWorldMatrix(true, true);
 		return new THREE.Box3().setFromObject(obj);
+	}
+	worldBoxOf(node: SceneNode): THREE.Box3 | null {
+		const obj = this.threeObjects.get(node.id);
+		if (!obj) return null;
+		return tightWorldBox(obj);
 	}
 
 	/** Translate a node by a world-space delta, correcting for parent rotation. */
@@ -3167,8 +3283,13 @@ export class SceneEngine {
 		const roots = this.#editableRoots();
 		if (!roots.length) return;
 		if (editorStore.dropAxis !== 'y') return this.dropToGround();
-		const below = this.#snapTargets(roots, []);
 		docStore.mark(null);
+		const onto = this.#settleDown(roots);
+		editorStore.toast(onto ? `Resting on ${onto}` : 'On the ground');
+	}
+	/** Lower each onto whatever is under it. Returns the name of the last thing landed on. */
+	#settleDown(roots: SceneNode[]): string | undefined {
+		const below = this.#snapTargets(roots, []);
 		let onto: string | undefined;
 		this.transform(roots, () => {
 			for (const n of roots) {
@@ -3185,11 +3306,50 @@ export class SceneEngine {
 				this.nudgeWorld(n, 'y', floor - b.min.y);
 			}
 		}, false);
-		editorStore.toast(onto ? `Resting on ${onto}` : 'On the ground');
+		return onto;
 	}
 
-	/** "Ground" is whichever axis Settings nominates as down — Y for a normal
-	 *  scene, but a wall layout may want X or Z instead. */
+	/** Turn each thing the least it takes to rest on a flat side, then drop it. */
+	layFlat() {
+		const roots = this.#editableRoots();
+		if (!roots.length) {
+			editorStore.toast(docStore.selectedIds.length ? 'Selection is locked' : 'Nothing selected');
+			return;
+		}
+		const down = new THREE.Vector3();
+		down[editorStore.dropAxis] = -1;
+		const turns = roots
+			.map((n) => ({ n, turn: restingTurn(this.#meshesIn([n]), down) }))
+			.filter((t): t is { n: SceneNode; turn: THREE.Quaternion } => !!t.turn);
+		if (!turns.length) {
+			editorStore.toast('Nothing flat to rest on');
+			return;
+		}
+		docStore.mark(null);
+		const nodes = turns.map((t) => t.n);
+		this.transform(nodes, () => {
+			for (const { n, turn } of turns) {
+				const [t] = this.#targetsFor([n]);
+				if (t) this.#placeTurned([t], turn, t.centre, t.centre);
+			}
+		});
+		for (const n of nodes) {
+			const obj = this.threeObjects.get(n.id);
+			if (obj) this.#applyTransform(obj, n);
+		}
+		let where = 'the ground';
+		if (editorStore.dropAxis === 'y') where = this.#settleDown(nodes) ?? where;
+		else
+			this.transform(nodes, () => {
+				for (const n of nodes) {
+					const b = this.worldBoxOf(n);
+					if (b) this.nudgeWorld(n, editorStore.dropAxis, -b.min[editorStore.dropAxis]);
+				}
+			}, false);
+		const left = roots.length - nodes.length;
+		editorStore.toast(left ? `Flat on ${where}. ${left} had no flat side` : `Flat on ${where}`);
+	}
+
 	dropToGround() {
 		const roots = this.#editableRoots();
 		if (!roots.length) {
@@ -3547,21 +3707,12 @@ export class SceneEngine {
 		const mode = this.#activeTool();
 		const roots = editorStore.isolatedId ? [] : this.#editableRoots();
 		const frame = roots.length ? this.#resizeFrame(roots) : null;
-		if (!frame) {
+		this.#placeSpinRing(mode);
+		if (!this.#drag) this.#lightIdle(mode, roots);
+		if (!frame || mode === 'points') {
 			gizmoGroup.visible = false;
-			if (!this.#drag) this.#guides.points([]);
 			return;
 		}
-		if (mode === 'points') {
-			gizmoGroup.visible = false;
-			if (!this.#drag) {
-				this.#ownPoints = roots.flatMap((n) => this.#pointsOf(n));
-				const hot = this.#hoverPoint >= 0 ? this.#ownPoints[this.#hoverPoint] : null;
-				this.#guides.points(this.#ownPoints, hot ? [hot] : []);
-			}
-			return;
-		}
-		if (!this.#drag) this.#guides.points([]);
 
 		const pivot = frame.centre;
 		gizmoGroup.position.copy(pivot);
@@ -3617,7 +3768,7 @@ export class SceneEngine {
 		}
 		const box = new THREE.Box3();
 		for (const n of roots) {
-			const b = this.worldBoxOf(n);
+			const b = this.#quickBox(n);
 			if (b && !b.isEmpty()) box.union(b);
 		}
 		if (box.isEmpty()) return null;
@@ -3676,36 +3827,146 @@ export class SceneEngine {
 		return hits.length ? hits[0].object : null;
 	}
 
-	#nearestPoint(e: PointerEvent, list: THREE.Vector3[], reachPx: number): number {
-		const m = this.#localPointer(e);
-		let best = -1, bestD = Infinity;
-		for (let i = 0; i < list.length; i++) {
-			const s = this.#screenOf(list[i]);
-			if (s.z > 1) continue;
-			const px = Math.hypot(s.x - m.x, s.y - m.y);
-			if (px > reachPx) continue;
-			// Of several under the cursor, take the one nearest the camera.
-			const d = px + this.camera.position.distanceTo(list[i]) * 1.5;
-			if (d < bestD) {
-				bestD = d;
-				best = i;
-			}
-		}
-		return best;
-	}
-
-	#pointsOf(node: SceneNode): THREE.Vector3[] {
-		const obj = this.threeObjects.get(node.id);
-		if (!obj) return [];
-		const box = localBounds(obj);
-		return box.isEmpty() ? [] : snapPointsOf(node, obj, box);
-	}
-
+	// ---- attach ----------------------------------------------------------------------
 	#hoverPaint: THREE.MeshBasicMaterial | null = null;
-	#hoverPoint = -1;
-	#ownPoints: THREE.Vector3[] = [];
-	/** Held-key version of the corner-snap tool. */
+	#hoverGrip: Grip | null = null;
+	#pointer = { x: -1e4, y: -1e4 };
+	/** Held-key version of the Attach tool. */
 	pointsHeld = false;
+	/** One side of the selection to light up, while you're choosing it in the panel. */
+	hintSide: { axis: Axis; side: number } | null = null;
+
+	#meshesIn(nodes: SceneNode[]): THREE.Mesh[] {
+		const out: THREE.Mesh[] = [];
+		for (const n of nodes) {
+			const obj = this.threeObjects.get(n.id);
+			if (!obj || !this.#isEffectivelyVisible(obj)) continue;
+			obj.updateWorldMatrix(true, true);
+			obj.traverseVisible((o) => {
+				if ((o as THREE.Mesh).isMesh) out.push(o as THREE.Mesh);
+			});
+		}
+		return out;
+	}
+	#view(at = this.#pointer): View {
+		const dom = this.renderer.domElement;
+		return { camera: this.camera, width: dom.clientWidth, height: dom.clientHeight, ...at };
+	}
+	/** What Attach may pick up: the selection, or anything if nothing is selected. */
+	#holdable(): THREE.Mesh[] {
+		return this.#meshesIn(
+			docStore.selectedIds.length ? this.#editableRoots() : docStore.children(null).filter((n) => !docStore.isLocked(n.id))
+		);
+	}
+	#gripUnder(e: PointerEvent): Grip | null {
+		const own = this.#holdable();
+		if (!own.length) return null;
+		return pickGrip(this.#view(this.#localPointer(e)), own, this.#meshesIn(docStore.children(null)), editorStore.attachTo, null);
+	}
+
+	/** What's drawn when nothing is being dragged. Rebuilt only when it changes. */
+	#idle: unknown[] = [];
+	#lightIdle(mode: GizmoMode, roots: SceneNode[]) {
+		const same = (next: unknown[]) => {
+			const was = this.#idle;
+			this.#idle = next;
+			return was.length === next.length && was.every((v, i) => v === next[i]);
+		};
+		if (this.hintSide && roots.length) {
+			const { axis, side } = this.hintSide;
+			this.#idle = [NaN];
+			this.#guides.marks([], [], true, 1, 0);
+			this.#guides.light(roots.map((n) => this.#sideOf(n, axis, side)).filter((g): g is Grip => !!g));
+			return;
+		}
+		if (mode !== 'points' || editorStore.isolatedId) {
+			if (!same([])) this.#guides.clear();
+			return;
+		}
+		const hover = this.#hoverGrip;
+		const own = docStore.selectedIds.length ? this.#holdable() : hover?.mesh ? [hover.mesh] : [];
+		const spots = own.map(placedOf);
+		const kinds = editorStore.attachTo;
+		const crowded = spots.reduce((n, p) => n + p.marks.length, 0) > 400;
+		// The view matters too when only the marks near the cursor are shown.
+		const near = crowded ? [this.#pointer.x, this.#pointer.y, this.camera.position.x, this.camera.position.y, this.camera.position.z] : [];
+		if (same([hover, kinds, this.camera.fov, this.renderer.domElement.clientHeight, ...near, ...spots])) return;
+		const list = crowded
+			? marksNear(this.#view(), hover?.mesh ? [hover.mesh] : own, kinds, 140, null, 400)
+			: spots.flatMap((p) => p.marks.filter((m) => kinds[m.kind]));
+		this.#guides.marks(list, hover ? [{ kind: hover.kind, at: hover.at }] : [], false, this.renderer.getPixelRatio(), this.#markLift());
+		this.#guides.light(hover ? [hover] : []);
+	}
+	/** How far to bring marks forward, as a share of their distance: about the
+	 *  width of one on screen. */
+	#markLift() {
+		return (12 * 2 * Math.tan(D2R(this.camera.fov) / 2)) / (this.renderer.domElement.clientHeight || 1);
+	}
+
+	/** One side of an object's own box, or its middle, as something to light up. */
+	#sideOf(node: SceneNode, axis: Axis, side: number): Grip | null {
+		const frame = this.#resizeFrame([node]);
+		if (!frame || frame.box.isEmpty()) return null;
+		const [u, v] = (['x', 'y', 'z'] as Axis[]).filter((a) => a !== axis);
+		const at = (a: number, b: number) => {
+			const s = { x: 0, y: 0, z: 0 };
+			s[axis] = side;
+			s[u] = a;
+			s[v] = b;
+			return frame.at(s);
+		};
+		const [p, q, r, t] = [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)];
+		return {
+			kind: 'corner', at: p, middle: false, dir: null, into: [], normal: null, mesh: null,
+			fill: [p, q, r, p, r, t], lines: [p, q, q, r, r, t, t, p]
+		};
+	}
+
+	// A ring around the spot where a face was just attached, for turning it
+	// without lifting it off.
+	#spinRing = new THREE.Group();
+	#spinPick: THREE.Mesh | null = null;
+	#spin: { axis: THREE.Vector3; origin: THREE.Vector3; ids: string[]; pose: string } | null = null;
+
+	#buildSpinRing() {
+		const mat = gzMat(0xf0b36c);
+		const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.014, 8, 96), mat);
+		const notches: THREE.Vector3[] = [];
+		for (let i = 0; i < 24; i++) {
+			const a = (i / 24) * Math.PI * 2, long = i % 6 ? 0.07 : 0.14;
+			notches.push(new THREE.Vector3(Math.cos(a), Math.sin(a), 0), new THREE.Vector3(Math.cos(a) * (1 - long), Math.sin(a) * (1 - long), 0));
+		}
+		const marks = new THREE.LineSegments(
+			new THREE.BufferGeometry().setFromPoints(notches),
+			new THREE.LineBasicMaterial({ color: 0xf0b36c, transparent: true, depthTest: false, toneMapped: false })
+		);
+		this.#spinPick = new THREE.Mesh(new THREE.TorusGeometry(1, 0.13, 6, 48), gzPick());
+		this.#spinPick.userData = { paint: mat };
+		ring.renderOrder = marks.renderOrder = 1005;
+		this.#spinRing.add(ring, marks, this.#spinPick);
+		this.#spinRing.visible = false;
+		this.helpersGroup.add(this.#spinRing);
+	}
+	#poseOf(ids: string[]) {
+		return JSON.stringify(ids.map((id) => docStore.node(id)?.transform));
+	}
+	#placeSpinRing(mode: GizmoMode) {
+		const s = this.#spin;
+		// Anything else moving it, undo included, means the ring no longer fits.
+		if (s && !this.#drag && (s.ids.join() !== docStore.selectedIds.join() || this.#poseOf(s.ids) !== s.pose)) this.#spin = null;
+		const show = !!this.#spin && mode === 'points' && (!this.#drag || this.#drag.spin);
+		this.#spinRing.visible = show;
+		if (!show) return;
+		const { axis, origin } = this.#spin!;
+		this.#spinRing.position.copy(origin);
+		this.#spinRing.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis);
+		this.#spinRing.scale.setScalar(this.#pxToWorld(78, origin));
+	}
+	#onSpinRing(e: PointerEvent): boolean {
+		if (!this.#spinRing.visible || !this.#spinPick) return false;
+		this.raycaster.setFromCamera(this.#pointerNDC(e), this.camera);
+		return this.raycaster.intersectObject(this.#spinPick, false).length > 0;
+	}
 
 	/** Light up whatever a press would grab, and say so with the cursor. */
 	#onHover = (e: PointerEvent) => {
@@ -3713,18 +3974,18 @@ export class SceneEngine {
 		const dom = this.renderer.domElement;
 		let cursor = '';
 		let paint: THREE.MeshBasicMaterial | null = null;
-		this.#hoverPoint = -1;
-		if (!editorStore.isolatedId && docStore.selectedIds.length) {
-			if (this.#activeTool() === 'points') {
-				this.#hoverPoint = this.#nearestPoint(e, this.#ownPoints, 16);
-				if (this.#hoverPoint >= 0) cursor = 'grab';
-			} else {
-				const h = this.#pickHandle(e);
-				if (h) {
-					paint = h.userData.paint as THREE.MeshBasicMaterial;
-					cursor = 'grab';
-				} else if (this.#selectedRootUnder(this.#pickMeshes(e))) cursor = 'move';
-			}
+		this.#hoverGrip = null;
+		this.#pointer = this.#localPointer(e);
+		if (!editorStore.isolatedId && this.#activeTool() === 'points') {
+			if (this.#onSpinRing(e)) paint = this.#spinPick!.userData.paint as THREE.MeshBasicMaterial;
+			else this.#hoverGrip = this.#gripUnder(e);
+			if (paint || this.#hoverGrip) cursor = 'grab';
+		} else if (!editorStore.isolatedId && docStore.selectedIds.length) {
+			const h = this.#pickHandle(e);
+			if (h) {
+				paint = h.userData.paint as THREE.MeshBasicMaterial;
+				cursor = 'grab';
+			} else if (this.#selectedRootUnder(this.#pickMeshes(e))) cursor = 'move';
 		}
 		if (this.#hoverPaint !== paint) {
 			if (this.#hoverPaint) this.#hoverPaint.color.setHex(this.#hoverPaint.userData.hex as number);
@@ -3759,9 +4020,17 @@ export class SceneEngine {
 		}
 		if (editorStore.isolatedId || this.#drag) return false;
 
-		if (this.#activeTool() === 'points' && docStore.selectedIds.length) {
-			const i = this.#nearestPoint(e, this.#ownPoints, 16);
-			if (i >= 0) return this.#beginPointDrag(e, this.#ownPoints[i].clone());
+		if (this.#activeTool() === 'points') {
+			if (this.#onSpinRing(e)) {
+				this.gizmoWasDragging = true;
+				const { axis, origin } = this.#spin!;
+				return this.#beginDrag(e, {
+					kind: 'rotate', spin: true, origin: origin.clone(), rotAxis: axis.clone(),
+					plane: new THREE.Plane().setFromNormalAndCoplanarPoint(axis, origin)
+				});
+			}
+			const grip = this.#gripUnder(e);
+			if (grip) return this.#beginAttach(e, grip);
 		}
 		const h = this.#pickHandle(e);
 		if (h) return this.#beginHandleDrag(e, h);
@@ -3791,6 +4060,7 @@ export class SceneEngine {
 				node,
 				parent,
 				pos: { ...node.transform.position },
+				rot: { ...node.transform.rotation },
 				scale: { ...node.transform.scale },
 				worldPos,
 				worldQ: obj.getWorldQuaternion(new THREE.Quaternion()),
@@ -3831,13 +4101,13 @@ export class SceneEngine {
 	}
 
 	#beginDrag(e: PointerEvent, partial: Pick<Drag, 'kind' | 'plane' | 'origin'> & Partial<Drag>): boolean {
-		const nodes = this.#editableRoots();
+		const nodes = partial.nodes ?? this.#editableRoots();
 		if (!nodes.length) return false;
 		const p0 = new THREE.Vector3();
 		this.raycaster.setFromCamera(this.#pointerNDC(e), this.camera);
 		if (partial.kind !== 'points' && !this.raycaster.ray.intersectPlane(partial.plane, p0)) return false;
 		this.#drag = {
-			axes: [], rotAxis: null, sides: null, resizeAxis: null, frame: null, point: null, points: [],
+			axes: [], rotAxis: null, sides: null, resizeAxis: null, frame: null, grip: null, land: null, solid: [], turning: new Set(), spin: false,
 			fromBody: false, started: false, x0: e.clientX, y0: e.clientY,
 			nodes, targets: [], follows: [], box: null, others: [], p0, readout: '',
 			...partial
@@ -3900,9 +4170,19 @@ export class SceneEngine {
 		});
 	}
 
-	#beginPointDrag(e: PointerEvent, point: THREE.Vector3): boolean {
-		this.gizmoWasDragging = true;
-		return this.#beginDrag(e, { kind: 'points', origin: point, point, plane: this.#cameraFacingPlane(point) });
+	#beginAttach(e: PointerEvent, grip: Grip): boolean {
+		let nodes: SceneNode[] | undefined;
+		if (docStore.selectedIds.length) {
+			// A press just outside the shape, on a corner, isn't a click on
+			// whatever is behind it.
+			this.gizmoWasDragging = !this.#selectedRootUnder(this.#pickMeshes(e));
+		} else {
+			const id = grip.mesh && this.#nodeIdFor(grip.mesh);
+			const node = id ? docStore.node(this.#clickTarget(id, false)) : undefined;
+			if (!node) return false;
+			nodes = [node];
+		}
+		return this.#beginDrag(e, { kind: 'points', origin: grip.at.clone(), grip, plane: this.#cameraFacingPlane(grip.at), ...(nodes ? { nodes } : {}) });
 	}
 
 	/** First real movement: this is where the undo step is taken, so a press
@@ -3912,6 +4192,8 @@ export class SceneEngine {
 		drag.started = true;
 		this.gizmoWasDragging = true;
 		docStore.mark(null);
+		// Attach can pick up something that wasn't selected yet.
+		if (!docStore.selectedIds.length) docStore.selectedIds = drag.nodes.map((n) => n.id);
 		if (e.altKey && (drag.kind === 'move' || drag.kind === 'points')) {
 			const from = drag.nodes.map((n) => n.id);
 			const to = from.map((id) => docStore.duplicate(id, null)).filter((id): id is string => !!id);
@@ -3930,12 +4212,10 @@ export class SceneEngine {
 		drag.box = box.isEmpty() ? null : { min: box.min, max: box.max };
 		drag.others = this.#snapTargets(drag.nodes, drag.follows);
 		if (drag.kind === 'points') {
-			const moving = new Set(drag.nodes.flatMap((n) => [n.id, ...docStore.descendants(n.id).map((d) => d.id)]));
-			for (const n of docStore.doc.nodes) {
-				if (isGroup(n) || moving.has(n.id) || drag.points.length > 6000) continue;
-				const o = this.threeObjects.get(n.id);
-				if (o && this.#isEffectivelyVisible(o)) drag.points.push(...this.#pointsOf(n));
-			}
+			const members = drag.follows.flatMap((fo) => fo.members);
+			const own = new Set(this.#meshesIn([...drag.nodes, ...members.filter((m) => m.followPosition).map((m) => m.node)]));
+			drag.solid = this.#meshesIn(docStore.children(null)).filter((m) => !own.has(m));
+			for (const m of members) for (const n of [m.node, ...docStore.descendants(m.node.id)]) drag.turning.add(n.id);
 		}
 		this.renderer.domElement.style.cursor = 'grabbing';
 	}
@@ -3951,7 +4231,7 @@ export class SceneEngine {
 		// Holding Cmd/Ctrl lets go of every snap, for when it's being too helpful.
 		const free = e.metaKey || e.ctrlKey;
 		let anchored = false;
-		if (drag.kind === 'points') this.#dragPoints(drag, e);
+		if (drag.kind === 'points') this.#dragAttach(drag, e, free);
 		else {
 			const p = new THREE.Vector3();
 			if (!this.raycaster.ray.intersectPlane(drag.plane, p)) return;
@@ -4002,21 +4282,42 @@ export class SceneEngine {
 		drag.readout = axes.map((a) => `${a.toUpperCase()} ${signed(delta[a])}`).join('   ');
 	}
 
-	#dragPoints(drag: Drag, e: PointerEvent) {
-		const from = drag.point!;
-		const i = this.#nearestPoint(e, drag.points, 18);
-		const hit = i >= 0 ? drag.points[i] : null;
-		const to = hit ?? this.raycaster.ray.intersectPlane(drag.plane, new THREE.Vector3());
+	/** Turn every target about `from`, then carry `from` to `to`. */
+	#placeTurned(targets: DragTarget[], turn: THREE.Quaternion, from: THREE.Vector3, to: THREE.Vector3) {
+		const still = Math.abs(turn.w) > 1 - 1e-12;
+		for (const t of targets) {
+			t.node.transform.rotation = still ? { ...t.rot } : quatDegrees(t.parentQInv.clone().multiply(turn.clone().multiply(t.worldQ)));
+			const local = t.parent.worldToLocal(t.worldPos.clone().sub(from).applyQuaternion(turn).add(to));
+			t.node.transform.position = { x: round3(local.x), y: round3(local.y), z: round3(local.z) };
+		}
+	}
+
+	/** Carry a corner, edge or face to whatever is under the cursor. Shift
+	 *  keeps it from turning, Cmd lets go of everything. */
+	#dragAttach(drag: Drag, e: PointerEvent, free: boolean) {
+		const hold = drag.grip!;
+		const kinds = editorStore.attachTo;
+		this.#pointer = this.#localPointer(e);
+		const view = this.#view();
+		const land = free ? null : pickGrip(view, drag.solid, drag.solid, kinds, editorStore.showGrid ? 20 : null);
+		const to = land?.at ?? this.raycaster.ray.intersectPlane(drag.plane, new THREE.Vector3());
 		if (!to) return;
-		this.#placeTargets(drag.targets, to.clone().sub(from));
-		// Only the points near the cursor, so a busy scene isn't covered in dots.
-		const m = this.#localPointer(e);
-		const near = drag.points.filter((q) => {
-			const s = this.#screenOf(q);
-			return s.z <= 1 && Math.hypot(s.x - m.x, s.y - m.y) < 130;
-		});
-		this.#guides.points(near, hit ? [hit] : [to]);
-		drag.readout = hit ? 'Snapped' : f(to.distanceTo(from));
+		if (land && !land.mesh && editorStore.snapEnabled) {
+			const step = editorStore.snapStep;
+			to.set(Math.round(to.x / step) * step, 0, Math.round(to.z / step) * step);
+		}
+		const id = land?.mesh ? this.#nodeIdFor(land.mesh) : null;
+		const turn =
+			land && !e.shiftKey && !(id && drag.turning.has(id)) ? turnToFit(hold, land, editorStore.smartSnap) : new THREE.Quaternion();
+		this.#placeTurned(drag.targets, turn, hold.at, to);
+		drag.land = land;
+
+		// Over an object, only its own marks, so it's plain what they belong to.
+		const near: Mark[] = free ? [] : marksNear(view, land?.mesh ? [land.mesh] : drag.solid, kinds, 130, drag.solid, 40);
+		this.#guides.marks(near, [land ? { kind: land.kind, at: to } : { kind: hold.kind, at: to }], true, this.renderer.getPixelRatio(), 0);
+		this.#guides.light([movedGrip(hold, turn, to), ...(land ? [land] : [])]);
+		const name = { corner: 'Corner', edge: 'Edge', face: 'Face' }[hold.kind];
+		drag.readout = !land ? f(to.distanceTo(hold.at)) : `${name} on ${land.mesh ? (land.middle ? `middle of ${land.kind}` : land.kind) : 'floor'}`;
 	}
 
 	/** Returns true: any shift in position here is just the turn's own doing. */
@@ -4025,7 +4326,7 @@ export class SceneEngine {
 		const v = p.sub(drag.origin);
 		if (v.lengthSq() < 1e-8 || a.lengthSq() < 1e-8) return true;
 		let deg = R2D(Math.atan2(new THREE.Vector3().crossVectors(a, v).dot(drag.rotAxis!), a.dot(v)));
-		if (step15) deg = Math.round(deg / 15) * 15;
+		if (step15 || (drag.spin && !free)) deg = Math.round(deg / 15) * 15;
 		else if (editorStore.snapEnabled && !free) deg = Math.round(deg / editorStore.snapAngle) * editorStore.snapAngle;
 		else if (editorStore.smartSnap && !free) {
 			const near = Math.round(deg / 45) * 45;
@@ -4035,12 +4336,12 @@ export class SceneEngine {
 		const each = editorStore.transformStyle === 'each';
 		for (const t of drag.targets) {
 			t.node.transform.rotation = quatDegrees(t.parentQInv.clone().multiply(dq.clone().multiply(t.worldQ)));
-			const pivot = each || drag.targets.length === 1 ? t.centre : drag.origin;
+			const pivot = !drag.spin && (each || drag.targets.length === 1) ? t.centre : drag.origin;
 			const local = t.parent.worldToLocal(t.worldPos.clone().sub(pivot).applyQuaternion(dq).add(pivot));
 			t.node.transform.position = { x: round3(local.x), y: round3(local.y), z: round3(local.z) };
 		}
 		drag.readout = `${Math.round(deg * 10) / 10}°`;
-		return each || drag.targets.length === 1;
+		return !drag.spin && (each || drag.targets.length === 1);
 	}
 
 	/**
@@ -4107,7 +4408,7 @@ export class SceneEngine {
 			k = Math.max(step, Math.round((size[ref] * k) / step) * step) / size[ref];
 		}
 		k = Math.max(0.01, Math.min(200, k));
-		const axes: Axis[] = !axis || keep ? ['x', 'y', 'z'] : editorStore.linkedScaleAxes(axis);
+		const axes: Axis[] = !axis || keep ? ['x', 'y', 'z'] : editorStore.linkedSizeAxes(axis);
 		const factor = { x: 1, y: 1, z: 1 };
 		for (const a of axes) factor[a] = k;
 
@@ -4150,6 +4451,11 @@ export class SceneEngine {
 		const drag = this.#drag;
 		this.#endDrag();
 		if (!drag) return;
+		if (drag.started && drag.kind === 'points') {
+			const on = drag.land?.normal ?? null;
+			const ids = [...docStore.selectedIds];
+			this.#spin = on && drag.grip!.kind !== 'corner' ? { axis: on.clone(), origin: drag.land!.at.clone(), ids, pose: this.#poseOf(ids) } : null;
+		} else if (drag.spin && this.#spin) this.#spin.pose = this.#poseOf(this.#spin.ids);
 		if (drag.started) this.noticeLinkedEdit(drag.follows.reduce((n, fo) => n + fo.members.length, 0));
 		this.requestSync();
 	};
@@ -4159,6 +4465,8 @@ export class SceneEngine {
 		window.removeEventListener('pointerup', this.#onDragUp);
 		this.#drag = null;
 		this.dragReadout = null;
+		this.#hoverGrip = null;
+		this.#idle = [NaN];
 		this.#guides.clear();
 		this.renderer.domElement.style.cursor = '';
 		setTimeout(() => {

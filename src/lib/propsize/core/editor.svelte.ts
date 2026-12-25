@@ -1,12 +1,16 @@
+import type { AttachKind, AttachKinds } from './attach';
 import type { LinkParts, MaterialSpec } from './types';
 import { DEFAULT_LINK_PARTS } from './types';
 import { readLocal, writeLocal } from './storage';
 
-/** `points` carries one object by a corner and drops it on another's. */
+/** `points` is Attach: hold a corner, edge or face and put it on another object's. */
 export type GizmoMode = 'translate' | 'rotate' | 'scale' | 'points';
 export type EditSelectMode = 'vertex' | 'edge' | 'face';
 export type Axis = 'x' | 'y' | 'z';
 export type TransformStyle = 'together' | 'each';
+/** Which sides change together when a size changes: a pair, all three, or none. */
+export type SizeLink = 'none' | 'xy' | 'yz' | 'xz' | 'all';
+export type RepeatHow = 'line' | 'circle' | 'corners';
 
 export type PromptChoice = { label: string; value: string; primary?: boolean; danger?: boolean };
 export type PromptOptions = { title: string; body?: string; choices?: PromptChoice[] };
@@ -16,15 +20,18 @@ class EditorStore {
 	showGrid = $state(true);
 	wireAll = $state(false);
 	bgColor = $state('#202325');
+	/** Thin lines along hard edges. */
+	showEdges = $state(true);
 
 	// ---- lighting ------------------------------------------------------------
-	lightIntensity = $state(1.15);
+	lightIntensity = $state(2.3);
 	lightColor = $state('#fff2df');
-	ambientIntensity = $state(0.85);
+	ambientIntensity = $state(0.45);
 	/** Key light position, in degrees — 0° azimuth is +X, elevation is height
-	 *  above the horizon. Matches the studio's original fixed light angle. */
-	lightAzimuth = $state(34);
-	lightElevation = $state(51);
+	 *  above the horizon. Picked so that from the usual three-quarter view the
+	 *  top, side and front of a box are three different shades, pale or dark. */
+	lightAzimuth = $state(-12);
+	lightElevation = $state(56);
 
 	// ---- snapping ----------------------------------------------------------
 	// One toggle, two editable amounts. Cycling through a fixed list of steps
@@ -36,6 +43,22 @@ class EditorStore {
 	snapEnabled = $state(false);
 	snapStep = $state(0.5);
 	snapAngle = $state(15);
+	/** What Attach can hold and land on. */
+	attachTo = $state.raw<AttachKinds>({ corner: true, edge: true, face: true });
+	toggleAttach(kind: AttachKind) {
+		const next = { ...this.attachTo, [kind]: !this.attachTo[kind] };
+		if (!next.corner && !next.edge && !next.face) return this.toast('Attach needs at least one of these on');
+		this.attachTo = next;
+		this.persistSettings();
+	}
+
+	// ---- tools with more than one way ----------------------------------------
+	/** The Repeat panel, and what it's set to. */
+	repeat = $state({
+		open: false, how: 'line' as RepeatHow, many: 4, axis: 'x' as Axis, gap: 0.25, radius: 2, linked: true, across: 'both' as 'both' | 'x' | 'z'
+	});
+	/** What the Drop button does: straight down, or turned to rest flat first. */
+	dropWay = $state<'drop' | 'flat'>('drop');
 
 	// ---- navigation ----------------------------------------------------------
 	/** Off by default, matching the traditional fixed-pivot orbit most 3D tools
@@ -65,14 +88,12 @@ class EditorStore {
 	transformStyle = $state<TransformStyle>('together');
 	/** Which side stays put when a size is typed: -1, 0 or 1 on each axis. */
 	growFrom = $state({ x: 0, y: -1, z: 0 });
-	/** Typing one size changes the other two to match. */
-	keepRatio = $state(false);
+	/** Changing one size changes whatever it's paired with, by the same ratio. */
+	sizeLink = $state<SizeLink>('none');
 	/** What a new linked copy shares with its original. */
 	linkDefaults = $state<LinkParts>({ ...DEFAULT_LINK_PARTS });
 	/** Right-click menu, in window pixels. */
 	contextMenu = $state<{ x: number; y: number } | null>(null);
-	/** Axes in the link group. Two or more on → those axes scale together. */
-	scaleLink = $state({ x: false, y: false, z: false });
 	/** Screen-space box select overlay, in viewport-local CSS pixels. */
 	marquee = $state<{ x: number; y: number; w: number; h: number } | null>(null);
 	collapsed = $state<Set<string>>(new Set());
@@ -109,14 +130,14 @@ class EditorStore {
 		return this.snapEnabled ? Math.round(v / this.snapStep) * this.snapStep : v;
 	}
 
-	linkedScaleAxes(driver: Axis): Axis[] {
-		const on = (['x', 'y', 'z'] as const).filter((a) => this.scaleLink[a]);
-		if (on.length >= 2 && this.scaleLink[driver]) return [...on];
-		return [driver];
+	linkedSizeAxes(driver: Axis): Axis[] {
+		if (this.sizeLink === 'all') return ['x', 'y', 'z'];
+		return this.sizeLink.includes(driver) ? ([...this.sizeLink] as Axis[]) : [driver];
 	}
-
-	toggleScaleLink(axis: Axis) {
-		this.scaleLink = { ...this.scaleLink, [axis]: !this.scaleLink[axis] };
+	/** Turn a pairing on, or off if it's the one already on. */
+	setSizeLink(link: SizeLink) {
+		this.sizeLink = this.sizeLink === link ? 'none' : link;
+		this.persistSettings();
 	}
 
 	toggleSnap() {
@@ -164,7 +185,11 @@ class EditorStore {
 					bgColor: this.bgColor,
 					smartSnap: this.smartSnap,
 					growFrom: this.growFrom,
-					keepRatio: this.keepRatio,
+					sizeLink: this.sizeLink,
+					showEdges: this.showEdges,
+					attachTo: this.attachTo,
+					dropWay: this.dropWay,
+					repeatHow: this.repeat.how,
 					linkDefaults: this.linkDefaults,
 					openSections: this.openSections,
 					snapEnabled: this.snapEnabled,
@@ -190,7 +215,13 @@ class EditorStore {
 			const s = JSON.parse(raw);
 			if (typeof s.bgColor === 'string') this.bgColor = s.bgColor;
 			if (typeof s.smartSnap === 'boolean') this.smartSnap = s.smartSnap;
-			if (typeof s.keepRatio === 'boolean') this.keepRatio = s.keepRatio;
+			if (['none', 'xy', 'yz', 'xz', 'all'].includes(s.sizeLink)) this.sizeLink = s.sizeLink;
+			else if (s.keepRatio === true) this.sizeLink = 'all'; // saved before pairs existed
+			if (typeof s.showEdges === 'boolean') this.showEdges = s.showEdges;
+			if (s.attachTo && ['corner', 'edge', 'face'].every((k) => typeof s.attachTo[k] === 'boolean') && Object.values(s.attachTo).some(Boolean))
+				this.attachTo = { corner: s.attachTo.corner, edge: s.attachTo.edge, face: s.attachTo.face };
+			if (s.dropWay === 'flat') this.dropWay = 'flat';
+			if (s.repeatHow === 'circle' || s.repeatHow === 'corners') this.repeat.how = s.repeatHow;
 			if (s.growFrom && [s.growFrom.x, s.growFrom.y, s.growFrom.z].every((v) => v === -1 || v === 0 || v === 1))
 				this.growFrom = { x: s.growFrom.x, y: s.growFrom.y, z: s.growFrom.z };
 			if (s.linkDefaults && typeof s.linkDefaults === 'object') {
@@ -207,6 +238,10 @@ class EditorStore {
 			if (typeof s.showImportJson === 'boolean') this.showImportJson = s.showImportJson;
 			if (typeof s.orbitAroundSelection === 'boolean') this.orbitAroundSelection = s.orbitAroundSelection;
 			if (s.dropAxis === 'x' || s.dropAxis === 'y' || s.dropAxis === 'z') this.dropAxis = s.dropAxis;
+			// Every setting is saved together, so the old light is in there even for
+			// someone who never touched it. They get the new one.
+			if (s.lightIntensity === 1.15 && s.ambientIntensity === 0.85 && s.lightAzimuth === 34 && s.lightElevation === 51)
+				delete s.lightIntensity, delete s.ambientIntensity, delete s.lightAzimuth, delete s.lightElevation;
 			if (Number.isFinite(s.lightIntensity) && s.lightIntensity >= 0) this.lightIntensity = s.lightIntensity;
 			if (typeof s.lightColor === 'string') this.lightColor = s.lightColor;
 			if (Number.isFinite(s.ambientIntensity) && s.ambientIntensity >= 0)

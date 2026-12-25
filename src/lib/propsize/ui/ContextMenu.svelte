@@ -44,10 +44,19 @@
 				...(roots.length > 1
 					? [
 							{ label: 'Link together', run: () => engine.linkSelection() },
-							{ label: 'Copy to matching corners', id: 'place.corners' as ActionId }
+							{ label: 'Repeat to corners', id: 'place.corners' as ActionId }
 						]
 					: []),
-				{ label: 'Drop onto what is below', id: 'place.drop' }
+				{ label: 'Repeat', id: 'place.repeat' },
+				{ label: 'Drop onto what is below', id: 'place.drop' },
+				{ label: 'Lay flat', id: 'place.flat' }
+			],
+			[
+				...(one ? [{ label: 'Copy size', run: () => engine.copyDimensionsFrom(one) }] : []),
+				...(editorStore.dimensionClipboard
+					? [{ label: `Match size of ${editorStore.dimensionClipboard.from}`, run: () => engine.pasteDimensionsToSelection({ x: true, y: true, z: true }) }]
+					: []),
+				{ label: `Round size to ${editorStore.snapStep}`, run: () => engine.roundDimensionsToStep() }
 			],
 			[
 				...(roots.length > 1 ? [{ label: 'Group', id: 'edit.group' as ActionId }] : []),

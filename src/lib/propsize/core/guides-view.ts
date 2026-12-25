@@ -1,12 +1,13 @@
 /**
  * Draws why something snapped: the two faces that now line up, or the gaps
- * that are now equal with their size written on them. Also draws the grab
- * points for corner-to-corner snapping.
+ * that are now equal with their size written on them. Also draws what Attach
+ * can hold: marks for corners, edges and faces, and whichever is lit up.
  */
 import * as THREE from 'three';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+import type { AttachKind, Grip, Mark } from './attach';
 import type { Axis3, Guide, P3, SnapBox } from './snapping';
 import { f } from './utils';
 
@@ -14,8 +15,14 @@ export type GuideLabel = { at: THREE.Vector3; text: string };
 
 /** Chalk: pale enough to read on the dark ground and on any material. */
 const CHALK = 0xffe9c7;
-const POINT = 0xffd9a0;
-const POINT_HOT = 0xffffff;
+
+/** Each kind has its own shape as well as its own colour, so telling them
+ *  apart never rests on colour alone. The switches in the tool bar match. */
+export const MARK_COLOR: Record<AttachKind, string> = { corner: '#ffb340', edge: '#54c8ff', face: '#f08cff' };
+const SHAPE: Record<AttachKind, number> = { corner: 0, edge: 1, face: 2 };
+const rgb = Object.fromEntries(
+	Object.entries(MARK_COLOR).map(([k, hex]) => [k, [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)])
+) as Record<AttachKind, number[]>;
 
 const OTHER: Record<Axis3, [Axis3, Axis3]> = { x: ['y', 'z'], y: ['x', 'z'], z: ['x', 'y'] };
 
@@ -38,29 +45,23 @@ export class GuidesView {
 	labels: GuideLabel[] = [];
 	#mat = new LineMaterial({ color: CHALK, linewidth: 2, transparent: true, opacity: 0.95, depthTest: false });
 	#lines: LineSegments2;
-	#points: THREE.Points;
-	#pointMat: THREE.PointsMaterial;
-	#hot: THREE.Points;
-	#hotMat: THREE.PointsMaterial;
+	#marks = new THREE.Points(new THREE.BufferGeometry(), markMaterial());
+	#trace: LineSegments2;
+	#traceMat = new LineMaterial({ linewidth: 3.5, vertexColors: true, transparent: true, depthTest: false, toneMapped: false });
+	#fill = new THREE.Mesh(
+		new THREE.BufferGeometry(),
+		new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false })
+	);
 
 	constructor() {
 		this.#lines = new LineSegments2(new LineSegmentsGeometry(), this.#mat);
-		this.#lines.renderOrder = 1000;
-		this.#lines.frustumCulled = false;
-		this.#lines.visible = false;
-		const dot = dotTexture();
-		const pm = (color: number, size: number) =>
-			new THREE.PointsMaterial({ color, size, sizeAttenuation: false, map: dot, transparent: true, depthTest: false, alphaTest: 0.05, toneMapped: false });
-		this.#pointMat = pm(POINT, 11);
-		this.#hotMat = pm(POINT_HOT, 18);
-		this.#points = new THREE.Points(new THREE.BufferGeometry(), this.#pointMat);
-		this.#hot = new THREE.Points(new THREE.BufferGeometry(), this.#hotMat);
-		for (const p of [this.#points, this.#hot]) {
-			p.renderOrder = 1001;
-			p.frustumCulled = false;
-			p.visible = false;
-		}
-		this.group.add(this.#lines, this.#points, this.#hot);
+		this.#trace = new LineSegments2(new LineSegmentsGeometry(), this.#traceMat);
+		[this.#fill, this.#lines, this.#trace, this.#marks].forEach((o, i) => {
+			o.renderOrder = 1000 + i;
+			o.frustumCulled = false;
+			o.visible = false;
+			this.group.add(o);
+		});
 	}
 
 	show(guides: Guide[]) {
@@ -102,19 +103,49 @@ export class GuidesView {
 		this.#lines.geometry = new LineSegmentsGeometry().setPositions(seg);
 	}
 
-	/** A line between two snapped points. */
-	showLink(a: THREE.Vector3, b: THREE.Vector3) {
-		this.labels = [];
-		this.#lines.visible = true;
-		this.#lines.geometry.dispose();
-		this.#lines.geometry = new LineSegmentsGeometry().setPositions([a.x, a.y, a.z, b.x, b.y, b.z]);
+	/**
+	 * Marks to show, and which of them are lit. With `behind` off, marks on the
+	 * far side of things stay hidden, which the graphics card works out by
+	 * itself; `lift` brings each mark forward just enough to clear the surface
+	 * it sits on.
+	 */
+	marks(list: Mark[], hot: Mark[], behind: boolean, ratio: number, lift: number) {
+		const all = [...list.map((m) => ({ ...m, hot: 0 })), ...hot.map((m) => ({ ...m, hot: 1 }))];
+		this.#marks.visible = all.length > 0;
+		if (!all.length) return;
+		const mat = this.#marks.material as THREE.ShaderMaterial;
+		mat.depthTest = !behind;
+		mat.uniforms.ratio.value = ratio;
+		mat.uniforms.lift.value = behind ? 0 : lift;
+		// A fresh geometry each time: a shorter list in the old buffer would
+		// leave the rest of the longer one on screen.
+		this.#marks.geometry.dispose();
+		const geo = new THREE.BufferGeometry().setFromPoints(all.map((m) => m.at));
+		geo.setAttribute('look', new THREE.Float32BufferAttribute(all.flatMap((m) => [SHAPE[m.kind], m.hot]), 2));
+		geo.setAttribute('tint', new THREE.Float32BufferAttribute(all.flatMap((m) => rgb[m.kind]), 3));
+		this.#marks.geometry = geo;
 	}
 
-	points(list: THREE.Vector3[], hot: THREE.Vector3[] = []) {
-		this.#points.visible = list.length > 0;
-		if (list.length) refill(this.#points, list);
-		this.#hot.visible = hot.length > 0;
-		if (hot.length) refill(this.#hot, hot);
+	/** Light up the edges and faces these belong to. */
+	light(grips: Grip[]) {
+		const seg: number[] = [], segColor: number[] = [], tri: number[] = [], triColor: number[] = [];
+		for (const g of grips) {
+			const c = linear(MARK_COLOR[g.kind]);
+			for (const v of g.lines) seg.push(v.x, v.y, v.z), segColor.push(...c);
+			for (const v of g.fill) tri.push(v.x, v.y, v.z), triColor.push(...c);
+		}
+		this.#trace.visible = seg.length > 0;
+		if (seg.length) {
+			this.#trace.geometry.dispose();
+			this.#trace.geometry = new LineSegmentsGeometry().setPositions(seg).setColors(segColor);
+		}
+		this.#fill.visible = tri.length > 0;
+		if (tri.length) {
+			this.#fill.geometry.dispose();
+			this.#fill.geometry = new THREE.BufferGeometry()
+				.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3))
+				.setAttribute('color', new THREE.Float32BufferAttribute(triColor, 3));
+		}
 	}
 
 	clearLines() {
@@ -123,26 +154,19 @@ export class GuidesView {
 	}
 	clear() {
 		this.clearLines();
-		this.points([]);
+		this.light([]);
+		this.marks([], [], true, 1, 0);
 	}
 
 	dispose() {
-		this.#lines.geometry.dispose();
-		this.#mat.dispose();
-		this.#points.geometry.dispose();
-		this.#hot.geometry.dispose();
-		this.#pointMat.map?.dispose();
-		this.#pointMat.dispose();
-		this.#hotMat.dispose();
+		for (const o of [this.#lines, this.#trace, this.#fill, this.#marks]) {
+			o.geometry.dispose();
+			(o.material as THREE.Material).dispose();
+		}
 	}
 }
 
-/** setFromPoints keeps the old buffer and its old length, which leaves the
- *  extra dots from a longer list on screen. */
-function refill(p: THREE.Points, list: THREE.Vector3[]) {
-	p.geometry.dispose();
-	p.geometry = new THREE.BufferGeometry().setFromPoints(list);
-}
+const linear = (hex: string) => new THREE.Color(hex).toArray();
 
 const centre = (b: SnapBox): P3 => ({
 	x: (b.min.x + b.max.x) / 2,
@@ -150,18 +174,45 @@ const centre = (b: SnapBox): P3 => ({
 	z: (b.min.z + b.max.z) / 2
 });
 
-/** Round dot with a dark rim, so it shows against light and dark objects. */
-function dotTexture() {
-	const c = document.createElement('canvas');
-	c.width = c.height = 64;
-	const g = c.getContext('2d')!;
-	g.beginPath();
-	g.arc(32, 32, 27, 0, Math.PI * 2);
-	g.fillStyle = 'rgba(20,18,16,0.9)';
-	g.fill();
-	g.beginPath();
-	g.arc(32, 32, 19, 0, Math.PI * 2);
-	g.fillStyle = '#fff';
-	g.fill();
-	return new THREE.CanvasTexture(c);
+/** Square, triangle or circle, with a dark rim so it shows on pale objects. */
+function markMaterial() {
+	return new THREE.ShaderMaterial({
+		transparent: true,
+		depthWrite: false,
+		uniforms: { ratio: { value: 1 }, lift: { value: 0 } },
+		vertexShader: `
+			attribute vec2 look;
+			attribute vec3 tint;
+			uniform float ratio;
+			uniform float lift;
+			varying vec2 vLook;
+			varying vec3 vTint;
+			void main() {
+				vLook = look;
+				vTint = tint;
+				vec4 p = modelViewMatrix * vec4(position, 1.0);
+				p.xyz *= 1.0 - lift;
+				gl_Position = projectionMatrix * p;
+				gl_PointSize = (look.y > 0.5 ? 22.0 : 12.5) * ratio;
+			}`,
+		fragmentShader: `
+			varying vec2 vLook;
+			varying vec3 vTint;
+			float shape(vec2 p) {
+				if (vLook.x < 0.5) return max(abs(p.x), abs(p.y)) - 0.5;
+				if (vLook.x < 1.5) return max(abs(p.x) * 0.866 - p.y * 0.5, p.y) - 0.4;
+				return length(p) - 0.58;
+			}
+			void main() {
+				vec2 p = gl_PointCoord * 2.0 - 1.0;
+				if (vLook.x > 0.5 && vLook.x < 1.5) p.y -= 0.2;
+				float d = shape(p), soft = fwidth(d);
+				float body = 1.0 - smoothstep(-soft, soft, d);
+				float rim = 1.0 - smoothstep(-soft, soft, d - 0.26);
+				if (rim < 0.02) discard;
+				vec3 dark = vec3(0.07, 0.07, 0.075);
+				vec3 fill = vLook.y > 0.5 ? mix(vTint, vec3(1.0), 0.35) : vTint;
+				gl_FragColor = vec4(mix(dark, fill, body), rim * 0.96);
+			}`
+	});
 }

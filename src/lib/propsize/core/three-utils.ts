@@ -18,3 +18,12 @@ export function disposeTree(object: THREE.Object3D) {
 		}
 	});
 }
+
+/**
+ * For `mesh.onBeforeRender`. Metal has no colour of its own, only reflections,
+ * so it needs the surroundings at full strength. On anything else that much
+ * light from all round washes out the difference between one side and the next.
+ */
+export function reflectByMetal(_r: THREE.WebGLRenderer, scene: THREE.Scene, _c: THREE.Camera, _g: THREE.BufferGeometry, material: THREE.Material) {
+	scene.environmentIntensity = 0.3 + 0.7 * ((material as THREE.MeshStandardMaterial).metalness ?? 0);
+}

@@ -153,7 +153,9 @@
 	onMount(() => {
 		keymap.load();
 		engine.mount(holderEl);
-		engine.onContextMenu = (x, y) => (editorStore.contextMenu = { x, y });
+		engine.onContextMenu = (x, y) => {
+			editorStore.contextMenu = { x, y };
+		};
 		engine.requestSync();
 		window.addEventListener('keydown', onKeydown);
 		window.addEventListener('keyup', onKeyup);

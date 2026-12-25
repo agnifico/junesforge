@@ -42,6 +42,7 @@
 			/>
 			<span class="pop-meta mono">{editorStore.bgColor}</span>
 		</div>
+		<FieldToggle label="Lines along edges" value={editorStore.showEdges} onchange={(v) => set('showEdges', v)} />
 	</div>
 
 	<div class="pop-sec">

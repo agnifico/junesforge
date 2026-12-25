@@ -8,7 +8,7 @@
 	 * showing. The rest is folded, and remembers if you left it open.
 	 */
 	import { docStore } from '$lib/propsize/core/document.svelte';
-	import { editorStore, type Axis } from '$lib/propsize/core/editor.svelte';
+	import { editorStore, type Axis, type SizeLink } from '$lib/propsize/core/editor.svelte';
 	import { GEO_DEFS, SIZE_ONLY } from '$lib/propsize/core/geometry';
 	import { ICONS, TOOLBAR_ICONS } from '$lib/propsize/core/icons';
 	import { keymap } from '$lib/propsize/core/keymap.svelte';
@@ -31,6 +31,11 @@
 	const AXES: Axis[] = ['x', 'y', 'z'];
 	const TINT = { x: '#f58d94', y: '#a6d683', z: '#8cc0f2' };
 	const SIZE = { x: ['W', 'Width'], y: ['H', 'Height'], z: ['D', 'Depth'] } as const;
+	const PAIRS = [
+		{ link: 'xy', name: 'width and height' },
+		{ link: 'yz', name: 'height and depth' },
+		{ link: 'xz', name: 'width and depth' }
+	] as const;
 	const SIDES = { x: ['left', 'middle', 'right'], y: ['bottom', 'middle', 'top'], z: ['back', 'middle', 'front'] } as const;
 
 	let roots = $derived(docStore.selectionRoots());
@@ -199,11 +204,20 @@
 				mixed={s.mixed}
 				{step}
 				{unit}
+				ticks={key === 'rotation' ? { px: 4, mid: 5, tall: 15 } : undefined}
 				disabled={locked}
 				onchange={(v) => engine.setTransform(roots.filter((n) => !docStore.isLocked(n.id)), key, a, v)}
 			/>
 		{/each}
 	</div>
+{/snippet}
+
+<!-- A line joining two sizes. Lit, those two change by the same ratio. -->
+{#snippet pair(link: SizeLink, name: string)}
+	{@const on = editorStore.sizeLink === link || editorStore.sizeLink === 'all'}
+	<button type="button" class="pair {link}" aria-pressed={on} aria-label="Keep {name} in proportion" title="Keep {name} in proportion" onclick={() => editorStore.setSizeLink(link)}>
+		<i></i>
+	</button>
 {/snippet}
 
 {#snippet place()}
@@ -214,15 +228,13 @@
 			<button
 				type="button"
 				class="ghost"
-				aria-pressed={editorStore.keepRatio}
+				aria-pressed={editorStore.sizeLink === 'all'}
 				title="Change all three sides together"
-				onclick={() => {
-					editorStore.keepRatio = !editorStore.keepRatio;
-					editorStore.persistSettings();
-				}}>{@html editorStore.keepRatio ? TOOLBAR_ICONS.lock : TOOLBAR_ICONS.unlock} Keep proportions</button
+				onclick={() => editorStore.setSizeLink('all')}>{@html editorStore.sizeLink === 'all' ? TOOLBAR_ICONS.lock : TOOLBAR_ICONS.unlock} Keep proportions</button
 			>
 		</div>
-		<div class="trio">
+		<div class="trio sizes">
+			{#each PAIRS as p (p.link)}{@render pair(p.link, p.name)}{/each}
 			{#each AXES as a (a)}
 				{@const s = same(sized, (n) => engine.selectionSizes[n.id][a])}
 					<NumberField
@@ -363,8 +375,17 @@
 			<button type="button" class="btn sm" onclick={() => engine.flipAcross('xy')}>Front to back</button>
 		</div>
 	</Fold>
-	<Fold title="More about size">
-		<p class="note">When you type a size, this side stays where it is.</p>
+	<Fold title="Size details">
+		{#if engine.overallSize}
+			{@const o = engine.overallSize}
+			<dl class="overall">
+				<dt>{roots.length > 1 ? 'Overall, all together' : 'Overall'}</dt>
+				<dd>{#each AXES as a (a)}<span><b style:color={TINT[a]}>{SIZE[a][0]}</b> {round3(o[a])}</span>{/each}</dd>
+			</dl>
+			<p class="note">The room it takes up as it stands, turned and scaled.</p>
+		{/if}
+		<h4>Grows from</h4>
+		<p class="note">The side that stays put when you change a size above.</p>
 		<div class="lines">
 			{#each AXES as a (a)}
 				<span class="axis" style:color={TINT[a]}>{SIZE[a][0]}</span>
@@ -375,6 +396,10 @@
 							class="btn sm"
 							role="radio"
 							aria-checked={editorStore.growFrom[a] === side}
+							onpointerenter={() => (engine.hintSide = { axis: a, side })}
+							onpointerleave={() => (engine.hintSide = null)}
+							onfocus={() => (engine.hintSide = { axis: a, side })}
+							onblur={() => (engine.hintSide = null)}
 							onclick={() => {
 								editorStore.growFrom = { ...editorStore.growFrom, [a]: side };
 								editorStore.persistSettings();
@@ -384,19 +409,12 @@
 				</div>
 			{/each}
 		</div>
-		<div class="btns two">
-			{#if single}
-				{@const node = single}
-				<button type="button" class="btn sm" onclick={() => engine.copyDimensionsFrom(node)}>Copy size</button>
-			{/if}
-			<button type="button" class="btn sm" disabled={!editorStore.dimensionClipboard} onclick={() => engine.pasteDimensionsToSelection({ x: true, y: true, z: true })}
-				>{editorStore.dimensionClipboard ? `Match ${editorStore.dimensionClipboard.from}` : 'Paste size'}</button
-			>
-			<button type="button" class="btn sm" onclick={() => engine.roundDimensionsToStep()}>Round to {editorStore.snapStep}</button>
-			<button type="button" class="btn sm" title="Bakes the scale into the shape, so it reads 1, 1, 1 in code" onclick={() => engine.applyScaleToSelection()}>Set scale to 1</button>
-		</div>
-		<div class="row-head"><h3>Scale</h3></div>
+		<h4>Scale</h4>
+		<p class="note">How far it's stretched from its original shape. Setting it to 1 keeps the size and makes this the new original.</p>
 		{@render triple('scale', 0.05)}
+		<div class="btns after">
+			<button type="button" class="btn sm" onclick={() => engine.applyScaleToSelection()}>Set scale to 1</button>
+		</div>
 	</Fold>
 {/snippet}
 
@@ -693,6 +711,9 @@
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 6px;
 	}
+	.trio.sizes {
+		row-gap: 0;
+	}
 	.body > .trio:last-of-type {
 		margin-bottom: 16px;
 	}
@@ -755,14 +776,94 @@
 		border-color: var(--brass);
 		color: var(--brass-hi);
 	}
-	.btns.two {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		margin-top: 6px;
+	.btns.after {
+		margin-top: 8px;
 	}
-	.btns.two .btn {
-		overflow: hidden;
-		text-overflow: ellipsis;
+	h4 {
+		margin: 16px 0 0;
+		font: 600 12px/1.3 var(--font-body);
+		color: var(--ink-0);
+	}
+	h4 + .note {
+		margin-top: 3px;
+	}
+	.overall {
+		margin: 0;
+	}
+	.overall dt {
+		font: 600 12px/1.3 var(--font-body);
+		color: var(--ink-0);
+	}
+	.overall dd {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		margin: 6px 0 0;
+		font-size: 13px;
+		font-variant-numeric: tabular-nums;
+		color: var(--ink-0);
+	}
+	.overall b {
+		margin-right: 3px;
+		font-size: 11.5px;
+	}
+	/* Two short lines over the fields, one long one under them. */
+	.pair {
+		position: relative;
+		height: 24px;
+		padding: 0;
+		background: none;
+		border: 0;
+		color: var(--ink-2);
+		cursor: pointer;
+	}
+	.pair.xy {
+		grid-area: 1 / 1 / 2 / 3;
+		margin: 0 25% 0 25%;
+	}
+	.pair.yz {
+		grid-area: 1 / 2 / 2 / 4;
+		margin: 0 25% 0 25%;
+	}
+	.pair.xz {
+		grid-area: 3 / 1 / 4 / 4;
+		margin: 0 16.6%;
+	}
+	.pair i {
+		position: absolute;
+		inset: 11px 3px 0;
+		border: 1.5px solid currentColor;
+		border-bottom: 0;
+		border-radius: 4px 4px 0 0;
+		opacity: 0.55;
+	}
+	.pair.xz i {
+		inset: 0 0 11px;
+		border: 1.5px solid currentColor;
+		border-top: 0;
+		border-radius: 0 0 4px 4px;
+	}
+	.pair:hover,
+	.pair[aria-pressed='true'] {
+		color: var(--brass-hi);
+	}
+	.pair[aria-pressed='true'] i {
+		opacity: 1;
+		border-width: 2.5px;
+	}
+	/* A bead on the line says it's holding, for anyone who can't tell the colours apart. */
+	.pair[aria-pressed='true'] i::after {
+		content: '';
+		position: absolute;
+		left: calc(50% - 4px);
+		top: -5px;
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: currentColor;
+	}
+	.pair.xz[aria-pressed='true'] i::after {
+		top: auto;
+		bottom: -5px;
 	}
 	.axis {
 		font-size: 11.5px;

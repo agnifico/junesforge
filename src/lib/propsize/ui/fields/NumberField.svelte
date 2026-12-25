@@ -2,8 +2,9 @@
 	/**
 	 * A number you can type, nudge or drag.
 	 *
-	 * Drag sideways anywhere on it and the tape behind the number runs with
-	 * you. Click to type; sums work, and so do "*2" and "+0.1". Arrow keys
+	 * Drag sideways anywhere on it and the tape slides under a fixed needle,
+	 * which always points at the value: tall ticks are whole numbers, middling
+	 * ones are halves. Click to type; sums work, and so do "*2" and "+0.1". Arrow keys
 	 * step, Shift steps by ten, Alt by a tenth.
 	 */
 	import { readNumber, round3 } from '$lib/propsize/core/utils';
@@ -16,6 +17,7 @@
 		min = -Infinity,
 		tint = '',
 		unit = '',
+		ticks,
 		mixed = false,
 		disabled = false,
 		onchange
@@ -28,6 +30,8 @@
 		min?: number;
 		tint?: string;
 		unit?: string;
+		/** Pixels per step, and how many steps between middling and tall ticks. */
+		ticks?: { px: number; mid: number; tall: number };
 		mixed?: boolean;
 		disabled?: boolean;
 		onchange: (v: number) => void;
@@ -36,6 +40,14 @@
 	let input: HTMLInputElement;
 	let draft = $state<string | null>(null);
 	let scrubbing = $state(false);
+	/** Counting in whole numbers gets one wide notch each. Anything finer is
+	 *  marked like a ruler. */
+	let tape = $derived.by(() => {
+		if (ticks) return ticks;
+		if (step >= 1) return { px: 12, mid: 1, tall: 5 };
+		const whole = Math.round(1 / step);
+		return { px: whole > 12 ? 4 : 8, mid: whole / 2, tall: whole };
+	});
 	let shown = $derived(draft ?? (mixed ? '' : String(round3(value))));
 
 	const put = (v: number) => onchange(round3(Math.max(min, v)));
@@ -77,7 +89,7 @@
 			moved += Math.abs(dx);
 			if (moved < 3) return;
 			scrubbing = true;
-			v += (dx / 4) * step * (ev.shiftKey ? 10 : ev.altKey ? 0.1 : 1);
+			v += (dx / tape.px) * step * (ev.shiftKey ? 10 : ev.altKey ? 0.1 : 1);
 			v = Math.max(min, v);
 			const fine = ev.altKey ? step / 10 : step;
 			put(Math.round(v / fine) * fine);
@@ -104,7 +116,10 @@
 	class:scrubbing
 	class:disabled
 	style:--tint={tint || 'var(--ink-1)'}
-	style:--run="{(mixed ? 0 : -value / step) * 4}px"
+	style:--run="{(mixed ? 0 : -value / step) * tape.px}px"
+	style:--short="{tape.px}px"
+	style:--mid="{tape.px * tape.mid}px"
+	style:--tall="{tape.px * tape.tall}px"
 	{onpointerdown}
 >
 	<span class="tag" aria-hidden="true">{label}</span>
@@ -132,8 +147,8 @@
 		display: flex;
 		align-items: center;
 		min-width: 0;
-		height: 30px;
-		padding: 0 7px;
+		height: 32px;
+		padding: 0 7px 3px;
 		background: var(--bg-2);
 		border: 1px solid var(--edge);
 		border-radius: 5px;
@@ -141,24 +156,44 @@
 		overflow: hidden;
 		touch-action: none;
 	}
-	/* The tape: ticks every 4px, a longer one every fifth. */
+	/* The tape. Each layer is one tick drawn in the middle of its own tile, so
+	   the tiles meet without a seam and a tick at the value sits dead centre. */
+	.nf::before,
 	.nf::after {
 		content: '';
 		position: absolute;
-		inset: auto 0 0 0;
-		height: 5px;
-		background:
-			repeating-linear-gradient(90deg, var(--tint) 0 1px, transparent 1px 20px) var(--run) 0 / 100% 5px,
-			repeating-linear-gradient(90deg, var(--tint) 0 1px, transparent 1px 4px) var(--run) 100% / 100% 2px no-repeat;
-		background-repeat: repeat-x;
+		bottom: 0;
 		opacity: 0;
 		pointer-events: none;
+		transition: opacity 0.1s;
+	}
+	.nf::before {
+		--tick: linear-gradient(90deg, transparent calc(50% - 0.5px), var(--tint) 0 calc(50% + 0.5px), transparent 0);
+		left: 0;
+		right: 0;
+		height: 7px;
+		background:
+			var(--tick) calc(50% + var(--run)) 100% / var(--tall) 7px repeat-x,
+			var(--tick) calc(50% + var(--run)) 100% / var(--mid) 5px repeat-x,
+			var(--tick) calc(50% + var(--run)) 100% / var(--short) 2.5px repeat-x;
+		mask: linear-gradient(90deg, transparent, #000 25% 75%, transparent);
+	}
+	/* The needle. */
+	.nf::after {
+		left: calc(50% - 1px);
+		width: 2px;
+		height: 9px;
+		background: var(--brass-hi);
+	}
+	.nf:hover::before {
+		opacity: 0.6;
 	}
 	.nf:hover::after {
-		opacity: 0.35;
-	}
-	.nf.scrubbing::after {
 		opacity: 0.9;
+	}
+	.nf.scrubbing::before,
+	.nf.scrubbing::after {
+		opacity: 1;
 	}
 	.nf:hover {
 		background: var(--bg-3);
@@ -168,6 +203,7 @@
 		background: var(--bg-0);
 		cursor: text;
 	}
+	.nf:focus-within::before,
 	.nf:focus-within::after {
 		opacity: 0;
 	}

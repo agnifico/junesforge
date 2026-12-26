@@ -474,17 +474,17 @@
 		color: var(--ink-1);
 	}
 	.format:hover {
-		border-color: var(--brass-dim);
+		border-color: var(--accent-dim);
 	}
 	.format.on {
-		border-color: var(--brass);
+		border-color: var(--accent);
 		background: var(--bg-3);
 	}
 	.format.on b {
-		color: var(--brass-hi);
+		color: var(--accent-hi);
 	}
 	.format:focus-within {
-		outline: 2px solid var(--brass-hi);
+		outline: 2px solid var(--accent-hi);
 		outline-offset: 2px;
 	}
 	.options {
@@ -517,7 +517,7 @@
 	}
 	.note {
 		padding-left: 10px;
-		border-left: 2px solid var(--brass-dim);
+		border-left: 2px solid var(--accent-dim);
 	}
 	.error {
 		color: var(--danger-hi);
@@ -559,7 +559,7 @@
 		color: var(--ink-1);
 	}
 	.ps-code-out:focus-visible {
-		outline: 2px solid var(--brass-hi);
+		outline: 2px solid var(--accent-hi);
 		outline-offset: 2px;
 	}
 </style>

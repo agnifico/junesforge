@@ -35,6 +35,6 @@
 	}
 
 	a {
-		color: #c98a4b;
+		color: #9a8fd0;
 	}
 </style>

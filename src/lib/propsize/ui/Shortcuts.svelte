@@ -234,7 +234,7 @@
 	h3 {
 		margin: 0 0 4px;
 		font: 600 13.5px/1.3 var(--font-disp);
-		color: var(--brass-hi);
+		color: var(--accent-hi);
 	}
 	.row {
 		display: flex;
@@ -260,7 +260,7 @@
 		cursor: pointer;
 	}
 	.key:hover {
-		border-color: var(--brass-dim);
+		border-color: var(--accent-dim);
 	}
 	.key.none {
 		background: none;
@@ -268,8 +268,8 @@
 		color: var(--ink-1);
 	}
 	.key.listening {
-		background: var(--brass);
-		color: #1a1408;
+		background: var(--accent);
+		color: #15121f;
 	}
 	.undo {
 		padding: 4px;
@@ -289,7 +289,7 @@
 		border-top: 1px solid var(--line);
 	}
 	:focus-visible {
-		outline: 2px solid var(--brass-hi);
+		outline: 2px solid var(--accent-hi);
 		outline-offset: 1px;
 	}
 </style>

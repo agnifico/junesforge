@@ -3,6 +3,8 @@
 	 * The app's mark, top left. It goes to the home page, and hovering or
 	 * tabbing to it says so and explains the name.
 	 */
+	import Logo from './Logo.svelte';
+
 	let link: HTMLAnchorElement;
 	let card: HTMLDivElement;
 	let open = $state(false);
@@ -49,10 +51,7 @@
 	onfocus={() => link.matches(':focus-visible') && show(0)}
 	onblur={() => hide(0)}
 >
-	<svg class="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-		<path d="M12 2 L21 7 L21 17 L12 22 L3 17 L3 7 Z" />
-		<path d="M3 7 L12 12 L21 7 M12 12 L12 22" />
-	</svg>
+	<span class="mark"><Logo /></span>
 </a>
 <div class="card" id="about-name" role="tooltip" popover="manual" bind:this={card} onpointerenter={() => clearTimeout(timer)} onpointerleave={() => hide()}>
 	<p class="go">Click here to go to the home page</p>
@@ -72,7 +71,7 @@
 		background: var(--bg-2);
 	}
 	a:focus-visible {
-		outline: 2px solid var(--brass-hi);
+		outline: 2px solid var(--accent-hi);
 		outline-offset: 1px;
 	}
 	.card {
@@ -110,7 +109,7 @@
 		font: 600 18px/1.35 var(--font-disp);
 	}
 	.name b[lang] {
-		color: var(--brass-hi);
+		color: var(--accent-hi);
 		font-family: 'Noto Sans Bengali', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', sans-serif;
 	}
 	.say {

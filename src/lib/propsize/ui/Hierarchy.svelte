@@ -117,11 +117,11 @@
 	let pinnedAncestors = $derived(
 		ancestorChain.filter((n) => (rowIndexOf.get(n.id) ?? -1) * rowHeight < scrollTop)
 	);
-	// Steel (--steel in theme.css) and the panel's own background, as plain
+	// Teal (--teal in theme.css) and the panel's own background, as plain
 	// RGB triples so a pinned row's backdrop can be blended to a solid color
 	// in JS — CSS alone can't do that without color-mix(), which is one more
 	// browser-support question than this needs.
-	const STEEL: [number, number, number] = [111, 147, 179];
+	const TEAL: [number, number, number] = [95, 168, 160];
 	const PANEL_BG: [number, number, number] = [28, 30, 32]; // --bg-1
 
 	/** Deeper ancestors (closer to the actual selection) read stronger than
@@ -134,7 +134,7 @@
 	/** Translucent tint for an ancestor row still in its natural place in the
 	 *  list — it sits over the panel's own background like any other row. */
 	function ancestorTint(node: SceneNode): string {
-		return `rgba(${STEEL[0]}, ${STEEL[1]}, ${STEEL[2]}, ${ancestorAlpha(node).toFixed(3)})`;
+		return `rgba(${TEAL[0]}, ${TEAL[1]}, ${TEAL[2]}, ${ancestorAlpha(node).toFixed(3)})`;
 	}
 	/** Same tint, pre-blended to an opaque color — a pinned duplicate has to
 	 *  fully occlude the real row scrolling past underneath it, so it can't
@@ -142,7 +142,7 @@
 	function ancestorPinBg(node: SceneNode): string {
 		const a = ancestorAlpha(node);
 		const mix = (base: number, tint: number) => Math.round(base * (1 - a) + tint * a);
-		return `rgb(${mix(PANEL_BG[0], STEEL[0])}, ${mix(PANEL_BG[1], STEEL[1])}, ${mix(PANEL_BG[2], STEEL[2])})`;
+		return `rgb(${mix(PANEL_BG[0], TEAL[0])}, ${mix(PANEL_BG[1], TEAL[1])}, ${mix(PANEL_BG[2], TEAL[2])})`;
 	}
 
 	function scrollRowIntoView(id: string) {
@@ -553,7 +553,7 @@
 		cursor: pointer;
 	}
 	.node-row:focus-visible {
-		outline: 2px solid var(--brass-hi);
+		outline: 2px solid var(--accent-hi);
 		outline-offset: -2px;
 	}
 </style>

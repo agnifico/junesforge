@@ -313,7 +313,7 @@
 		background: none;
 		border: 0;
 		border-radius: 5px;
-		color: var(--brass-hi);
+		color: var(--accent-hi);
 		font: 400 11.5px/1.2 var(--font-body);
 		letter-spacing: 0;
 		cursor: pointer;
@@ -331,7 +331,7 @@
 		color: var(--ink-1);
 	}
 	button:focus-visible {
-		outline: 2px solid var(--brass-hi);
+		outline: 2px solid var(--accent-hi);
 		outline-offset: 1px;
 	}
 </style>

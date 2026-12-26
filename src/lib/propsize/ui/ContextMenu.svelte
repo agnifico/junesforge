@@ -186,7 +186,7 @@
 		background: var(--bg-3);
 	}
 	button:focus-visible {
-		box-shadow: inset 0 0 0 1px var(--brass);
+		box-shadow: inset 0 0 0 1px var(--accent);
 	}
 	button.danger {
 		color: #e79482;

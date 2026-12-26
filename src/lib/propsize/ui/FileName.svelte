@@ -72,7 +72,7 @@
 	input:focus {
 		outline: 0;
 		background: var(--bg-0);
-		border-color: var(--brass);
+		border-color: var(--accent);
 	}
 	svg {
 		position: absolute;

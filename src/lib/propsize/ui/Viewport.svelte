@@ -237,10 +237,10 @@
 		background: var(--bg-2);
 	}
 	.views button[aria-pressed='true'] {
-		color: var(--brass-hi);
+		color: var(--accent-hi);
 	}
 	.views button:focus-visible {
-		outline: 2px solid var(--brass-hi);
+		outline: 2px solid var(--accent-hi);
 		outline-offset: -2px;
 	}
 	/* A bit of tape measure pulled out beside the cursor. */
@@ -267,7 +267,7 @@
 		translate: -50% -50%;
 		padding: 2px 6px;
 		border-radius: 3px;
-		background: #ffe9c7;
+		background: #ebe6ff;
 		color: #201a10;
 		font: 600 11.5px/1.3 var(--font-body);
 		font-variant-numeric: tabular-nums;

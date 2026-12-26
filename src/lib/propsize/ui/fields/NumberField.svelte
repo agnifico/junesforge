@@ -2,9 +2,10 @@
 	/**
 	 * A number you can type, nudge or drag.
 	 *
-	 * Drag sideways anywhere on it and the tape slides under a fixed needle,
-	 * which always points at the value: tall ticks are whole numbers, middling
-	 * ones are halves. Click to type; sums work, and so do "*2" and "+0.1". Arrow keys
+	 * Drag sideways anywhere on it and the tape slides under a fixed needle:
+	 * tall ticks are whole numbers, middling ones are halves. The tape goes
+	 * with the pointer and only settles on the value when you let go, because
+	 * a tape that jumps a whole tick at a time looks as if it never moved. Click to type; sums work, and so do "*2" and "+0.1". Arrow keys
 	 * step, Shift steps by ten, Alt by a tenth.
 	 */
 	import { readNumber, round3 } from '$lib/propsize/core/utils';
@@ -15,6 +16,7 @@
 		value,
 		step = 0.1,
 		min = -Infinity,
+		max = Infinity,
 		tint = '',
 		unit = '',
 		ticks,
@@ -28,6 +30,7 @@
 		value: number;
 		step?: number;
 		min?: number;
+		max?: number;
 		tint?: string;
 		unit?: string;
 		/** Pixels per step, and how many steps between middling and tall ticks. */
@@ -39,7 +42,9 @@
 
 	let input: HTMLInputElement;
 	let draft = $state<string | null>(null);
-	let scrubbing = $state(false);
+	/** Where the pointer has dragged to, before rounding. Null when it hasn't. */
+	let pulled = $state<number | null>(null);
+	let scrubbing = $derived(pulled !== null);
 	/** Counting in whole numbers gets one wide notch each. Anything finer is
 	 *  marked like a ruler. */
 	let tape = $derived.by(() => {
@@ -50,7 +55,7 @@
 	});
 	let shown = $derived(draft ?? (mixed ? '' : String(round3(value))));
 
-	const put = (v: number) => onchange(round3(Math.max(min, v)));
+	const put = (v: number) => onchange(round3(Math.min(max, Math.max(min, v))));
 
 	function commit() {
 		if (draft === null) return;
@@ -69,7 +74,10 @@
 			e.stopPropagation();
 		} else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
 			e.preventDefault();
-			const from = (draft !== null && readNumber(draft, value)) || value;
+			let from = (draft !== null && readNumber(draft, value)) || value;
+			// The smallest value is often off the scale (0.01, then 0.05), and
+			// counting up from it would miss every round number after.
+			if (from === min) from = Math.floor(min / step) * step;
 			draft = null;
 			put(from + (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : e.altKey ? 0.1 : 1));
 		}
@@ -88,9 +96,9 @@
 			last = ev.clientX;
 			moved += Math.abs(dx);
 			if (moved < 3) return;
-			scrubbing = true;
 			v += (dx / tape.px) * step * (ev.shiftKey ? 10 : ev.altKey ? 0.1 : 1);
-			v = Math.max(min, v);
+			v = Math.min(max, Math.max(min, v));
+			pulled = v;
 			const fine = ev.altKey ? step / 10 : step;
 			put(Math.round(v / fine) * fine);
 		};
@@ -102,7 +110,7 @@
 				input.focus();
 				input.select();
 			}
-			scrubbing = false;
+			pulled = null;
 		};
 		box.addEventListener('pointermove', move);
 		box.addEventListener('pointerup', up);
@@ -116,13 +124,13 @@
 	class:scrubbing
 	class:disabled
 	style:--tint={tint || 'var(--ink-1)'}
-	style:--run="{(mixed ? 0 : -value / step) * tape.px}px"
+	style:--run="{(mixed ? 0 : -(pulled ?? value) / step) * tape.px}px"
 	style:--short="{tape.px}px"
 	style:--mid="{tape.px * tape.mid}px"
 	style:--tall="{tape.px * tape.tall}px"
 	{onpointerdown}
 >
-	<span class="tag" aria-hidden="true">{label}</span>
+	{#if label}<span class="tag" aria-hidden="true">{label}</span>{/if}
 	<input
 		bind:this={input}
 		type="text"
@@ -167,6 +175,14 @@
 		pointer-events: none;
 		transition: opacity 0.1s;
 	}
+	/* Settling after a drag, and sliding for the arrow keys. */
+	@media (prefers-reduced-motion: no-preference) {
+		.nf:not(.scrubbing)::before {
+			transition:
+				opacity 0.1s,
+				background-position 0.22s ease-out;
+		}
+	}
 	.nf::before {
 		--tick: linear-gradient(90deg, transparent calc(50% - 0.5px), var(--tint) 0 calc(50% + 0.5px), transparent 0);
 		left: 0;
@@ -178,12 +194,13 @@
 			var(--tick) calc(50% + var(--run)) 100% / var(--short) 2.5px repeat-x;
 		mask: linear-gradient(90deg, transparent, #000 25% 75%, transparent);
 	}
-	/* The needle. */
+	/* The needle: a point sitting on a stem, so it can't pass for a tick. */
 	.nf::after {
-		left: calc(50% - 1px);
-		width: 2px;
-		height: 9px;
-		background: var(--brass-hi);
+		left: calc(50% - 4px);
+		width: 8px;
+		height: 11px;
+		background: var(--accent-hi);
+		clip-path: polygon(0 0, 100% 0, 62.5% 45%, 62.5% 100%, 37.5% 100%, 37.5% 45%);
 	}
 	.nf:hover::before {
 		opacity: 0.6;
@@ -199,7 +216,7 @@
 		background: var(--bg-3);
 	}
 	.nf:focus-within {
-		border-color: var(--brass);
+		border-color: var(--accent);
 		background: var(--bg-0);
 		cursor: text;
 	}

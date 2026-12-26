@@ -193,7 +193,7 @@
 		color: var(--ink-0);
 	}
 	.more:focus-visible {
-		outline: 2px solid var(--brass-hi);
+		outline: 2px solid var(--accent-hi);
 		outline-offset: -2px;
 	}
 	.ways {
@@ -233,11 +233,11 @@
 		outline: none;
 	}
 	.ways button:focus-visible {
-		box-shadow: inset 0 0 0 2px var(--brass-hi);
+		box-shadow: inset 0 0 0 2px var(--accent-hi);
 	}
 	.ways [aria-checked='true'],
 	.ways [aria-checked='true'] :global(svg) {
-		color: var(--brass-hi);
+		color: var(--accent-hi);
 	}
 	kbd {
 		margin-left: auto;

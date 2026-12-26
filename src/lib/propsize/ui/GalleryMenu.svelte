@@ -199,7 +199,7 @@
 		outline: none;
 	}
 	.item:focus-visible {
-		box-shadow: inset 0 0 0 1.5px var(--brass-hi);
+		box-shadow: inset 0 0 0 1.5px var(--accent-hi);
 	}
 	.item:disabled {
 		color: var(--ink-2);
@@ -224,7 +224,7 @@
 	.tick {
 		width: 14px;
 		height: 14px;
-		color: var(--brass-hi);
+		color: var(--accent-hi);
 		flex: none;
 	}
 	.dot {
@@ -268,7 +268,7 @@
 		padding: 2px;
 	}
 	.color:focus-visible {
-		outline: 2px solid var(--brass-hi);
+		outline: 2px solid var(--accent-hi);
 		outline-offset: 1px;
 	}
 </style>

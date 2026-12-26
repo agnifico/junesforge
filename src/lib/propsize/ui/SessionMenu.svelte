@@ -151,7 +151,7 @@
 	}
 	.name:focus {
 		background: var(--bg-2);
-		border-color: var(--brass);
+		border-color: var(--accent);
 	}
 	.state {
 		margin: 3px 0 11px 7px;
@@ -159,7 +159,7 @@
 		font-size: 11.5px;
 	}
 	.state.dirty {
-		color: var(--brass-hi);
+		color: var(--accent-hi);
 	}
 	.buttons {
 		display: flex;
@@ -183,7 +183,7 @@
 		margin-top: 9px;
 	}
 	.btn:focus-visible {
-		outline: 2px solid var(--brass-hi);
+		outline: 2px solid var(--accent-hi);
 		outline-offset: 1px;
 	}
 </style>

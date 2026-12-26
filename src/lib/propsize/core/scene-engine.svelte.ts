@@ -10,6 +10,9 @@
  * few bits the template needs to read reactively are $state.
  */
 import * as THREE from 'three';
+import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { docStore } from './document.svelte';
 import { editorStore } from './editor.svelte';
 import type { GizmoMode } from './editor.svelte';
@@ -24,6 +27,7 @@ import { marksNear, movedGrip, pickGrip, placedOf, restingTurn, turnToFit, type 
 import { EdgeLines } from './edge-lines';
 import { reflectByMetal, worldToScreen } from './three-utils';
 import { RepeatGhosts } from './repeat-ghosts';
+import { FloorFlash } from './floor-flash';
 import { GuidesView } from './guides-view';
 import { SimpleOrbitControls } from './orbit-controls';
 import { isGroup, isPrimitive, isImported, isAuthoredMesh } from './types';
@@ -264,7 +268,7 @@ export class SceneEngine {
 
 	threeObjects = new Map<string, THREE.Object3D>();
 	/** Outline per selected object, plus a cooler one on each of its linked copies. */
-	selectionHelpers = new Map<string, THREE.LineSegments>();
+	selectionHelpers = new Map<string, LineSegments2>();
 	heldKeys = new Set<string>();
 
 	/** Size of each selected top-level object, by id. Republished on every sync,
@@ -289,6 +293,7 @@ export class SceneEngine {
 	#gizmoHandles: Record<Exclude<GizmoMode, 'points'>, THREE.Object3D[]> = { translate: [], rotate: [], scale: [] };
 	#drag: Drag | null = null;
 	#guides = new GuidesView();
+	#floorFlash = new FloorFlash();
 	#edges = new EdgeLines();
 	#ghosts = new RepeatGhosts();
 	/** Text that rides along with the cursor during a drag: distance, angle, size. */
@@ -376,7 +381,7 @@ export class SceneEngine {
 		this.controls.target.set(0, 1.2, 0);
 
 		this.#buildGizmo();
-		this.helpersGroup.add(this.#guides.group, this.#edges.group, this.#ghosts.group);
+		this.helpersGroup.add(this.#guides.group, this.#edges.group, this.#ghosts.group, this.#floorFlash.group);
 		this.#buildSpinRing();
 
 		this.#resizeObserver = new ResizeObserver(this.#onResize);
@@ -401,6 +406,7 @@ export class SceneEngine {
 		window.removeEventListener('pointermove', this.#onDragMove);
 		window.removeEventListener('pointerup', this.#onDragUp);
 		this.#guides.dispose();
+		this.#floorFlash.dispose();
 		this.#edges.dispose();
 		this.#ghosts.clear();
 		window.removeEventListener('pointermove', this.#onMarqueeMove);
@@ -443,6 +449,7 @@ export class SceneEngine {
 		this.#placeOutlines();
 		this.#edges.update(this.sceneRoot, editorStore.showEdges && !editorStore.wireAll);
 		this.#updateGizmoTransform();
+		this.#floorFlash.update();
 		this.#updateGuideLabels();
 		this.#updateCameraKeys();
 		this.renderer.render(this.scene, this.camera);
@@ -1058,7 +1065,7 @@ export class SceneEngine {
 		);
 	}
 
-	#outlineGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
+	#outlineGeo = new LineSegmentsGeometry().fromEdgesGeometry(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)));
 
 	#refreshSelectionHighlight() {
 		this.selectionHelpers.forEach((line) => {
@@ -1075,10 +1082,13 @@ export class SceneEngine {
 		const add = (id: string, color: number, opacity: number) => {
 			const obj = this.threeObjects.get(id);
 			if (!obj) return;
-			const line = new THREE.LineSegments(
+			// Two pixels wide and a touch nearer than the surface, so it shows on
+			// pale things and isn't covered by the lines along their edges.
+			const line = new LineSegments2(
 				this.#outlineGeo,
-				new THREE.LineBasicMaterial({ color, transparent: true, opacity, toneMapped: false })
+				new LineMaterial({ color, linewidth: 2, transparent: true, opacity, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })
 			);
+			line.renderOrder = 2;
 			line.matrixAutoUpdate = false;
 			const box = localBounds(obj);
 			line.userData.box = box;
@@ -1086,8 +1096,8 @@ export class SceneEngine {
 			this.helpersGroup.add(line);
 			this.selectionHelpers.set(id, line);
 		};
-		for (const id of linked) add(id, 0x8fb3d1, 0.75);
-		for (const id of picked) add(id, 0xf0b36c, 1);
+		for (const id of linked) add(id, 0x86c9c1, 0.75);
+		for (const id of picked) add(id, 0xa98bff, 1);
 	}
 
 	/** The outline is the object's own box, so it turns with the object. */
@@ -2540,6 +2550,12 @@ export class SceneEngine {
 		const onto = this.#settleDown(roots);
 		editorStore.toast(onto ? `Resting on ${onto}` : 'On the ground');
 	}
+	/** Show which plane Drop is set to, for a moment. */
+	flashFloor() {
+		const info = AXIS_INFO.find((a) => a.axis === editorStore.dropAxis)!;
+		const half = THREE.MathUtils.clamp(this.camera.position.length() * 0.3, 1, 40);
+		this.#floorFlash.play(info.dir, info.color, half);
+	}
 	/** Lower each onto whatever is under it. Returns the name of the last thing landed on. */
 	#settleDown(roots: SceneNode[]): string | undefined {
 		const below = this.#snapTargets(roots, []);
@@ -2935,7 +2951,7 @@ export class SceneEngine {
 		});
 		const cornerGeo = new THREE.SphereGeometry(0.05, 14, 10);
 		for (let i = 0; i < 8; i++) {
-			const mat = gzMat(0xf3e3c8, 1);
+			const mat = gzMat(0xe9e4ff, 1);
 			const knob = new THREE.Mesh(cornerGeo, mat);
 			knob.renderOrder = 999;
 			const pick = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 6), gzPick());
@@ -3182,7 +3198,7 @@ export class SceneEngine {
 	#spin: { axis: THREE.Vector3; origin: THREE.Vector3; ids: string[]; pose: string } | null = null;
 
 	#buildSpinRing() {
-		const mat = gzMat(0xf0b36c);
+		const mat = gzMat(0xc4b5ff);
 		const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.014, 8, 96), mat);
 		const notches: THREE.Vector3[] = [];
 		for (let i = 0; i < 24; i++) {
@@ -3191,7 +3207,7 @@ export class SceneEngine {
 		}
 		const marks = new THREE.LineSegments(
 			new THREE.BufferGeometry().setFromPoints(notches),
-			new THREE.LineBasicMaterial({ color: 0xf0b36c, transparent: true, depthTest: false, toneMapped: false })
+			new THREE.LineBasicMaterial({ color: 0xc4b5ff, transparent: true, depthTest: false, toneMapped: false })
 		);
 		this.#spinPick = new THREE.Mesh(new THREE.TorusGeometry(1, 0.13, 6, 48), gzPick());
 		this.#spinPick.userData = { paint: mat };

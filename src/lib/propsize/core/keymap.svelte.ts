@@ -147,6 +147,8 @@ const KEY = 'propsize:keys';
 class Keymap {
 	preset = $state<PresetId>('propsize');
 	changes = $state<Keys>({});
+	/** Changes made to the sets that aren't in use, kept for when you go back. */
+	#kept: Partial<Record<PresetId, Keys>> = {};
 
 	#table = $derived.by(() => {
 		const base = PRESETS.find((p) => p.id === this.preset)!.keys;
@@ -205,8 +207,10 @@ class Keymap {
 		this.#save();
 	}
 	usePreset(id: PresetId) {
+		if (id === this.preset) return;
+		this.#kept[this.preset] = this.changes;
 		this.preset = id;
-		this.changes = {};
+		this.changes = this.#kept[id] ?? {};
 		this.#save();
 	}
 
@@ -215,18 +219,22 @@ class Keymap {
 			const s = JSON.parse(readLocal(KEY) ?? 'null');
 			if (!s) return;
 			if (PRESETS.some((p) => p.id === s.preset)) this.preset = s.preset;
-			const ok: Keys = {};
-			for (const a of ACTIONS) {
-				const v = s.changes?.[a.id];
-				if (Array.isArray(v) && v.every((k) => typeof k === 'string')) ok[a.id] = v;
-			}
-			this.changes = ok;
+			const clean = (from: Record<string, unknown> | undefined) => {
+				const ok: Keys = {};
+				for (const a of ACTIONS) {
+					const v = from?.[a.id];
+					if (Array.isArray(v) && v.every((k) => typeof k === 'string')) ok[a.id] = v;
+				}
+				return ok;
+			};
+			this.changes = clean(s.changes);
+			for (const p of PRESETS) if (p.id !== this.preset && s.kept?.[p.id]) this.#kept[p.id] = clean(s.kept[p.id]);
 		} catch {
 			/* a bad save just means the preset's own keys */
 		}
 	}
 	#save() {
-		writeLocal(KEY, JSON.stringify({ preset: this.preset, changes: this.changes }));
+		writeLocal(KEY, JSON.stringify({ preset: this.preset, changes: this.changes, kept: this.#kept }));
 	}
 }
 

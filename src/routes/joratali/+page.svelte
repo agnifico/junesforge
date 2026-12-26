@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import Logo from '$lib/propsize/ui/Logo.svelte';
 
 	/** The rail has four fixed slides. Kept as a real slide list (rather than
 	 *  computed from a prop) since this page has no CMS behind it any more. */
@@ -107,11 +108,11 @@
 			if (i === activeSlide) return;
 			activeSlide = i;
 			navs.forEach((b, k) => {
-				b.style.color = k === i ? '#e2a35f' : '#7e8283';
-				b.style.borderBottomColor = k === i ? '#c98a4b' : 'transparent';
+				b.style.color = k === i ? '#bdb2f0' : '#7e8283';
+				b.style.borderBottomColor = k === i ? '#9a8fd0' : 'transparent';
 			});
 			dots.forEach((b, k) => {
-				b.style.background = k === i ? '#c98a4b' : '#2e3235';
+				b.style.background = k === i ? '#9a8fd0' : '#2e3235';
 				b.style.width = k === i ? '40px' : '26px';
 			});
 		};
@@ -292,10 +293,7 @@
 <div class="page">
 	<header class="topbar">
 		<a href="/joratali" class="brand">
-			<svg viewBox="0 0 24 24" fill="none" stroke="#c98a4b" stroke-width="1.6" class="brand-mark">
-				<path d="M12 2.6 21 7.3v9.4L12 21.4 3 16.7V7.3z" />
-				<path d="M3 7.3 12 12l9-4.7M12 12v9.4" />
-			</svg>
+			<span class="brand-mark"><Logo /></span>
 			<span class="brand-name">JORATALI</span>
 		</a>
 		<nav bind:this={navEl} class="topnav">
@@ -541,14 +539,14 @@
 	/* Scoped to .page rather than left global for the same reason — these used
 	   to repaint every link on the site after a single visit to /joratali. */
 	.page :global(a) {
-		color: #c98a4b;
+		color: #9a8fd0;
 		text-decoration: none;
 	}
 	.page :global(a:hover) {
-		color: #e2a35f;
+		color: #bdb2f0;
 	}
 	.page :global(::selection) {
-		background: rgba(201, 138, 75, 0.3);
+		background: rgba(154, 143, 208, 0.3);
 	}
 
 	.page {
@@ -561,7 +559,7 @@
 		   #6b6e6f sat near 4:1 and went murky. Both extremes at once, which is
 		   what read as harsh. The whole stack is compressed: ground and every
 		   surface lifted off near-black, primary ink pulled down, dim labels
-		   lifted. It also lets the brass become the loudest thing on the page,
+		   lifted. It also lets the accent become the loudest thing on the page,
 		   which is what an accent is for.
 
 		   --line: divider between regions. --edge: rim on a raised surface. */
@@ -637,17 +635,17 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 8px;
-		background: #c98a4b;
-		border: 1px solid #c98a4b;
-		color: #1a1408 !important;
+		background: #9a8fd0;
+		border: 1px solid #9a8fd0;
+		color: #15121f !important;
 		font-weight: 600;
 		font-size: 14px;
 		padding: 12px 20px;
 		border-radius: 7px;
 	}
 	.btn-primary:hover {
-		background: #e2a35f;
-		border-color: #e2a35f;
+		background: #bdb2f0;
+		border-color: #bdb2f0;
 	}
 	.topbar-cta .btn-primary {
 		font-size: 12.5px;
@@ -672,8 +670,8 @@
 		box-shadow: var(--lift);
 	}
 	.btn-secondary:hover {
-		border-color: #8a6138;
-		color: #e2a35f;
+		border-color: #6a619c;
+		color: #bdb2f0;
 	}
 	.icon-btn {
 		width: 26px;
@@ -688,8 +686,8 @@
 		cursor: pointer;
 	}
 	.icon-btn:hover {
-		color: #e2a35f;
-		border-color: #8a6138;
+		color: #bdb2f0;
+		border-color: #6a619c;
 	}
 	.icon-btn svg {
 		width: 13px;
@@ -774,7 +772,7 @@
 		white-space: nowrap;
 	}
 	.h1-accent {
-		color: #e2a35f;
+		color: #bdb2f0;
 	}
 	.lede {
 		font-size: 16px;
@@ -859,13 +857,13 @@
 		font-family: 'Space Grotesk', sans-serif;
 		font-weight: 600;
 		font-size: 16px;
-		color: #f0d3ab;
+		color: #ded8fa;
 	}
 	.hero-caption-sub {
 		font-family: 'JetBrains Mono', monospace;
 		font-size: 10px;
 		letter-spacing: 0.06em;
-		color: #8a6138;
+		color: #9088bd;
 		margin-top: 3px;
 	}
 	.open-editor-link {
@@ -883,8 +881,8 @@
 		border-radius: 6px;
 	}
 	.open-editor-link:hover {
-		border-color: #c98a4b;
-		color: #e2a35f !important;
+		border-color: #9a8fd0;
+		color: #bdb2f0 !important;
 	}
 
 	/* ---- slide 2: models ---------------------------------------------------- */
@@ -916,7 +914,7 @@
 		font-family: 'JetBrains Mono', monospace;
 		font-size: 10px;
 		letter-spacing: 0.1em;
-		color: #8a6138;
+		color: #9088bd;
 		margin-bottom: 10px;
 	}
 	.info-title {
@@ -949,7 +947,7 @@
 		font-size: 10px;
 		letter-spacing: 0.1em;
 		text-transform: uppercase;
-		color: #c98a4b;
+		color: #9a8fd0;
 		margin-bottom: 9px;
 	}
 	.h2 {
@@ -1041,7 +1039,7 @@
 		border-radius: 10px;
 	}
 	.tutorial-card:hover {
-		border-color: #8a6138;
+		border-color: #6a619c;
 		background: #242628;
 	}
 	.tutorial-eyebrow {

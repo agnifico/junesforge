@@ -14,7 +14,7 @@ import { f } from './utils';
 export type GuideLabel = { at: THREE.Vector3; text: string };
 
 /** Chalk: pale enough to read on the dark ground and on any material. */
-const CHALK = 0xffe9c7;
+const CHALK = 0xebe6ff;
 
 /** Each kind has its own shape as well as its own colour, so telling them
  *  apart never rests on colour alone. The switches in the tool bar match. */

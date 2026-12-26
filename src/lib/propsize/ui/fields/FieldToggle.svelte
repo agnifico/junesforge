@@ -24,6 +24,7 @@
 		class:on={value}
 		class:mixed
 		role="switch"
+		aria-label={label}
 		aria-checked={value}
 		tabindex="0"
 		onclick={toggle}

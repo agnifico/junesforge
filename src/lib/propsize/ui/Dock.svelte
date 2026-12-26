@@ -225,7 +225,7 @@
 		<p>Mirrors the smaller piece across the bigger one, like a leg under a table top. The copies stay linked, so moving one moves them all.</p>
 	{:else}
 		<div class="pair">
-			<div><span>How many</span><NumberField label="#" name="How many" value={rep.many} min={2} step={1} onchange={(v) => (rep.many = Math.min(200, Math.max(2, Math.round(v))))} /></div>
+			<div><span>How many</span><NumberField label="#" name="How many" value={rep.many} min={2} max={200} step={1} onchange={(v) => (rep.many = Math.round(v))} /></div>
 			{#if rep.how === 'line'}
 				<div><span>Space between</span><NumberField label="↔" name="Space between" value={rep.gap} step={0.05} onchange={(v) => (rep.gap = v)} /></div>
 			{:else}
@@ -341,7 +341,7 @@
 	}
 	.kinds button:focus-visible,
 	.close:focus-visible {
-		outline: 2px solid var(--brass-hi);
+		outline: 2px solid var(--accent-hi);
 		outline-offset: -2px;
 	}
 	/* Shared with the tools that have a menu, which are their own component. */
@@ -368,14 +368,14 @@
 		color: var(--ink-0);
 	}
 	.dock :global(.tool.on) {
-		background: rgba(201, 138, 75, 0.2);
-		color: var(--brass-hi);
+		background: rgba(154, 143, 208, 0.2);
+		color: var(--accent-hi);
 	}
 	.dock :global(.tool[aria-disabled='true']) {
 		opacity: 0.45;
 	}
 	.dock :global(.tool:focus-visible) {
-		outline: 2px solid var(--brass-hi);
+		outline: 2px solid var(--accent-hi);
 		outline-offset: -2px;
 	}
 	@container (max-width: 700px) {
@@ -480,7 +480,7 @@
 	}
 	label input {
 		margin: 0;
-		accent-color: var(--brass);
+		accent-color: var(--accent);
 	}
 	.repeat .btn {
 		width: 100%;

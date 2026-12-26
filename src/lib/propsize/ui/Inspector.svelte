@@ -514,7 +514,7 @@
 				{@const side = commonValue(mats, (m) => m.side)}
 				{@render matToggle('Crisp facets', (m) => m.flatShading, (m, v) => (m.flatShading = v))}
 				{@render matToggle('Wireframe', (m) => m.wireframe, (m, v) => (m.wireframe = v))}
-				<FieldToggle label="Show the inside too" value={side === 'double'} mixed={side === MIXED} onchange={(v) => paint('side', (m) => (m.side = v ? 'double' : 'front'))} />
+				<FieldToggle label="Double-sided" value={side === 'double'} mixed={side === MIXED} onchange={(v) => paint('side', (m) => (m.side = v ? 'double' : 'front'))} />
 			{/if}
 			{@const cast = commonValue(meshes, (n) => n.castShadow)}
 			{@const recv = commonValue(meshes, (n) => n.receiveShadow)}
@@ -608,7 +608,7 @@
 		flex: none;
 		width: 24px;
 		height: 24px;
-		color: var(--brass-hi);
+		color: var(--accent-hi);
 	}
 	.who {
 		flex: 1;
@@ -636,7 +636,7 @@
 	input.name:focus {
 		outline: 0;
 		background: var(--bg-0);
-		border-color: var(--brass);
+		border-color: var(--accent);
 	}
 	.kind {
 		font-size: 11.5px;
@@ -664,7 +664,7 @@
 	}
 	.tabs button[aria-selected='true'] {
 		color: var(--ink-0);
-		border-bottom-color: var(--brass);
+		border-bottom-color: var(--accent);
 	}
 	.body {
 		flex: 1;
@@ -719,7 +719,7 @@
 		background: var(--bg-2);
 	}
 	.ghost[aria-pressed='true'] {
-		color: var(--brass-hi);
+		color: var(--accent-hi);
 	}
 	.lock {
 		margin: 0;
@@ -753,8 +753,8 @@
 		text-transform: capitalize;
 	}
 	.btn[aria-checked='true'] {
-		border-color: var(--brass);
-		color: var(--brass-hi);
+		border-color: var(--accent);
+		color: var(--accent-hi);
 	}
 	.btns.after {
 		margin-top: 8px;
@@ -824,7 +824,7 @@
 	}
 	.pair:hover,
 	.pair[aria-pressed='true'] {
-		color: var(--brass-hi);
+		color: var(--accent-hi);
 	}
 	.pair[aria-pressed='true'] i {
 		opacity: 1;
@@ -862,8 +862,8 @@
 		padding: 7px 4px;
 	}
 	.finishes .btn[aria-pressed='true'] {
-		border-color: var(--brass);
-		color: var(--brass-hi);
+		border-color: var(--accent);
+		color: var(--accent-hi);
 	}
 	.note {
 		margin: 6px 0 12px;
@@ -879,7 +879,7 @@
 		margin: 16px 0;
 		padding: 11px 12px 4px;
 		background: rgba(111, 147, 179, 0.12);
-		border: 1px solid var(--steel-dim);
+		border: 1px solid var(--teal-dim);
 		border-radius: 6px;
 	}
 	.link-top {
@@ -895,7 +895,7 @@
 	.link-icon {
 		width: 15px;
 		height: 15px;
-		color: var(--steel-hi);
+		color: var(--teal-hi);
 	}
 	fieldset {
 		display: grid;
@@ -924,7 +924,7 @@
 		width: 14px;
 		height: 14px;
 		margin: 0;
-		accent-color: var(--steel-hi);
+		accent-color: var(--teal-hi);
 	}
 	.nothing {
 		margin: auto 0;
@@ -936,14 +936,14 @@
 	}
 	.nothing svg {
 		width: 58px;
-		color: var(--brass-dim);
+		color: var(--accent-dim);
 	}
 	.nothing p {
 		margin: 12px 0 0;
 	}
 	button:focus-visible,
 	label input:focus-visible {
-		outline: 2px solid var(--brass-hi);
+		outline: 2px solid var(--accent-hi);
 		outline-offset: 1px;
 	}
 </style>

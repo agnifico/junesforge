@@ -1,5 +1,6 @@
 <script>
 	import favicon from '$lib/assets/favicon.png';
+	import { page } from '$app/state';
     // import '$lib/app.css';
     // import BgVideo from '$lib/BgVideo.svelte';
     // import { isVideoBackgroundOn } from '$lib/console-store.js';
@@ -12,7 +13,10 @@
 {/if} -->
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
+	<!-- Joratali brings its own icon. -->
+	{#if !page.route.id?.startsWith('/joratali')}
+		<link rel="icon" href={favicon} />
+	{/if}
 </svelte:head>
 
 <!-- <div class="navbar">

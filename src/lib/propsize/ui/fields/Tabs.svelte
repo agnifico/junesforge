@@ -45,41 +45,61 @@
 </div>
 
 <style>
-	/* A sunken tray with the open tab raised in it. The tray is only a darker
-	   surface: a line round it would double the one round the open tab. */
+	/* Folder tabs. The open one has the panel's own colour and runs straight
+	   into it; the rest are a step darker, standing behind. Every tab has one
+	   set width, so none of them moves when the panel gets wider. */
 	.tabs {
 		flex: 1;
 		min-width: 0;
 		display: flex;
-		gap: 3px;
-		padding: 3px;
-		background: var(--well);
-		border-radius: 7px;
+		align-items: flex-end;
+		gap: 2px;
 	}
 	button {
-		flex: 1;
-		min-width: 0;
-		padding: 7px 4px;
-		background: none;
-		border: 1px solid transparent;
-		border-radius: 5px;
-		color: var(--ink-1);
-		font: 500 12.5px/1.2 var(--font-body);
+		position: relative;
+		flex: 0 1 65px;
+		min-width: min-content;
+		height: 31px;
+		padding: 0 2px;
+		background: var(--frame);
+		border: 0;
+		border-radius: 7px 7px 0 0;
+		color: var(--ink-2);
+		font: 500 12.5px/1 var(--font-body);
 		white-space: nowrap;
 		cursor: pointer;
 	}
 	button:hover {
-		background: var(--control);
+		background: color-mix(in srgb, var(--frame), var(--panel));
 		color: var(--ink-0);
 	}
-	button[aria-selected='true'],
-	button[aria-selected='true']:hover {
-		background: rgba(154, 143, 208, 0.24);
-		border-color: var(--accent);
+	button[aria-selected='true'] {
+		z-index: 1;
+		height: 35px;
+		background: var(--panel);
 		color: var(--ink-0);
+		font-weight: 600;
+	}
+	/* The foot of the open tab curves out into the panel. */
+	button[aria-selected='true']::before,
+	button[aria-selected='true']::after {
+		content: '';
+		position: absolute;
+		bottom: 0;
+		width: 7px;
+		height: 7px;
+		pointer-events: none;
+	}
+	button[aria-selected='true']::before {
+		right: 100%;
+		background: radial-gradient(circle at 0 0, transparent 6.5px, var(--panel) 7px);
+	}
+	button[aria-selected='true']::after {
+		left: 100%;
+		background: radial-gradient(circle at 100% 0, transparent 6.5px, var(--panel) 7px);
 	}
 	button:focus-visible {
 		outline: 2px solid var(--accent-hi);
-		outline-offset: 1px;
+		outline-offset: -3px;
 	}
 </style>

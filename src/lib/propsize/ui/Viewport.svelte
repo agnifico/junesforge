@@ -223,7 +223,7 @@
 		z-index: 2;
 		display: flex;
 		padding: 3px;
-		background: var(--bg-1);
+		background: var(--card);
 		border: 1px solid var(--line);
 		border-radius: 8px;
 	}
@@ -245,7 +245,7 @@
 	}
 	.views button:hover {
 		color: var(--ink-0);
-		background: var(--bg-2);
+		background: var(--control);
 	}
 	.views button[aria-pressed='true'] {
 		color: var(--accent-hi);

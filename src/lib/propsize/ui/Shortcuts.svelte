@@ -140,7 +140,7 @@
 		width: min(940px, calc(100vw - 32px));
 		max-height: min(84vh, 760px);
 		padding: 0;
-		background: var(--bg-1);
+		background: var(--card);
 		border: 1px solid var(--line);
 		border-radius: 12px;
 		color: var(--ink-0);
@@ -172,7 +172,7 @@
 		flex: 1;
 		min-width: 80px;
 		padding: 8px 11px;
-		background: var(--bg-0);
+		background: var(--well);
 		border: 1px solid var(--line);
 		border-radius: 6px;
 		color: var(--ink-0);
@@ -181,7 +181,7 @@
 	.presets {
 		display: flex;
 		padding: 2px;
-		background: var(--bg-0);
+		background: var(--well);
 		border-radius: 7px;
 	}
 	.presets button {
@@ -194,7 +194,7 @@
 		cursor: pointer;
 	}
 	.presets button[aria-checked='true'] {
-		background: var(--bg-3);
+		background: var(--control-hi);
 		color: var(--ink-0);
 	}
 	.x {
@@ -250,7 +250,7 @@
 	.key {
 		min-width: 34px;
 		padding: 5px 9px;
-		background: var(--bg-3);
+		background: var(--control-hi);
 		border: 1px solid transparent;
 		border-bottom-color: #000;
 		border-radius: 5px;

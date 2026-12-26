@@ -66,12 +66,12 @@
 		cursor: text;
 	}
 	input:hover {
-		background: var(--bg-2);
+		background: var(--control);
 		border-color: var(--line);
 	}
 	input:focus {
 		outline: 0;
-		background: var(--bg-0);
+		background: var(--well);
 		border-color: var(--accent);
 	}
 	svg {

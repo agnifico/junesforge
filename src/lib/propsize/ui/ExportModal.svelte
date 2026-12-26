@@ -496,7 +496,7 @@
 		position: relative;
 		display: block;
 		padding: 10px 12px;
-		background: var(--bg-2);
+		background: var(--control);
 		border: 1px solid var(--edge);
 		border-radius: 6px;
 		cursor: pointer;
@@ -521,7 +521,7 @@
 	}
 	.format.on {
 		border-color: var(--accent);
-		background: var(--bg-3);
+		background: var(--control-hi);
 	}
 	.format.on b {
 		color: var(--accent-hi);
@@ -589,7 +589,7 @@
 		margin: 0 0 14px;
 		border: 1px solid var(--line);
 		border-radius: 6px;
-		background: var(--bg-0);
+		background: var(--well);
 	}
 	.shot img {
 		display: block;
@@ -598,7 +598,7 @@
 	}
 	/* The usual checkerboard for "nothing here". */
 	.see-through img {
-		background: repeating-conic-gradient(var(--bg-3) 0 25%, var(--bg-2) 0 50%) 0 0 / 16px 16px;
+		background: repeating-conic-gradient(var(--control-hi) 0 25%, var(--control) 0 50%) 0 0 / 16px 16px;
 	}
 	.pixels {
 		display: grid;

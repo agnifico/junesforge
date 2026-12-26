@@ -179,7 +179,7 @@
 	.face {
 		position: absolute;
 		inset: 0;
-		background: var(--bg-2);
+		background: var(--control);
 		border: 1px solid var(--edge);
 		border-radius: 5px;
 		overflow: hidden;
@@ -188,13 +188,13 @@
 	.nf:hover:not(:focus-within) .face,
 	.nf.scrubbing .face {
 		bottom: -14px;
-		background: var(--bg-3);
+		background: var(--control-hi);
 		border-color: var(--line);
 		box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
 	}
 	.nf:focus-within .face {
 		border-color: var(--accent);
-		background: var(--bg-0);
+		background: var(--well);
 	}
 	/* The tape. Each layer is one tick drawn in the middle of its own tile, so
 	   the tiles meet without a seam and a tick at the value sits dead centre. */
@@ -268,7 +268,7 @@
 	.nf.plate.scrubbing .face,
 	.nf.plate:focus-within .face {
 		top: 8px;
-		background: var(--bg-0);
+		background: var(--well);
 		border-color: var(--line);
 	}
 	.plate .tag {
@@ -278,7 +278,7 @@
 	.plate input {
 		height: 33px;
 		padding: 0 10px;
-		background: var(--bg-3);
+		background: var(--control-hi);
 		border: 1px solid var(--line);
 		border-radius: 5px;
 		box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);

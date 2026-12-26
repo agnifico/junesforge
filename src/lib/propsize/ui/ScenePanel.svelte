@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
-	 * The right panel when nothing is selected: the scene itself. All of it is
-	 * saved with the prop and can be undone, like any change to an object.
+	 * The Scene tab of the right panel: the scene itself. All of it is saved
+	 * with the prop and can be undone, like any change to an object.
 	 */
 	import { docStore } from '$lib/propsize/core/document.svelte';
 	import { editorStore } from '$lib/propsize/core/editor.svelte';
@@ -29,7 +29,7 @@
 
 <div class="body">
 	<p class="hint">
-		{count ? 'These belong to the whole scene, not one object, and are saved with it.' : 'Pick a shape from the top bar to put it down, then click it to change its size and colour.'}
+		These belong to the whole scene, not one object, and are saved with it.
 	</p>
 
 	<Fold title="Background" open>
@@ -90,7 +90,7 @@
 		overflow-y: auto;
 		padding: 0 14px 24px;
 		scrollbar-width: thin;
-		scrollbar-color: var(--bg-3) transparent;
+		scrollbar-color: var(--control-hi) transparent;
 	}
 	.hint {
 		margin: 0 0 14px;

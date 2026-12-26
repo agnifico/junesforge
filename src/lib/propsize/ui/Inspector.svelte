@@ -43,7 +43,7 @@
 
 	let roots = $derived(docStore.selectionRoots());
 	let single = $derived(roots.length === 1 ? roots[0] : null);
-	let tab = $derived<'shape' | 'surface' | 'scene'>(!roots.length || editorStore.sceneOpen ? 'scene' : editorStore.inspectorTab);
+	let tab = $derived<'shape' | 'surface' | 'scene'>(editorStore.sceneOpen ? 'scene' : editorStore.inspectorTab);
 	let picked = $derived([...docStore.selectedIds].sort().join());
 	// Picking something else means you want to change that, not the scene.
 	let last = untrack(() => picked);
@@ -542,8 +542,8 @@
 			label="Properties"
 			panel="insp-panel"
 			tabs={[
-				{ id: 'shape', label: 'Shape', off: roots.length ? undefined : 'Select an object first' },
-				{ id: 'surface', label: 'Surface', off: roots.length ? undefined : 'Select an object first' },
+				{ id: 'shape', label: 'Shape' },
+				{ id: 'surface', label: 'Surface' },
 				{ id: 'scene', label: 'Scene' }
 			]}
 			value={tab}
@@ -556,6 +556,18 @@
 	<div class="panel-body" id="insp-panel" role="tabpanel" aria-labelledby="insp-panel-{tab}">
 	{#if tab === 'scene'}
 		<ScenePanel />
+	{:else if !roots.length}
+		<div class="nothing">
+			<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+				<path d="M10 42 L32 52 L54 42 L32 32 Z" /><path d="M32 6v20M26 20l6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+			</svg>
+			{#if docStore.doc.nodes.length}
+				<p>Click an object to see its size, colour and everything else you can change.</p>
+			{:else}
+				<p>Pick a shape from the top bar to put it down, then click it to change its size and colour.</p>
+			{/if}
+			<p>{keymap.hint('app.shortcuts')} shows every shortcut.</p>
+		</div>
 	{:else}
 		<!-- Keyed on what's selected, not click order: a colour picker left open
 		     must close when the selection changes, and only then. -->
@@ -612,7 +624,7 @@
 		display: flex;
 		flex-direction: column;
 		min-height: 0;
-		background: var(--bg-1);
+		background: var(--panel);
 		border-left: 1px solid var(--line);
 	}
 	header {
@@ -649,11 +661,11 @@
 		padding: 0;
 	}
 	input.name:hover {
-		background: var(--bg-2);
+		background: var(--control);
 	}
 	input.name:focus {
 		outline: 0;
-		background: var(--bg-0);
+		background: var(--well);
 		border-color: var(--accent);
 	}
 	.kind {
@@ -666,7 +678,7 @@
 		overflow-y: auto;
 		padding: 2px 14px 24px;
 		scrollbar-width: thin;
-		scrollbar-color: var(--bg-3) transparent;
+		scrollbar-color: var(--control-hi) transparent;
 	}
 	h3 {
 		margin: 0;
@@ -710,7 +722,7 @@
 	}
 	.ghost:hover {
 		color: var(--ink-0);
-		background: var(--bg-2);
+		background: var(--control);
 	}
 	.ghost[aria-pressed='true'] {
 		color: var(--accent-hi);
@@ -920,6 +932,21 @@
 		height: 14px;
 		margin: 0;
 		accent-color: var(--teal-hi);
+	}
+	.nothing {
+		margin: auto 0;
+		padding: 0 34px 60px;
+		text-align: center;
+		color: var(--ink-1);
+		font-size: 12.5px;
+		line-height: 1.6;
+	}
+	.nothing svg {
+		width: 58px;
+		color: var(--accent-dim);
+	}
+	.nothing p {
+		margin: 12px 0 0;
 	}
 	button:focus-visible,
 	label input:focus-visible {

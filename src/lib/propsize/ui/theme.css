@@ -5,26 +5,29 @@
  * directly, which only worked because it owned the whole page).
  */
 .propsize-shell {
-	--bg-0: #141516;
-	--bg-1: #1c1e20;
-	--bg-2: #232628;
-	--bg-3: #2c2f32;
-	--line: #34383b;
-	/* Rim for *raised controls* (buttons, inputs, segmented groups), as opposed
-	   to --line, which separates regions sitting on the base background.
-	   --line is lighter than every control fill (--bg-2/--bg-3), so using it on
-	   a filled control made the rim the brightest thing in the region and read
-	   as a hard white outline. --edge sits just under --bg-3 instead, so a
-	   control is defined by its fill and the rim only closes the shape. */
-	--edge: #2a2d30;
+	/* Six surfaces, darkest at the bottom. The higher something sits, the
+	   lighter it is, and anything lying on something else casts a shadow.
+	   Pick by what a thing is, not by which grey looks right. */
+	--well: #131415; /* sunk in: trays, the ruler's bed, code */
+	--frame: #1b1d1f; /* top bar, tab strips, footers */
+	--panel: #222528; /* the side panels */
+	--card: #2b2f32; /* lying on top: folding sections, menus, windows, the dock */
+	--control: #343a3d; /* buttons and fields */
+	--control-hi: #3f464a; /* the same, under the pointer */
+	/* The surface you're standing on, for a gap that has to match it. */
+	--here: var(--panel);
+	/* A card's edge, seen from the front. No blur: it's a solid thing. */
+	--ledge: 0 4px 0 #15171a;
+	--line: #3a4044; /* between two regions of one surface */
+	--edge: #3b4246; /* round a control: its fill does the work, this closes it */
 	--ink-0: #eee9e2;
-	--ink-1: #a3a6a5;
-	--ink-2: #8b8f90;
+	--ink-1: #b0b3b2;
+	--ink-2: #9b9fa0;
 	--accent: #9a8fd0;
 	--accent-hi: #bdb2f0;
 	--accent-dim: #6a619c;
 	--danger: #b6604f;
-	--danger-hi: #cf7a63;
+	--danger-hi: #e08f79;
 	--ok: #7fa86f;
 	/* Reserved for "ancestor of the current selection" in the Hierarchy — a
 	   green-blue deliberately far from the accent so the two read as different
@@ -41,7 +44,7 @@
 	--font-body: 'Inter', sans-serif;
 	--font-mono: 'JetBrains Mono', monospace;
 
-	background: var(--bg-0);
+	background: var(--well);
 	color: var(--ink-0);
 	font-family: var(--font-body);
 	font-size: 13px;
@@ -61,7 +64,7 @@
 	background: transparent;
 }
 .propsize-shell ::-webkit-scrollbar-thumb {
-	background: var(--bg-3);
+	background: var(--control-hi);
 	border-radius: 5px;
 }
 .propsize-shell ::-webkit-scrollbar-thumb:hover {
@@ -113,8 +116,7 @@
 	display: flex;
 	align-items: center;
 	padding: 8px;
-	border-bottom: 1px solid var(--line);
-	background: var(--bg-1);
+	background: var(--frame);
 	flex: none;
 }
 .propsize-shell .panel-body {
@@ -162,13 +164,13 @@
 	min-height: 0;
 	overflow-y: auto;
 	scrollbar-width: thin;
-	scrollbar-color: var(--bg-3) transparent;
+	scrollbar-color: var(--control-hi) transparent;
 }
 .propsize-shell .lib-scroll::-webkit-scrollbar {
 	width: 8px;
 }
 .propsize-shell .lib-scroll::-webkit-scrollbar-thumb {
-	background: var(--bg-3);
+	background: var(--control-hi);
 	border-radius: 5px;
 }
 .propsize-shell .lib-busy {
@@ -193,7 +195,7 @@
 	min-width: 0;
 }
 .propsize-shell .lib-item:hover {
-	background: var(--bg-2);
+	background: var(--control);
 	border-color: var(--line);
 }
 .propsize-shell .lib-item.selected {
@@ -211,7 +213,7 @@
 	margin: 8px;
 	border: 1px solid var(--line);
 	border-radius: 6px;
-	background: var(--bg-0);
+	background: var(--well);
 	position: relative;
 	overflow: hidden;
 	flex: none;
@@ -260,7 +262,7 @@
    left the strip a couple of pixels adrift. */
 .propsize-shell #topbar {
 	grid-area: topbar;
-	background: var(--bg-1);
+	background: var(--frame);
 	border-bottom: 1px solid var(--line);
 	display: flex;
 	align-items: center;
@@ -332,7 +334,7 @@
 	left: var(--tail, 13px);
 	width: 9px;
 	height: 9px;
-	background: var(--bg-1);
+	background: var(--card);
 	border-left: 1px solid var(--line);
 	border-top: 1px solid var(--line);
 	transform: rotate(45deg);
@@ -343,11 +345,12 @@
 	z-index: 40;
 }
 .propsize-shell .ps-pop {
+	--here: var(--card);
 	position: relative;
 	width: 300px;
 	max-height: 70vh;
 	overflow-y: auto;
-	background: var(--bg-1);
+	background: var(--card);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
@@ -434,7 +437,7 @@
 	display: flex;
 	gap: 4px;
 	align-items: center;
-	background: var(--bg-0);
+	background: var(--well);
 	border: 1px solid var(--edge);
 	border-radius: var(--radius);
 	padding: 4px;
@@ -452,7 +455,7 @@
 /* Stays lit while its panel is open, so the trigger and the panel read as
    one thing. */
 .propsize-shell .tray-btn.active {
-	background: var(--bg-2);
+	background: var(--control);
 	border-color: var(--accent-dim);
 	color: var(--accent-hi);
 }
@@ -466,7 +469,7 @@
 	padding-top: 8px;
 }
 .propsize-shell .shape-panel {
-	background: var(--bg-1);
+	background: var(--card);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
@@ -511,7 +514,7 @@
 	height: 22px;
 }
 .propsize-shell .shape-cell:hover {
-	background: var(--bg-2);
+	background: var(--control);
 	border-color: var(--line);
 	color: var(--ink-0);
 }
@@ -539,7 +542,7 @@
 	height: 18px;
 }
 .propsize-shell .tray-btn:hover {
-	background: var(--bg-2);
+	background: var(--control);
 	color: var(--accent-hi);
 	border-color: var(--line);
 }
@@ -553,7 +556,7 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	background: var(--bg-2);
+	background: var(--control);
 	border: 1px solid var(--edge);
 	color: var(--ink-0);
 	font-family: var(--font-body);
@@ -632,7 +635,7 @@
 /* ---------- hierarchy ---------- */
 .propsize-shell #hier {
 	grid-area: hier;
-	background: var(--bg-1);
+	background: var(--panel);
 	border-right: 1px solid var(--line);
 	display: flex;
 	flex-direction: column;
@@ -642,7 +645,7 @@
    it out of the scrolling area above it. */
 .propsize-shell .panel-footer {
 	flex: none;
-	border-top: 1px solid var(--line);
+	background: var(--frame);
 	padding: 7px 12px;
 	font-family: var(--font-body);
 	font-variant-numeric: tabular-nums;
@@ -684,7 +687,7 @@
 	flex: 1 1 auto;
 	min-width: 0;
 	padding: 4px 5px 4px 8px;
-	background: var(--bg-0);
+	background: var(--well);
 	border: 1px solid var(--edge);
 	border-radius: var(--radius);
 }
@@ -719,13 +722,13 @@
 	min-height: 0;
 	overflow-y: auto;
 	scrollbar-width: thin;
-	scrollbar-color: var(--bg-3) transparent;
+	scrollbar-color: var(--control-hi) transparent;
 }
 .propsize-shell #tree::-webkit-scrollbar {
 	width: 8px;
 }
 .propsize-shell #tree::-webkit-scrollbar-thumb {
-	background: var(--bg-3);
+	background: var(--control-hi);
 	border-radius: 5px;
 }
 /* The 6px gutter used to live on #tree itself, but position:sticky resolves
@@ -754,7 +757,7 @@
 	border: 1px solid transparent;
 }
 .propsize-shell .node-row:hover {
-	background: var(--bg-2);
+	background: var(--control);
 }
 .propsize-shell .node-row.selected {
 	background: rgba(154, 143, 208, 0.15);
@@ -793,7 +796,7 @@
 	margin-bottom: calc(-1 * var(--pins-h, 0px));
 }
 .propsize-shell .node-row.pinned {
-	background: var(--anc-pin-bg, var(--bg-1));
+	background: var(--anc-pin-bg, var(--panel));
 	border-color: var(--teal-dim);
 	box-shadow: 0 1px 0 var(--line);
 	cursor: pointer;
@@ -860,7 +863,7 @@
 }
 .propsize-shell .node-row .nlabel input {
 	width: 100%;
-	background: var(--bg-0);
+	background: var(--well);
 	border: 1px solid var(--accent-dim);
 	border-radius: 3px;
 	color: var(--ink-0);
@@ -959,7 +962,7 @@
 /* ---------- inspector ---------- */
 .propsize-shell #inspect {
 	grid-area: inspect;
-	background: var(--bg-1);
+	background: var(--panel);
 	border-left: 1px solid var(--line);
 	display: flex;
 	flex-direction: column;
@@ -1028,11 +1031,11 @@
 	outline: none;
 }
 .propsize-shell input.fnum:hover {
-	background: var(--bg-2);
+	background: var(--control);
 	border-color: var(--line);
 }
 .propsize-shell input.fnum:focus {
-	background: var(--bg-2);
+	background: var(--control);
 	border-color: var(--accent);
 }
 .propsize-shell input.fnum::-webkit-outer-spin-button,
@@ -1055,7 +1058,7 @@
 	width: 100%;
 	height: auto;
 	display: block;
-	background: var(--bg-1);
+	background: var(--well);
 	border: 1px solid var(--edge);
 	border-radius: 6px;
 	touch-action: none;
@@ -1096,7 +1099,7 @@
 	cursor: copy;
 }
 .propsize-shell .prof-pt {
-	fill: var(--bg-0);
+	fill: var(--well);
 	stroke: var(--accent);
 	stroke-width: 1.6;
 	cursor: grab;
@@ -1159,7 +1162,7 @@
 	border: 0;
 	border-radius: 3px;
 	background: var(--accent);
-	box-shadow: 0 0 0 2px var(--bg-1);
+	box-shadow: 0 0 0 2px var(--here);
 }
 .propsize-shell input[type='range']::-moz-range-thumb {
 	width: 6px;
@@ -1167,7 +1170,7 @@
 	border: 0;
 	border-radius: 3px;
 	background: var(--accent);
-	box-shadow: 0 0 0 2px var(--bg-1);
+	box-shadow: 0 0 0 2px var(--here);
 }
 .propsize-shell input[type='range']:hover::-webkit-slider-thumb,
 .propsize-shell input[type='range']:active::-webkit-slider-thumb {
@@ -1205,7 +1208,7 @@
 }
 .propsize-shell .minifield input[type='number'] {
 	width: 100%;
-	background: var(--bg-2);
+	background: var(--control);
 	border: 1px solid var(--edge);
 	border-radius: 4px;
 	color: var(--ink-0);
@@ -1244,7 +1247,7 @@
 .propsize-shell .switch {
 	width: 32px;
 	height: 18px;
-	background: var(--bg-3);
+	background: var(--control-hi);
 	border-radius: 10px;
 	position: relative;
 	cursor: pointer;
@@ -1344,7 +1347,7 @@
 }
 .propsize-shell select {
 	width: 100%;
-	background: var(--bg-2);
+	background: var(--control);
 	border: 1px solid var(--edge);
 	border-radius: 5px;
 	color: var(--ink-0);
@@ -1365,7 +1368,7 @@
 .propsize-shell .mini-btn {
 	flex: 1 1 auto;
 	min-width: 48px;
-	background: var(--bg-3);
+	background: var(--control-hi);
 	border: 1px solid var(--edge);
 	color: var(--ink-1);
 	font: 500 11px/1 'Inter', sans-serif;
@@ -1379,13 +1382,13 @@
 	border-color: var(--accent);
 }
 .propsize-shell .mini-btn:active {
-	background: var(--bg-2);
+	background: var(--control);
 }
 /* A mini-btn used as a toggle, lit when its axis is armed. */
 .propsize-shell .mini-btn.on {
 	border-color: var(--accent);
 	color: var(--accent);
-	background: var(--bg-2);
+	background: var(--control);
 }
 .propsize-shell .seg {
 	display: flex;
@@ -1395,7 +1398,7 @@
 }
 .propsize-shell .seg-btn {
 	flex: 1;
-	background: var(--bg-2);
+	background: var(--control);
 	border: none;
 	border-right: 1px solid var(--edge);
 	color: var(--ink-1);
@@ -1408,7 +1411,7 @@
 }
 .propsize-shell .seg-btn:hover {
 	color: var(--ink-0);
-	background: var(--bg-3);
+	background: var(--control-hi);
 }
 .propsize-shell .seg-btn.on {
 	background: rgba(154, 143, 208, 0.16);
@@ -1429,9 +1432,10 @@
 	display: flex;
 }
 .propsize-shell .ps-modal {
+	--here: var(--card);
 	width: min(760px, 92vw);
 	max-height: 82vh;
-	background: var(--bg-1);
+	background: var(--card);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: flex;
@@ -1466,7 +1470,7 @@
 .propsize-shell .ps-modal-tabs {
 	display: flex;
 	gap: 4px;
-	background: var(--bg-0);
+	background: var(--well);
 	border: 1px solid var(--edge);
 	border-radius: 5px;
 	padding: 3px;
@@ -1505,7 +1509,7 @@
 }
 .propsize-shell .ps-modal-body input[type='text']:not(:where(.nf input)) {
 	width: 100%;
-	background: var(--bg-2);
+	background: var(--control);
 	border: 1px solid var(--edge);
 	border-radius: 5px;
 	color: var(--ink-0);
@@ -1518,7 +1522,7 @@
 .propsize-shell .ps-code-out {
 	width: 100%;
 	min-height: 340px;
-	background: var(--bg-0);
+	background: var(--well);
 	border: 1px solid var(--edge);
 	border-radius: 5px;
 	color: var(--ink-0);
@@ -1590,7 +1594,7 @@
 	top: 66px;
 	left: 50%;
 	transform: translateX(-50%);
-	background: var(--bg-2);
+	background: var(--control);
 	border: 1px solid var(--accent-dim);
 	color: var(--ink-0);
 	padding: 9px 16px;

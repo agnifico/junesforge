@@ -270,7 +270,7 @@
 	.tip {
 		margin: 0;
 		padding: 3px 9px;
-		background: color-mix(in srgb, var(--bg-0) 88%, transparent);
+		background: color-mix(in srgb, var(--well) 88%, transparent);
 		border-radius: 6px;
 		font-size: 12px;
 		line-height: 1.4;
@@ -287,7 +287,7 @@
 	.bar {
 		display: flex;
 		max-width: 100%;
-		background: var(--bg-1);
+		background: var(--card);
 		border: 1px solid var(--line);
 		border-radius: 10px;
 		box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
@@ -303,7 +303,7 @@
 		display: flex;
 		gap: 2px;
 		padding: 3px;
-		background: var(--bg-1);
+		background: var(--card);
 		border: 1px solid var(--line);
 		border-radius: 8px;
 		pointer-events: auto;
@@ -332,7 +332,7 @@
 		stroke-width: 1.5;
 	}
 	.kinds [aria-pressed='true'] {
-		background: var(--bg-3);
+		background: var(--control-hi);
 		color: var(--ink-0);
 	}
 	.kinds [aria-pressed='true'] svg {
@@ -364,7 +364,7 @@
 		height: 20px;
 	}
 	.dock :global(.tool:hover) {
-		background: var(--bg-2);
+		background: var(--control);
 		color: var(--ink-0);
 	}
 	.dock :global(.tool.on) {
@@ -407,7 +407,7 @@
 		width: 270px;
 		padding: 12px;
 		transition: translate 0.14s ease-out;
-		background: var(--bg-1);
+		background: var(--card);
 		border: 1px solid var(--line);
 		border-radius: 10px;
 		box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
@@ -449,7 +449,7 @@
 	}
 	.close:hover {
 		color: var(--ink-0);
-		background: var(--bg-2);
+		background: var(--control);
 	}
 	.close :global(svg) {
 		width: 14px;

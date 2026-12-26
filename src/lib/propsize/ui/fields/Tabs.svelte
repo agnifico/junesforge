@@ -9,8 +9,7 @@
 		onchange
 	}: {
 		label: string;
-		/** `off` greys one out and says why on hover. */
-		tabs: { id: T; label: string; off?: string }[];
+		tabs: { id: T; label: string }[];
 		value: T;
 		/** Id of the element the tabs switch. Each tab's own id starts with it. */
 		panel: string;
@@ -20,12 +19,11 @@
 	let row: HTMLDivElement;
 
 	function onkeydown(e: KeyboardEvent) {
-		const open = tabs.filter((t) => !t.off);
-		const i = open.findIndex((t) => t.id === value);
-		const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: open.length - 1 }[e.key];
+		const i = tabs.findIndex((t) => t.id === value);
+		const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
 		if (to === undefined) return;
 		e.preventDefault();
-		const next = open[(to + open.length) % open.length];
+		const next = tabs[(to + tabs.length) % tabs.length];
 		onchange(next.id);
 		row.querySelector<HTMLElement>(`#${panel}-${next.id}`)?.focus();
 	}
@@ -41,24 +39,21 @@
 			aria-controls={panel}
 			aria-selected={t.id === value}
 			tabindex={t.id === value ? 0 : -1}
-			disabled={!!t.off}
-			title={t.off}
 			onclick={() => onchange(t.id)}>{t.label}</button
 		>
 	{/each}
 </div>
 
 <style>
-	/* A sunken tray with the open tab raised in it, so the others read as
-	   buttons you can press too. */
+	/* A sunken tray with the open tab raised in it. The tray is only a darker
+	   surface: a line round it would double the one round the open tab. */
 	.tabs {
 		flex: 1;
 		min-width: 0;
 		display: flex;
 		gap: 3px;
 		padding: 3px;
-		background: var(--bg-0);
-		border: 1px solid var(--line);
+		background: var(--well);
 		border-radius: 7px;
 	}
 	button {
@@ -73,8 +68,8 @@
 		white-space: nowrap;
 		cursor: pointer;
 	}
-	button:hover:not(:disabled) {
-		background: var(--bg-2);
+	button:hover {
+		background: var(--control);
 		color: var(--ink-0);
 	}
 	button[aria-selected='true'],
@@ -82,11 +77,6 @@
 		background: rgba(154, 143, 208, 0.24);
 		border-color: var(--accent);
 		color: var(--ink-0);
-	}
-	button:disabled {
-		color: var(--ink-2);
-		opacity: 0.6;
-		cursor: not-allowed;
 	}
 	button:focus-visible {
 		outline: 2px solid var(--accent-hi);

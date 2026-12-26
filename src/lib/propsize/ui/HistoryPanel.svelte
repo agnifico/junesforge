@@ -75,7 +75,7 @@
 		overflow-y: auto;
 		padding: 8px 6px 14px;
 		scrollbar-width: thin;
-		scrollbar-color: var(--bg-3) transparent;
+		scrollbar-color: var(--control-hi) transparent;
 	}
 	ol {
 		margin: 0;
@@ -97,7 +97,7 @@
 		cursor: pointer;
 	}
 	button:hover {
-		background: var(--bg-2);
+		background: var(--control);
 	}
 	button.undone {
 		color: var(--ink-2);

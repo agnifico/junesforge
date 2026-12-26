@@ -309,7 +309,7 @@
 	}
 	.status:hover,
 	.status[aria-expanded='true'] {
-		background: var(--bg-2);
+		background: var(--control);
 	}
 	.status .kept {
 		color: var(--ink-1);

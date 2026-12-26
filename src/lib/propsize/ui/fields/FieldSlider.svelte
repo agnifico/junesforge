@@ -134,7 +134,7 @@
 		position: absolute;
 		inset: 9px 0;
 		border-radius: 1px;
-		background: var(--bg-3);
+		background: var(--control-hi);
 	}
 	/* The marker's middle stops half its own width short of each end. */
 	svg {

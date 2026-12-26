@@ -147,10 +147,10 @@
 		outline: none;
 	}
 	.name:hover {
-		background: var(--bg-2);
+		background: var(--control);
 	}
 	.name:focus {
-		background: var(--bg-2);
+		background: var(--control);
 		border-color: var(--accent);
 	}
 	.state {

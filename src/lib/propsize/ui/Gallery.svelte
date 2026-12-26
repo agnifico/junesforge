@@ -899,15 +899,15 @@
 	.gallery {
 		--pic: 166px;
 		--row: 246px;
-		--plank-top: color-mix(in srgb, var(--accent-dim) 78%, var(--bg-1));
-		--plank: color-mix(in srgb, var(--accent-dim) 42%, var(--bg-1));
+		--plank-top: color-mix(in srgb, var(--accent-dim) 78%, var(--frame));
+		--plank: color-mix(in srgb, var(--accent-dim) 42%, var(--frame));
 		position: fixed;
 		inset: 0;
 		z-index: 45;
 		display: grid;
 		grid-template: 56px 1fr / 226px 1fr;
 		grid-template-areas: 'head head' 'nav main';
-		background: var(--bg-0);
+		background: var(--well);
 		color: var(--ink-0);
 		font-family: var(--font-body);
 		font-size: 13px;
@@ -944,7 +944,7 @@
 		align-items: center;
 		gap: 16px;
 		padding: 0 14px 0 20px;
-		background: var(--bg-1);
+		background: var(--frame);
 		border-bottom: 1px solid var(--line);
 	}
 	h1 {
@@ -962,7 +962,7 @@
 		flex: 0 1 320px;
 		padding: 0 10px;
 		height: 34px;
-		background: var(--bg-0);
+		background: var(--well);
 		border: 1px solid var(--edge);
 		border-radius: 17px;
 		color: var(--ink-1);
@@ -1012,7 +1012,7 @@
 		grid-area: nav;
 		overflow-y: auto;
 		padding: 14px 10px 24px;
-		background: var(--bg-1);
+		background: var(--frame);
 		border-right: 1px solid var(--line);
 	}
 	nav h2 {
@@ -1038,16 +1038,16 @@
 		cursor: pointer;
 	}
 	.row:hover:not(:disabled) {
-		background: var(--bg-2);
+		background: var(--control);
 		color: var(--ink-0);
 	}
 	.row[aria-current] {
-		background: var(--bg-3);
+		background: var(--control-hi);
 		color: var(--ink-0);
 		font-weight: 600;
 	}
 	.row.over {
-		background: color-mix(in srgb, var(--accent) 26%, var(--bg-1));
+		background: color-mix(in srgb, var(--accent) 26%, var(--frame));
 		color: var(--ink-0);
 		box-shadow: inset 0 0 0 1.5px var(--accent-hi);
 	}
@@ -1127,7 +1127,7 @@
 		width: 24px;
 		height: 24px;
 		padding: 0;
-		background: var(--bg-3);
+		background: var(--control-hi);
 		border: none;
 		border-radius: 5px;
 		color: var(--ink-1);
@@ -1147,7 +1147,7 @@
 		background: var(--ink-0);
 		border: none;
 		border-radius: 6px;
-		color: var(--bg-0);
+		color: var(--well);
 		font: inherit;
 		font-weight: 600;
 		outline: 2px solid var(--accent-hi);
@@ -1169,7 +1169,7 @@
 		justify-content: space-between;
 		gap: 16px;
 		padding: 16px 26px 12px;
-		background: linear-gradient(var(--bg-0) 78%, transparent);
+		background: linear-gradient(var(--well) 78%, transparent);
 	}
 	.bar h2 {
 		display: flex;
@@ -1200,7 +1200,7 @@
 		color: var(--ink-0);
 	}
 	.sorts button[aria-pressed='true'] {
-		background: var(--bg-2);
+		background: var(--control);
 		color: var(--ink-0);
 	}
 
@@ -1351,7 +1351,7 @@
 		color: var(--ink-1);
 	}
 	.spot .tag {
-		background: var(--bg-0);
+		background: var(--well);
 		box-shadow: inset 0 0 0 1px var(--accent-hi);
 		color: var(--accent-hi);
 	}
@@ -1366,7 +1366,7 @@
 		width: 28px;
 		height: 28px;
 		padding: 0;
-		background: color-mix(in srgb, var(--bg-1) 80%, transparent);
+		background: color-mix(in srgb, var(--frame) 80%, transparent);
 		border: none;
 		border-radius: 6px;
 		color: var(--ink-1);
@@ -1421,7 +1421,7 @@
 		gap: 8px;
 		margin: 4px 26px 18px;
 		padding: 12px 14px;
-		background: var(--bg-2);
+		background: var(--control);
 		border-radius: 8px;
 		color: var(--ink-0);
 		line-height: 1.5;
@@ -1453,7 +1453,7 @@
 		max-width: calc(100% - 226px - 32px);
 		padding: 8px;
 		transform: translateX(-50%);
-		background: var(--bg-2);
+		background: var(--control);
 		border: 1px solid var(--line);
 		border-radius: 11px;
 		box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
@@ -1467,7 +1467,7 @@
 		font-weight: 600;
 	}
 	.actions .btn {
-		background: var(--bg-3);
+		background: var(--control-hi);
 	}
 	.actions .btn.primary {
 		background: var(--accent);

@@ -168,7 +168,7 @@
 	}
 	.split:hover,
 	.split.open {
-		background: var(--bg-2);
+		background: var(--control);
 	}
 	.split .tool {
 		padding-right: 1px;
@@ -202,7 +202,7 @@
 		margin: 0;
 		min-width: 168px;
 		padding: 5px;
-		background: var(--bg-1);
+		background: var(--card);
 		border: 1px solid var(--line);
 		border-radius: 10px;
 		box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
@@ -229,7 +229,7 @@
 	}
 	.ways button:hover,
 	.ways button:focus-visible {
-		background: var(--bg-3);
+		background: var(--control-hi);
 		outline: none;
 	}
 	.ways button:focus-visible {

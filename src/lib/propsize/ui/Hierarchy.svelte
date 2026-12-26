@@ -122,7 +122,7 @@
 	// in JS — CSS alone can't do that without color-mix(), which is one more
 	// browser-support question than this needs.
 	const TEAL: [number, number, number] = [95, 168, 160];
-	const PANEL_BG: [number, number, number] = [28, 30, 32]; // --bg-1
+	const PANEL_BG: [number, number, number] = [34, 37, 40]; // --panel
 
 	/** Deeper ancestors (closer to the actual selection) read stronger than
 	 *  the root — the immediate parent is the one you're most likely orienting

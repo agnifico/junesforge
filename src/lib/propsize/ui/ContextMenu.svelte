@@ -149,7 +149,7 @@
 		margin: 0;
 		min-width: 220px;
 		padding: 0;
-		background: var(--bg-1);
+		background: var(--card);
 		border: 1px solid var(--line);
 		border-radius: 8px;
 		box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
@@ -183,7 +183,7 @@
 	}
 	button:focus {
 		outline: 0;
-		background: var(--bg-3);
+		background: var(--control-hi);
 	}
 	button:focus-visible {
 		box-shadow: inset 0 0 0 1px var(--accent);

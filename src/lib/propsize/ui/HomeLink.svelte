@@ -68,7 +68,7 @@
 		border-radius: 6px;
 	}
 	a:hover {
-		background: var(--bg-2);
+		background: var(--control);
 	}
 	a:focus-visible {
 		outline: 2px solid var(--accent-hi);

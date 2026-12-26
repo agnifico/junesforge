@@ -166,7 +166,7 @@
 		max-height: min(70vh, 460px);
 		overflow-y: auto;
 		padding: 5px;
-		background: var(--bg-2);
+		background: var(--control);
 		border: 1px solid var(--line);
 		border-radius: 9px;
 		box-shadow: 0 16px 38px rgba(0, 0, 0, 0.5);
@@ -195,7 +195,7 @@
 	}
 	.item:hover:not(:disabled),
 	.item:focus-visible {
-		background: var(--bg-3);
+		background: var(--control-hi);
 		outline: none;
 	}
 	.item:focus-visible {

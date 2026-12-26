@@ -28,9 +28,9 @@
 </script>
 
 <div class="color-row">
-	<input type="color" aria-label={label} class:mixed value={mixed ? '#96897c' : value} oninput={handleInput} onchange={commit} />
 	<span class="fname">{label}</span>
 	<span class="hex" class:mixed>{mixed ? 'mixed' : value}</span>
+	<input type="color" aria-label={label} class:mixed value={mixed ? '#96897c' : value} oninput={handleInput} onchange={commit} />
 </div>
 {#if showRecents && editorStore.recentColors.length}
 	<div class="recent-strip">

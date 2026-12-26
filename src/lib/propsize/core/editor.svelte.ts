@@ -19,6 +19,8 @@ class EditorStore {
 	showGrid = $state(true);
 	wireAll = $state(false);
 	bgColor = $state('#202325');
+	/** The box drawn around what's selected, and around its linked copies. */
+	showOutline = $state(true);
 	/** Thin lines along hard edges. */
 	showEdges = $state(true);
 
@@ -177,6 +179,7 @@ class EditorStore {
 					growFrom: this.growFrom,
 					sizeLink: this.sizeLink,
 					showEdges: this.showEdges,
+					showOutline: this.showOutline,
 					attachTo: this.attachTo,
 					dropWay: this.dropWay,
 					repeatHow: this.repeat.how,
@@ -208,6 +211,7 @@ class EditorStore {
 			if (['none', 'xy', 'yz', 'xz', 'all'].includes(s.sizeLink)) this.sizeLink = s.sizeLink;
 			else if (s.keepRatio === true) this.sizeLink = 'all'; // saved before pairs existed
 			if (typeof s.showEdges === 'boolean') this.showEdges = s.showEdges;
+			if (typeof s.showOutline === 'boolean') this.showOutline = s.showOutline;
 			if (s.attachTo && ['corner', 'edge', 'face'].every((k) => typeof s.attachTo[k] === 'boolean') && Object.values(s.attachTo).some(Boolean))
 				this.attachTo = { corner: s.attachTo.corner, edge: s.attachTo.edge, face: s.attachTo.face };
 			if (s.dropWay === 'flat') this.dropWay = 'flat';

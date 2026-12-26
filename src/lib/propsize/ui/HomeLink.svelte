@@ -80,12 +80,13 @@
 		width: 264px;
 		margin: 0;
 		padding: 0 14px 13px;
-		background: var(--bg-1);
-		border: 1px solid var(--line);
+		/* Purple, so it stands off the panels it opens over. */
+		background: #474364;
+		border: 1px solid #6f68a0;
 		border-radius: 10px;
 		border-top-left-radius: 3px;
 		box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
-		color: var(--ink-1);
+		color: #d3cfe8;
 		font: 400 12.5px/1.5 var(--font-body);
 		letter-spacing: 0;
 		white-space: normal;
@@ -96,7 +97,7 @@
 	.go {
 		margin: 0 -14px 11px;
 		padding: 9px 14px;
-		border-bottom: 1px solid var(--line);
+		border-bottom: 1px solid #6f68a0;
 		color: var(--ink-0);
 	}
 	.name {
@@ -109,7 +110,7 @@
 		font: 600 18px/1.35 var(--font-disp);
 	}
 	.name b[lang] {
-		color: var(--accent-hi);
+		color: #cfc6fa;
 		font-family: 'Noto Sans Bengali', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', sans-serif;
 	}
 	.say {

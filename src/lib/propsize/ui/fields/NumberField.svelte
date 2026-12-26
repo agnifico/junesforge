@@ -130,6 +130,7 @@
 	style:--tall="{tape.px * tape.tall}px"
 	{onpointerdown}
 >
+	<span class="face" aria-hidden="true"></span>
 	{#if label}<span class="tag" aria-hidden="true">{label}</span>{/if}
 	<input
 		bind:this={input}
@@ -150,79 +151,105 @@
 </div>
 
 <style>
+	/* The field keeps this size in the layout. Its face is what grows. */
 	.nf {
 		position: relative;
 		display: flex;
 		align-items: center;
 		min-width: 0;
 		height: 32px;
-		padding: 0 7px 3px;
+		padding: 0 8px 3px;
+		cursor: ew-resize;
+		touch-action: none;
+	}
+	.nf:hover,
+	.nf.scrubbing {
+		z-index: 5;
+	}
+	.nf > :not(.face) {
+		position: relative;
+	}
+	/* Grows down over whatever is below to make room for the ruler. It lets the
+	   pointer through, so reaching for something underneath just closes it. */
+	.face {
+		position: absolute;
+		inset: 0;
 		background: var(--bg-2);
 		border: 1px solid var(--edge);
 		border-radius: 5px;
-		cursor: ew-resize;
 		overflow: hidden;
-		touch-action: none;
+		pointer-events: none;
+	}
+	.nf:hover:not(:focus-within) .face,
+	.nf.scrubbing .face {
+		bottom: -14px;
+		background: var(--bg-3);
+		border-color: var(--line);
+		box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+	}
+	.nf:focus-within .face {
+		border-color: var(--accent);
+		background: var(--bg-0);
 	}
 	/* The tape. Each layer is one tick drawn in the middle of its own tile, so
 	   the tiles meet without a seam and a tick at the value sits dead centre. */
-	.nf::before,
-	.nf::after {
+	.face::before,
+	.face::after {
 		content: '';
 		position: absolute;
 		bottom: 0;
 		opacity: 0;
-		pointer-events: none;
-		transition: opacity 0.1s;
 	}
-	/* Settling after a drag, and sliding for the arrow keys. */
-	@media (prefers-reduced-motion: no-preference) {
-		.nf:not(.scrubbing)::before {
-			transition:
-				opacity 0.1s,
-				background-position 0.22s ease-out;
-		}
-	}
-	.nf::before {
+	.face::before {
 		--tick: linear-gradient(90deg, transparent calc(50% - 0.5px), var(--tint) 0 calc(50% + 0.5px), transparent 0);
 		left: 0;
 		right: 0;
-		height: 7px;
+		height: 12px;
 		background:
-			var(--tick) calc(50% + var(--run)) 100% / var(--tall) 7px repeat-x,
-			var(--tick) calc(50% + var(--run)) 100% / var(--mid) 5px repeat-x,
-			var(--tick) calc(50% + var(--run)) 100% / var(--short) 2.5px repeat-x;
+			var(--tick) calc(50% + var(--run)) 100% / var(--tall) 12px repeat-x,
+			var(--tick) calc(50% + var(--run)) 100% / var(--mid) 8px repeat-x,
+			var(--tick) calc(50% + var(--run)) 100% / var(--short) 4px repeat-x;
 		mask: linear-gradient(90deg, transparent, #000 25% 75%, transparent);
 	}
 	/* The needle: a point sitting on a stem, so it can't pass for a tick. */
-	.nf::after {
+	.face::after {
 		left: calc(50% - 4px);
 		width: 8px;
-		height: 11px;
+		height: 18px;
 		background: var(--accent-hi);
-		clip-path: polygon(0 0, 100% 0, 62.5% 45%, 62.5% 100%, 37.5% 100%, 37.5% 45%);
+		clip-path: polygon(0 0, 100% 0, 62.5% 28%, 62.5% 100%, 37.5% 100%, 37.5% 28%);
 	}
-	.nf:hover::before {
-		opacity: 0.6;
+	.nf:hover:not(:focus-within) .face::before {
+		opacity: 0.65;
 	}
-	.nf:hover::after {
-		opacity: 0.9;
-	}
-	.nf.scrubbing::before,
-	.nf.scrubbing::after {
+	.nf:hover:not(:focus-within) .face::after,
+	.nf.scrubbing .face::before,
+	.nf.scrubbing .face::after {
 		opacity: 1;
 	}
-	.nf:hover {
-		background: var(--bg-3);
+	@media (prefers-reduced-motion: no-preference) {
+		.face {
+			transition: bottom 0.13s ease-out;
+		}
+		.face::before,
+		.face::after {
+			transition: opacity 0.13s;
+		}
+		/* Settling after a drag, and sliding for the arrow keys. */
+		.nf:not(.scrubbing) .face::before {
+			transition:
+				opacity 0.13s,
+				background-position 0.22s ease-out;
+		}
+		/* A beat before opening, so crossing a panel doesn't set off every field. */
+		.nf:hover .face,
+		.nf:hover .face::before,
+		.nf:hover .face::after {
+			transition-delay: 0.05s, 0s;
+		}
 	}
 	.nf:focus-within {
-		border-color: var(--accent);
-		background: var(--bg-0);
 		cursor: text;
-	}
-	.nf:focus-within::before,
-	.nf:focus-within::after {
-		opacity: 0;
 	}
 	.disabled {
 		opacity: 0.4;

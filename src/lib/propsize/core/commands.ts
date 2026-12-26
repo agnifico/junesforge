@@ -65,6 +65,10 @@ export function runAction(id: ActionId, engine: SceneEngine): boolean {
 		case 'view.right': engine.setView('right'); return true;
 		case 'view.top': engine.setView('top'); return true;
 		case 'view.corner': engine.setView('corner'); return true;
+		case 'view.outline':
+			editorStore.showOutline = !editorStore.showOutline;
+			editorStore.persistSettings();
+			return true;
 		case 'view.zoomIn': engine.zoomBy(0.8); return true;
 		case 'view.zoomOut': engine.zoomBy(1.25); return true;
 

@@ -50,6 +50,7 @@ export const ACTIONS = [
 	{ id: 'view.right', label: 'Right', group: 'View' },
 	{ id: 'view.top', label: 'Top', group: 'View' },
 	{ id: 'view.corner', label: 'Three-quarter', group: 'View' },
+	{ id: 'view.outline', label: 'Outline around the selection', group: 'View' },
 	{ id: 'view.zoomIn', label: 'Zoom in', group: 'View' },
 	{ id: 'view.zoomOut', label: 'Zoom out', group: 'View' },
 	{ id: 'cam.forward', label: 'Move view forward', group: 'View', hold: true },
@@ -76,7 +77,7 @@ const PROPSIZE: Keys = {
 	'select.all': ['mod+a'], 'select.none': ['escape'], 'select.linked': ['shift+l'],
 	'place.drop': ['e'], 'place.flat': ['shift+e'], 'place.repeat': ['r'], 'place.corners': ['c'], 'place.smart': ['shift+x'], 'place.grid': ['x'],
 	'view.frame': ['f'], 'view.front': ['7'], 'view.right': ['8'], 'view.top': ['9'], 'view.corner': ['0'],
-	'view.zoomIn': ['=', '+'], 'view.zoomOut': ['-'],
+	'view.outline': ['o'], 'view.zoomIn': ['=', '+'], 'view.zoomOut': ['-'],
 	'cam.forward': ['w'], 'cam.back': ['s'], 'cam.left': ['a'], 'cam.right': ['d'],
 	'app.gallery': ['mod+o'], 'app.save': ['mod+s'], 'app.export': ['mod+e'], 'app.shortcuts': ['?']
 };
@@ -89,7 +90,7 @@ const BLENDER: Keys = {
 	'select.all': ['a'], 'select.none': ['escape', 'alt+a'], 'select.linked': ['shift+l'],
 	'place.drop': ['end'], 'place.flat': ['shift+end'], 'place.repeat': ['shift+r'], 'place.corners': ['c'], 'place.smart': ['shift+x'], 'place.grid': [],
 	'view.frame': ['num.', '.'], 'view.front': ['num1'], 'view.right': ['num3'], 'view.top': ['num7'], 'view.corner': ['num0', '0'],
-	'view.zoomIn': ['num+', '='], 'view.zoomOut': ['num-', '-'],
+	'view.outline': ['alt+shift+z'], 'view.zoomIn': ['num+', '='], 'view.zoomOut': ['num-', '-'],
 	'cam.forward': [], 'cam.back': [], 'cam.left': [], 'cam.right': []
 };
 

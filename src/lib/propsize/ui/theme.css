@@ -1130,33 +1130,49 @@
 }
 .propsize-shell input[type='range'] {
 	-webkit-appearance: none;
+	appearance: none;
 	width: 100%;
-	height: 3px;
-	background: var(--bg-3);
-	border-radius: 2px;
+	height: 20px;
+	background: none;
 	outline: none;
+	cursor: pointer;
 }
+/* A slim upright, taller than any notch, so it never hides the one it's on. */
 .propsize-shell input[type='range']::-webkit-slider-thumb {
 	-webkit-appearance: none;
-	width: 12px;
-	height: 12px;
-	border-radius: 2px;
+	width: 6px;
+	height: 18px;
+	border: 0;
+	border-radius: 3px;
 	background: var(--accent);
-	cursor: pointer;
-	border: 1px solid var(--accent-hi);
+	box-shadow: 0 0 0 2px var(--bg-1);
 }
 .propsize-shell input[type='range']::-moz-range-thumb {
-	width: 12px;
-	height: 12px;
-	border-radius: 2px;
+	width: 6px;
+	height: 18px;
+	border: 0;
+	border-radius: 3px;
 	background: var(--accent);
-	border: 1px solid var(--accent-hi);
-	cursor: pointer;
+	box-shadow: 0 0 0 2px var(--bg-1);
+}
+.propsize-shell input[type='range']:hover::-webkit-slider-thumb,
+.propsize-shell input[type='range']:active::-webkit-slider-thumb {
+	background: var(--accent-hi);
+}
+.propsize-shell input[type='range']:hover::-moz-range-thumb,
+.propsize-shell input[type='range']:active::-moz-range-thumb {
+	background: var(--accent-hi);
+}
+.propsize-shell input[type='range']:focus-visible::-webkit-slider-thumb {
+	outline: 2px solid var(--accent-hi);
+	outline-offset: 2px;
+}
+.propsize-shell input[type='range']:focus-visible::-moz-range-thumb {
+	outline: 2px solid var(--accent-hi);
+	outline-offset: 2px;
 }
 .propsize-shell input[type='range']::-moz-range-track {
-	height: 3px;
-	background: var(--bg-3);
-	border-radius: 2px;
+	background: none;
 }
 .propsize-shell .row3 {
 	display: grid;
@@ -1239,12 +1255,12 @@
 	margin-bottom: 9px;
 }
 .propsize-shell .color-row input[type='color'] {
-	width: 34px;
-	height: 26px;
+	width: 32px;
+	height: 22px;
 	border: 1px solid var(--edge);
 	border-radius: 4px;
-	background: var(--bg-2);
-	padding: 2px;
+	background: none;
+	padding: 0;
 	cursor: pointer;
 }
 .propsize-shell .color-row input.mixed::-webkit-color-swatch {

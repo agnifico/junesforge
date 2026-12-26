@@ -1092,7 +1092,7 @@ export class SceneEngine {
 			line.matrixAutoUpdate = false;
 			const box = localBounds(obj);
 			line.userData.box = box;
-			line.visible = !box.isEmpty();
+			line.userData.empty = box.isEmpty();
 			this.helpersGroup.add(line);
 			this.selectionHelpers.set(id, line);
 		};
@@ -1106,6 +1106,7 @@ export class SceneEngine {
 		const still = new THREE.Quaternion();
 		for (const [id, line] of this.selectionHelpers) {
 			const obj = this.threeObjects.get(id);
+			line.visible = editorStore.showOutline && !line.userData.empty;
 			if (!obj || !line.visible) continue;
 			const b = line.userData.box as THREE.Box3;
 			box.compose(b.getCenter(c), still, b.getSize(z).addScalar(0.002));

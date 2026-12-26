@@ -179,6 +179,16 @@
 	{/if}
 
 	<div class="views" role="toolbar" aria-label="View">
+		{#if docStore.selectedIds.length}
+			<!-- First in the row, so nothing else moves when it comes and goes. -->
+			<button
+				type="button"
+				title={keymap.title(editorStore.showOutline ? 'Hide the outline' : 'Show the outline', 'view.outline')}
+				aria-label="Outline around the selection"
+				aria-pressed={editorStore.showOutline}
+				onclick={() => runAction('view.outline', engine)}>{@html editorStore.showOutline ? TOOLBAR_ICONS.eye : TOOLBAR_ICONS.eyeOff}</button
+			>
+		{/if}
 		{#each VIEWS as v (v.id)}
 			<button type="button" title={keymap.title(v.label, v.id)} aria-label={v.label} onclick={() => runAction(v.id, engine)}>{@html v.icon}</button>
 		{/each}

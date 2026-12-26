@@ -35,7 +35,8 @@
 		const [gap, mid, tall] = list.find(([g]) => room / g <= 36) ?? list[list.length - 1];
 		let d = '';
 		for (let n = Math.ceil(min / gap - 1e-6); n * gap <= max + 1e-6; n++) {
-			d += `M${round3((n * gap - min) / room)} 0V${n % tall === 0 ? 7 : n % mid === 0 ? 5 : 3}`;
+			const half = n % tall === 0 ? 6 : n % mid === 0 ? 4.5 : 3;
+			d += `M${round3((n * gap - min) / room)} ${10 - half}v${half * 2}`;
 		}
 		return d;
 	});
@@ -61,8 +62,19 @@
 		oninput(clampToMin || int ? Math.max(min, v) : Math.max(0, v));
 	}
 
+	/** The notches come out while it's moving and go again soon after. */
+	let moving = $state(false);
+	let rest: ReturnType<typeof setTimeout> | undefined;
+	function settle() {
+		clearTimeout(rest);
+		rest = setTimeout(() => (moving = false), 450);
+	}
+	$effect(() => () => clearTimeout(rest));
+
 	function onSlider(e: Event) {
 		typing = null;
+		clearTimeout(rest);
+		moving = true;
 		const raw = (e.currentTarget as HTMLInputElement).value;
 		oninput(int ? parseInt(raw, 10) : parseFloat(raw));
 	}
@@ -99,35 +111,57 @@
 			</span>
 		{/if}
 	</div>
-	<div class="rail">
-		<svg viewBox="0 0 1 7" preserveAspectRatio="none" aria-hidden="true"><path d={notches} /></svg>
-		<input type="range" aria-label={label} {min} {max} step={sliderStep} {value} oninput={onSlider} />
+	<div class="rail" class:moving>
+		<svg viewBox="0 0 1 20" preserveAspectRatio="none" aria-hidden="true"><path d={notches} /></svg>
+		<input type="range" aria-label={label} {min} {max} step={sliderStep} {value} oninput={onSlider} onchange={settle} onpointerup={settle} onblur={settle} />
 	</div>
 </div>
 
 <style>
 	.rail {
 		position: relative;
-		padding-bottom: 8px;
+		height: 20px;
+	}
+	/* The line. The notches cross it and share its colour, so the two read as
+	   one ruler. */
+	.rail::before {
+		content: '';
+		position: absolute;
+		inset: 9px 0;
+		border-radius: 1px;
+		background: var(--bg-3);
+	}
+	/* The marker's middle stops half its own width short of each end. */
+	svg {
+		position: absolute;
+		left: 3px;
+		width: calc(100% - 6px);
+		height: 20px;
+		overflow: visible;
+		opacity: 0;
+	}
+	path {
+		stroke: var(--ink-2);
+		stroke-width: 1px;
+		vector-effect: non-scaling-stroke;
+	}
+	.moving::before {
+		background: var(--ink-2);
+	}
+	.moving svg {
+		opacity: 1;
 	}
 	.rail input {
 		position: relative;
 		display: block;
 		margin: 0;
 	}
-	/* The handle's middle stops half its own width short of each end. */
-	svg {
-		position: absolute;
-		top: 3px;
-		left: 6px;
-		width: calc(100% - 12px);
-		height: 7px;
-		overflow: visible;
-	}
-	path {
-		stroke: var(--ink-2);
-		stroke-width: 1px;
-		vector-effect: non-scaling-stroke;
-		opacity: 0.75;
+	@media (prefers-reduced-motion: no-preference) {
+		.rail::before,
+		svg {
+			transition:
+				opacity 0.18s,
+				background 0.18s;
+		}
 	}
 </style>

@@ -59,6 +59,13 @@
 	let ground = $state(true);
 	let stlUnit = $state('cm');
 	let flavour = $state<Flavour>('three');
+	const RATIOS: { value: PictureShape; label: string; note: string }[] = [
+		{ value: 'screen', label: 'As on screen', note: 'This one matches the view you have open.' },
+		{ value: 'square', label: '1:1', note: '1:1 is a square.' },
+		{ value: 'wide', label: '16:9', note: '16:9 is wide, like a video or a TV.' },
+		{ value: 'tall', label: '9:16', note: '9:16 is tall, like a phone held upright.' },
+		{ value: 'custom', label: 'Custom', note: 'Type the size you want, in pixels.' }
+	];
 	let shape = $state<PictureShape>('screen');
 	let longest = $state('2160');
 	let custom = $state({ width: 1920, height: 1080 });
@@ -406,21 +413,16 @@
 					<div class="options">
 						{@render nameField()}
 						<FieldSegmented
-							label="Shape"
+							label="Aspect ratio"
 							value={shape}
-							options={[
-								{ value: 'screen', label: 'As on screen' },
-								{ value: 'square', label: 'Square' },
-								{ value: 'wide', label: 'Wide', title: '16:9, like a video' },
-								{ value: 'tall', label: 'Tall', title: '9:16, like a phone' },
-								{ value: 'custom', label: 'Custom' }
-							]}
+							options={RATIOS.map(({ value, label }) => ({ value, label }))}
 							onchange={(v) => (shape = v as PictureShape)}
 						/>
+						<p class="field-note">Width against height. {RATIOS.find((r) => r.value === shape)!.note}</p>
 						{#if shape === 'custom'}
 							<div class="pixels">
-								<NumberField label="W" name="Width in pixels" min={16} max={PICTURE_MAX} step={10} value={custom.width} onchange={(v) => (custom.width = Math.round(v))} />
-								<NumberField label="H" name="Height in pixels" min={16} max={PICTURE_MAX} step={10} value={custom.height} onchange={(v) => (custom.height = Math.round(v))} />
+								<NumberField plate label="W" name="Width in pixels" min={16} max={PICTURE_MAX} step={10} value={custom.width} onchange={(v) => (custom.width = Math.round(v))} />
+								<NumberField plate label="H" name="Height in pixels" min={16} max={PICTURE_MAX} step={10} value={custom.height} onchange={(v) => (custom.height = Math.round(v))} />
 							</div>
 						{:else}
 							<FieldSegmented

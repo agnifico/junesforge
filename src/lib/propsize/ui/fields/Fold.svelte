@@ -20,10 +20,12 @@
 </section>
 
 <style>
+	/* A box of its own with a raised lid, so it reads as something to open and
+	   not as a heading for what's under it. No clipping: fields inside grow. */
 	.fold {
-		border-top: 1px solid var(--line);
-		margin: 0 -14px;
-		padding: 0 14px;
+		margin: 0 0 8px;
+		border: 1px solid var(--line);
+		border-radius: 7px;
 	}
 	h3 {
 		margin: 0;
@@ -33,27 +35,36 @@
 		align-items: center;
 		justify-content: space-between;
 		width: 100%;
-		padding: 11px 0;
-		background: none;
+		padding: 10px 11px;
+		background: var(--bg-2);
 		border: 0;
-		color: var(--ink-1);
+		border-radius: 6px;
+		color: var(--ink-0);
 		font: 600 12.5px/1.2 var(--font-disp);
 		cursor: pointer;
 	}
-	.open button,
+	.open button {
+		border-bottom: 1px solid var(--line);
+		border-radius: 6px 6px 0 0;
+	}
 	button:hover {
-		color: var(--ink-0);
+		background: var(--bg-3);
+	}
+	button:focus-visible {
+		outline: 2px solid var(--accent-hi);
+		outline-offset: 1px;
 	}
 	svg {
 		width: 13px;
 		height: 13px;
+		color: var(--ink-1);
 		transition: transform 0.12s;
 	}
 	.open svg {
 		transform: rotate(90deg);
 	}
 	.body {
-		padding-bottom: 14px;
+		padding: 12px 11px 4px;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		svg {

@@ -7,6 +7,7 @@
 	 * What you reach for constantly (size, position, turn, colour) is always
 	 * showing. The rest is folded, and remembers if you left it open.
 	 */
+	import { untrack } from 'svelte';
 	import { docStore } from '$lib/propsize/core/document.svelte';
 	import { editorStore, type Axis, type SizeLink } from '$lib/propsize/core/editor.svelte';
 	import { GEO_DEFS, SIZE_ONLY } from '$lib/propsize/core/geometry';
@@ -26,6 +27,7 @@
 	import FieldSlider from './fields/FieldSlider.svelte';
 	import FieldToggle from './fields/FieldToggle.svelte';
 	import Swatches from './fields/Swatches.svelte';
+	import Tabs from './fields/Tabs.svelte';
 
 	let { engine }: { engine: SceneEngine } = $props();
 
@@ -41,6 +43,15 @@
 
 	let roots = $derived(docStore.selectionRoots());
 	let single = $derived(roots.length === 1 ? roots[0] : null);
+	let tab = $derived<'shape' | 'surface' | 'scene'>(!roots.length || editorStore.sceneOpen ? 'scene' : editorStore.inspectorTab);
+	let picked = $derived([...docStore.selectedIds].sort().join());
+	// Picking something else means you want to change that, not the scene.
+	let last = untrack(() => picked);
+	$effect(() => {
+		if (picked === last) return;
+		last = picked;
+		if (picked) editorStore.sceneOpen = false;
+	});
 	let locked = $derived(roots.length > 0 && roots.every((n) => docStore.isLocked(n.id)));
 
 	/** Everything with a surface, groups opened up. */
@@ -526,12 +537,29 @@
 {/snippet}
 
 <aside id="inspect" aria-label="Properties">
-	{#if !roots.length}
+	<div class="panel-tabs">
+		<Tabs
+			label="Properties"
+			panel="insp-panel"
+			tabs={[
+				{ id: 'shape', label: 'Shape', off: roots.length ? undefined : 'Select an object first' },
+				{ id: 'surface', label: 'Surface', off: roots.length ? undefined : 'Select an object first' },
+				{ id: 'scene', label: 'Scene' }
+			]}
+			value={tab}
+			onchange={(id: 'shape' | 'surface' | 'scene') => {
+				editorStore.sceneOpen = id === 'scene';
+				if (id !== 'scene') editorStore.inspectorTab = id;
+			}}
+		/>
+	</div>
+	<div class="panel-body" id="insp-panel" role="tabpanel" aria-labelledby="insp-panel-{tab}">
+	{#if tab === 'scene'}
 		<ScenePanel />
 	{:else}
 		<!-- Keyed on what's selected, not click order: a colour picker left open
 		     must close when the selection changes, and only then. -->
-		{#key [...docStore.selectedIds].sort().join()}
+		{#key picked}
 			<header>
 				{#if single}
 					{@const node = single}
@@ -562,14 +590,8 @@
 				>
 			</header>
 
-			<div class="tabs" role="tablist" aria-label="Properties">
-				{#each [['shape', 'Shape'], ['surface', 'Surface']] as const as [id, label] (id)}
-					<button type="button" role="tab" id="insp-{id}" aria-selected={editorStore.inspectorTab === id} aria-controls="insp-panel" onclick={() => (editorStore.inspectorTab = id)}>{label}</button>
-				{/each}
-			</div>
-
-			<div class="body" id="insp-panel" role="tabpanel" aria-labelledby="insp-{editorStore.inspectorTab}">
-				{#if editorStore.inspectorTab === 'shape'}
+			<div class="body">
+				{#if tab === 'shape'}
 					{@render place()}
 					{#if single?.dataLink}{@render linkCard(single)}{/if}
 					{#if roots.length > 1}{@render arrange()}{/if}
@@ -581,6 +603,7 @@
 			</div>
 		{/key}
 	{/if}
+	</div>
 </aside>
 
 <style>
@@ -636,30 +659,6 @@
 	.kind {
 		font-size: 11.5px;
 		color: var(--ink-1);
-	}
-	.tabs {
-		flex: none;
-		display: flex;
-		gap: 16px;
-		padding: 0 14px;
-		border-bottom: 1px solid var(--line);
-	}
-	.tabs button {
-		padding: 6px 0 9px;
-		margin-bottom: -1px;
-		background: none;
-		border: 0;
-		border-bottom: 2px solid transparent;
-		color: var(--ink-1);
-		font: 500 13px/1.2 var(--font-body);
-		cursor: pointer;
-	}
-	.tabs button:hover {
-		color: var(--ink-0);
-	}
-	.tabs button[aria-selected='true'] {
-		color: var(--ink-0);
-		border-bottom-color: var(--accent);
 	}
 	.body {
 		flex: 1;
@@ -726,6 +725,7 @@
 	}
 	.btns {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 5px;
 		margin-bottom: 8px;
 	}

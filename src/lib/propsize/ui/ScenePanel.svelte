@@ -29,7 +29,7 @@
 
 <div class="body">
 	<p class="hint">
-		{count ? 'Nothing is selected, so this is the whole scene. Click an object to change that instead.' : 'Pick a shape from the top bar to put it down, then click it to change its size and colour.'}
+		{count ? 'These belong to the whole scene, not one object, and are saved with it.' : 'Pick a shape from the top bar to put it down, then click it to change its size and colour.'}
 	</p>
 
 	<Fold title="Background" open>
@@ -108,8 +108,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
-		margin: 0 -14px;
-		padding: 14px 14px 0;
-		border-top: 1px solid var(--line);
+		padding-top: 6px;
 	}
 </style>

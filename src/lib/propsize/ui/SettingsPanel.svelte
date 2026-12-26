@@ -41,7 +41,7 @@
 				class="all"
 				onclick={() => {
 					editorStore.settingsOpen = false;
-					engine.setSelection([]);
+					editorStore.sceneOpen = true;
 					editorStore.rightPanelOpen = true;
 				}}>Open scene settings</button
 			>

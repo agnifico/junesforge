@@ -86,6 +86,9 @@ class EditorStore {
 		this.persistSettings();
 	}
 	inspectorTab = $state<'shape' | 'surface'>('shape');
+	/** The right panel is on its Scene tab although something is selected. With
+	 *  nothing selected it's there anyway. */
+	sceneOpen = $state(false);
 	batchIncludeChildren = $state(true);
 	/** Multi-object rotate/scale: one pivot vs each object's own origin. */
 	transformStyle = $state<TransformStyle>('together');

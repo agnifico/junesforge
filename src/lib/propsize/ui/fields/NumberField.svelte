@@ -22,6 +22,7 @@
 		ticks,
 		mixed = false,
 		disabled = false,
+		plate = false,
 		onchange
 	}: {
 		label: string;
@@ -37,6 +38,9 @@
 		ticks?: { px: number; mid: number; tall: number };
 		mixed?: boolean;
 		disabled?: boolean;
+		/** The number sits on a raised plate of its own, with the ruler coming out
+		 *  from under it. For a field with room around it. */
+		plate?: boolean;
 		onchange: (v: number) => void;
 	} = $props();
 
@@ -123,6 +127,7 @@
 	class="nf"
 	class:scrubbing
 	class:disabled
+	class:plate
 	style:--tint={tint || 'var(--ink-1)'}
 	style:--run="{(mixed ? 0 : -(pulled ?? value) / step) * tape.px}px"
 	style:--short="{tape.px}px"
@@ -250,6 +255,36 @@
 	}
 	.nf:focus-within {
 		cursor: text;
+	}
+	/* Two surfaces: a darker base the ruler slides out of, and the number on a
+	   lighter plate standing on it. */
+	.plate {
+		align-items: flex-start;
+		height: 40px;
+		padding: 0 8px;
+	}
+	.plate .face,
+	.nf.plate:hover:not(:focus-within) .face,
+	.nf.plate.scrubbing .face,
+	.nf.plate:focus-within .face {
+		top: 8px;
+		background: var(--bg-0);
+		border-color: var(--line);
+	}
+	.plate .tag {
+		margin-top: 8px;
+		line-height: 31px;
+	}
+	.plate input {
+		height: 33px;
+		padding: 0 10px;
+		background: var(--bg-3);
+		border: 1px solid var(--line);
+		border-radius: 5px;
+		box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+	}
+	.plate:focus-within input {
+		border-color: var(--accent);
 	}
 	.disabled {
 		opacity: 0.4;

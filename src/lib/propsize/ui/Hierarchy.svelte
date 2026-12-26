@@ -375,18 +375,6 @@
 	}
 </script>
 
-<!-- The scene has settings like any object, so it has a place in the list. It
-     isn't one of the objects, so it sits above them. -->
-<button type="button" class="scene" aria-pressed={!docStore.selectedIds.length && editorStore.rightPanelOpen} onclick={() => {
-	engine.setSelection([]);
-	editorStore.rightPanelOpen = true;
-}}>
-	<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"
-		><circle cx="12" cy="9.5" r="3.5" /><path d="M12 1.8v1.4M4.6 4.4l1 1M19.4 4.4l-1 1M2.5 9.5h1.6M21.5 9.5h-1.6M3 20.5h18M6.5 16.5h11" /></svg
-	>
-	Scene settings
-</button>
-
 <div class="count">
 	<span>{docStore.doc.nodes.length} object{docStore.doc.nodes.length === 1 ? '' : 's'}</span>
 	<button type="button" class="linkish" title={keymap.title('Group what is selected, or start an empty group', 'edit.group')} onclick={() => (docStore.selectedIds.length ? engine.groupSelection() : engine.addGroup())}
@@ -545,36 +533,6 @@
 </div>
 
 <style>
-	.scene {
-		flex: none;
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		padding: 9px 14px;
-		background: none;
-		border: 0;
-		border-bottom: 1px solid var(--line);
-		color: var(--ink-1);
-		font: 500 12.5px/1.2 var(--font-body);
-		text-align: left;
-		cursor: pointer;
-	}
-	.scene svg {
-		width: 15px;
-		height: 15px;
-	}
-	.scene:hover {
-		background: var(--bg-2);
-		color: var(--ink-0);
-	}
-	.scene[aria-pressed='true'] {
-		background: rgba(154, 143, 208, 0.16);
-		color: var(--accent-hi);
-	}
-	.scene:focus-visible {
-		outline: 2px solid var(--accent-hi);
-		outline-offset: -2px;
-	}
 	.count {
 		flex: none;
 		display: flex;

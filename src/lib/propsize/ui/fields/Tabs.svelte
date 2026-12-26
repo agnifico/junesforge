@@ -77,7 +77,7 @@
 		z-index: 1;
 		height: 35px;
 		background: var(--panel);
-		color: var(--ink-0);
+		color: var(--accent-hi);
 		font-weight: 600;
 	}
 	/* The foot of the open tab curves out into the panel. */

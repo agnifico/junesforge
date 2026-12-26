@@ -49,8 +49,15 @@
 	button:hover {
 		background: var(--control);
 	}
+	/* Open, the heading gets a lid of its own shade, so it stands apart from
+	   what's under it. */
 	.open button {
+		background: var(--control);
 		border-radius: 8px 8px 0 0;
+		color: var(--accent-hi);
+	}
+	.open button:hover {
+		background: var(--control-hi);
 	}
 	button:focus-visible {
 		outline: 2px solid var(--accent-hi);
@@ -66,7 +73,7 @@
 		transform: rotate(90deg);
 	}
 	.body {
-		padding: 4px 12px;
+		padding: 12px 12px 4px;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		svg {

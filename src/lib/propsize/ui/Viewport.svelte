@@ -42,10 +42,6 @@
 		if (!e.dataTransfer?.types.includes('Files')) return;
 		e.preventDefault();
 		dragDepth = 0;
-		if (editorStore.isolatedId) {
-			editorStore.toast('Press Esc to finish editing points first');
-			return;
-		}
 		const files = Array.from(e.dataTransfer.files ?? []);
 		if (!files.length) return;
 		editorStore.toast(`Importing ${files.length > 1 ? files.length + ' files' : files[0].name}…`);
@@ -115,11 +111,10 @@
 		}
 		const chord = chordOf(e);
 		if (!chord) return;
-		const inMesh = !!editorStore.isolatedId;
-		let id = keymap.find(chord, inMesh);
+		let id = keymap.find(chord);
 		// Shift turns the camera instead of sliding it, so it isn't part of the key.
 		if (!id && chord.startsWith('shift+')) {
-			const bare = keymap.find(chord.slice(6), inMesh);
+			const bare = keymap.find(chord.slice(6));
 			if (bare && CAMERA[bare]) id = bare;
 		}
 
@@ -133,11 +128,11 @@
 
 		if (!id) {
 			const slider = document.activeElement instanceof HTMLInputElement || document.activeElement?.closest('[role=radiogroup],[role=tablist]');
-			if (e.key.startsWith('Arrow') && !inMesh && !slider && !e.metaKey && !e.ctrlKey && !e.altKey) engine.nudgeByKey(e);
+			if (e.key.startsWith('Arrow') && !slider && !e.metaKey && !e.ctrlKey && !e.altKey) engine.nudgeByKey(e);
 			return;
 		}
 		// Tab has to keep moving focus for anyone driving the panels by keyboard.
-		if (chord === 'tab' && !inMesh && (!docStore.selectedIds.length || document.activeElement?.matches(':focus-visible'))) return;
+		if (chord === 'tab' && (!docStore.selectedIds.length || document.activeElement?.matches(':focus-visible'))) return;
 
 		const cam = CAMERA[id];
 		if (cam || id === 'hold.corners') {
@@ -183,13 +178,6 @@
 		<div class="drop-hint">Drop a model ({SUPPORTED_MODEL_LABEL}) to add it to the scene</div>
 	{/if}
 
-	{#if editorStore.isolatedId}
-		<div class="editing" role="status">
-			<span>Editing the points of <b>{docStore.node(editorStore.isolatedId)?.name ?? 'object'}</b></span>
-			<button type="button" class="btn primary sm" title={keymap.title('Back to the scene', 'mesh.toggle')} onclick={() => engine.exitIsolation()}>Done</button>
-		</div>
-	{/if}
-
 	<div class="views" role="toolbar" aria-label="View">
 		{#each VIEWS as v (v.id)}
 			<button type="button" title={keymap.title(v.label, v.id)} aria-label={v.label} onclick={() => runAction(v.id, engine)}>{@html v.icon}</button>
@@ -217,25 +205,6 @@
 </div>
 
 <style>
-	.editing {
-		position: absolute;
-		top: 12px;
-		left: 50%;
-		transform: translateX(-50%);
-		z-index: 2;
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		padding: 7px 7px 7px 14px;
-		background: var(--bg-1);
-		border: 1px solid var(--brass-dim);
-		border-radius: 9px;
-		font-size: 13px;
-		white-space: nowrap;
-	}
-	.editing b {
-		font-weight: 600;
-	}
 	.views {
 		position: absolute;
 		top: 12px;

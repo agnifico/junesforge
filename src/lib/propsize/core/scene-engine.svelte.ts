@@ -22,7 +22,7 @@ import { shiftBox, snapAxis, snapMove, type SnapBox } from './snapping';
 import { surfaceOf } from './surface';
 import { marksNear, movedGrip, pickGrip, placedOf, restingTurn, turnToFit, type Grip, type Mark, type View } from './attach';
 import { EdgeLines } from './edge-lines';
-import { reflectByMetal } from './three-utils';
+import { reflectByMetal, worldToScreen } from './three-utils';
 import { RepeatGhosts } from './repeat-ghosts';
 import { GuidesView } from './guides-view';
 import { SimpleOrbitControls } from './orbit-controls';
@@ -31,38 +31,7 @@ import type { SceneNode, PrimitiveNode, GroupNode, ImportedNode, MeshNode, Primi
 import { importModel, normalizeImport, setImportRenderer, type ImportPart } from '../import/loaders';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { dataUrlToFile } from '../import/local-import';
-import { dataUrlToPayload, geometryToPayload, payloadToDataUrl, payloadToGeometry, triangleCount } from './mesh-geom';
-import {
-	type BMesh,
-	bmeshFromGeometry,
-	bmeshToGeometry,
-	cloneBMesh,
-	extrudeFaces,
-	insetFaces,
-	loopCut,
-	bevelEdges,
-	mergeVerts,
-	deleteFaces,
-	deleteVerts,
-	deleteEdges,
-	applyDelta,
-	averageNormal,
-	edgeKey,
-	edgesOf
-} from './bmesh';
-import {
-	buildOverlay,
-	syncOverlay,
-	pickVertex,
-	pickEdge,
-	pickFace,
-	selectedVertSet,
-	parseEdge,
-	selectionCentroid,
-	grabWeights,
-	worldToScreen
-} from './model-overlay';
-import type { EditSelectMode } from './editor.svelte';
+import { dataUrlToPayload, payloadToGeometry } from './mesh-geom';
 
 type Axis = 'x' | 'y' | 'z';
 
@@ -305,9 +274,6 @@ export class SceneEngine {
 	overallSize = $state.raw<Vec3 | null>(null);
 	/** Triangles in the selection. */
 	selectionTris = $state(0);
-	modelSelCount = $state(0);
-	modelVertCount = $state(0);
-	modelFaceCount = $state(0);
 
 	#holder: HTMLElement | null = null;
 	#resizeObserver: ResizeObserver | null = null;
@@ -441,7 +407,6 @@ export class SceneEngine {
 		window.removeEventListener('pointerup', this.#onMarqueeUp);
 		this.threeObjects.forEach(disposeObject3D);
 		this.threeObjects.clear();
-		this.#disposeEditOverlay();
 		// Every placement is gone by now, so the templates they shared can go
 		// too; disposeObject3D skips clones precisely to leave these alive.
 		this.#assetCache.forEach((tpl) => disposeObject3D(tpl));
@@ -476,10 +441,9 @@ export class SceneEngine {
 		this.#stepCamera();
 		this.controls.update();
 		this.#placeOutlines();
-		this.#edges.update(this.sceneRoot, editorStore.showEdges && !editorStore.wireAll && !editorStore.isolatedId);
+		this.#edges.update(this.sceneRoot, editorStore.showEdges && !editorStore.wireAll);
 		this.#updateGizmoTransform();
 		this.#updateGuideLabels();
-		this.#syncEditSession();
 		this.#updateCameraKeys();
 		this.renderer.render(this.scene, this.camera);
 		this.#raf = requestAnimationFrame(this.#tick);
@@ -588,8 +552,6 @@ export class SceneEngine {
 		}
 		this.#refreshSelectionHighlight();
 		this.#updateSpecPlate();
-		this.#applyIsolationLook();
-		this.#syncEditSession();
 	}
 
 	/** Loaded + normalized model templates, keyed by assetId. Cloned per node
@@ -599,26 +561,6 @@ export class SceneEngine {
 	#pendingAssetLoads = new Set<string>();
 	#meshGeoCache = new Map<string, THREE.BufferGeometry>();
 	#meshGen = new Map<string, number>();
-	#edit: {
-		bmesh: BMesh;
-		triToFace: number[];
-		assetId: string;
-		sig: string;
-		overlay: THREE.Group;
-		verts: Set<number>;
-		edges: Set<string>;
-		faces: Set<number>;
-		grab: {
-			startVerts: [number, number, number][];
-			weights: number[];
-			plane: THREE.Plane;
-			p0: THREE.Vector3;
-			axis: THREE.Vector3 | null;
-			nodeId: string;
-		} | null;
-		pick: { x: number; y: number; additive: boolean; hit: { kind: EditSelectMode; id: string | number } | null } | null;
-	} | null = null;
-	#editConsumedClick = false;
 
 	#geometryForMeshAsset(assetId: string): THREE.BufferGeometry | null {
 		const cached = this.#meshGeoCache.get(assetId);
@@ -869,9 +811,6 @@ export class SceneEngine {
 
 	// ---- selection --------------------------------------------------------
 	setSelection(ids: string[]) {
-		if (editorStore.isolatedId) {
-			ids = [editorStore.isolatedId];
-		}
 		docStore.selectedIds = ids.filter((id) => docStore.node(id));
 		// The selection outline and spec plate only repaint inside syncScene(),
 		// which is otherwise only scheduled by document edits — without this a
@@ -929,12 +868,10 @@ export class SceneEngine {
 	// unrelated edit happens to trigger a sync. Route through here instead.
 	undo() {
 		docStore.undo();
-		if (editorStore.isolatedId && !docStore.node(editorStore.isolatedId)) this.exitIsolation(false);
 		this.requestSync();
 	}
 	redo() {
 		docStore.redo();
-		if (editorStore.isolatedId && !docStore.node(editorStore.isolatedId)) this.exitIsolation(false);
 		this.requestSync();
 	}
 
@@ -966,665 +903,11 @@ export class SceneEngine {
 		this.#pendingAssetLoads.clear();
 		this.#lastCopy = null;
 		this.#clipboard = [];
-		this.exitIsolation(false);
 		this.requestSync();
 	}
 	/** Goes up with every document load, so a model still being read for the
 	 *  last document can tell it's no longer wanted. */
 	#docGen = 0;
-
-	#clearIsolationDim(mesh: THREE.Mesh) {
-		const clone = mesh.userData.dimClone as THREE.Material | undefined;
-		const orig = mesh.userData.dimOrig as THREE.Material | THREE.Material[] | undefined;
-		if (!clone) return;
-		clone.dispose();
-		if (orig) mesh.material = orig;
-		mesh.userData.dimClone = null;
-		mesh.userData.dimOrig = null;
-	}
-
-	#applyIsolationLook() {
-		const iso = editorStore.isolatedId;
-		if (iso && !docStore.node(iso)) {
-			editorStore.isolatedId = null;
-		}
-		const isolated = editorStore.isolatedId;
-		for (const [id, obj] of this.threeObjects) {
-			const dim = !!isolated && id !== isolated;
-			obj.traverse((o) => {
-				const mesh = o as THREE.Mesh;
-				if (!mesh.isMesh) return;
-				this.#clearIsolationDim(mesh);
-				if (!dim) return;
-				const orig = mesh.material;
-				const src = Array.isArray(orig) ? orig[0] : orig;
-				if (!src) return;
-				const clone = src.clone();
-				clone.transparent = true;
-				clone.opacity = 0.14;
-				clone.depthWrite = false;
-				mesh.userData.dimOrig = orig;
-				mesh.userData.dimClone = clone;
-				mesh.material = clone;
-			});
-		}
-	}
-
-	exitIsolation(toast = true) {
-		if (!editorStore.isolatedId) return;
-		editorStore.isolatedId = null;
-		editorStore.isolationTool = 'model';
-		editorStore.editSelectMode = 'vertex';
-		this.#disposeEditOverlay();
-		this.requestSync();
-		if (toast) editorStore.toast('Back to the scene');
-	}
-
-	async isolateSelection() {
-		if (editorStore.isolatedId) {
-			this.exitIsolation();
-			return;
-		}
-		const roots = docStore.selectionRoots();
-		if (roots.length !== 1) {
-			editorStore.toast('Select one object to edit its points');
-			return;
-		}
-		let node = roots[0];
-		if (isGroup(node)) {
-			editorStore.toast('Pick one piece of the group first (double-click it)');
-			return;
-		}
-		if (isPrimitive(node)) {
-			if (docStore.isLocked(node.id)) {
-				editorStore.toast('Unlock it first');
-				return;
-			}
-			const label = GEO_DEFS[node.type].label;
-			const choice = await editorStore.prompt({
-				title: `Edit the points of "${node.name}"?`,
-				body: `It stops being an adjustable ${label.toLowerCase()}, so its shape sliders go away. Size, position and colour still work, and undo brings the ${label.toLowerCase()} back.`,
-				choices: [
-					{ label: 'Cancel', value: 'cancel' },
-					{ label: 'Edit points', value: 'ok', primary: true }
-				]
-			});
-			if (choice !== 'ok') return;
-			const converted = this.convertPrimitiveToMesh(node);
-			if (!converted) return;
-			node = converted;
-		}
-		editorStore.isolatedId = node.id;
-		editorStore.isolationTool = 'model';
-		this.setSelection([node.id]);
-		this.focusOnSelection();
-		this.requestSync();
-	}
-
-	convertPrimitiveToMesh(node: PrimitiveNode): MeshNode | null {
-		const live = this.threeObjects.get(node.id) as THREE.Mesh | undefined;
-		const raw = live?.isMesh ? live.geometry : buildShape(node);
-		const baked = bmeshToGeometry(bmeshFromGeometry(raw));
-		const payload = geometryToPayload(baked.geometry);
-		const assetId = docStore.newId('mesh');
-		const asset: Asset = {
-			id: assetId,
-			name: `${node.name} mesh`,
-			kind: 'mesh',
-			format: 'meshjson',
-			source: { type: 'embedded', dataUrl: payloadToDataUrl(payload) }
-		};
-		const verts = baked.geometry.getAttribute('position').count;
-		const meshNode: MeshNode = {
-			id: node.id,
-			name: node.name,
-			parentId: node.parentId,
-			visible: node.visible,
-			locked: node.locked,
-			dataLink: node.dataLink,
-			transform: { ...node.transform, position: { ...node.transform.position }, rotation: { ...node.transform.rotation }, scale: { ...node.transform.scale } },
-			kind: 'mesh',
-			assetId,
-			materialId: node.materialId,
-			castShadow: node.castShadow,
-			receiveShadow: node.receiveShadow,
-			stats: { vertices: verts, triangles: triangleCount(payload) }
-		};
-		docStore.mark(null);
-		docStore.doc.assets[assetId] = asset;
-		this.#meshGeoCache.set(assetId, baked.geometry);
-		this.#meshGen.set(assetId, 1);
-		const i = docStore.doc.nodes.findIndex((n) => n.id === node.id);
-		if (i < 0) return null;
-		docStore.doc.nodes[i] = meshNode;
-		const obj = this.threeObjects.get(node.id);
-		if (obj) {
-			detachObject3D(obj);
-			this.threeObjects.delete(node.id);
-		}
-		if (meshNode.dataLink) {
-			const stats = meshNode.stats;
-			for (const n of [...docStore.doc.nodes]) {
-				if (n.id === meshNode.id || n.dataLink !== meshNode.dataLink || !isPrimitive(n)) continue;
-				const sibling: MeshNode = {
-					id: n.id,
-					name: n.name,
-					parentId: n.parentId,
-					visible: n.visible,
-					locked: n.locked,
-					dataLink: n.dataLink,
-					transform: {
-						...n.transform,
-						position: { ...n.transform.position },
-						rotation: { ...n.transform.rotation },
-						scale: { ...n.transform.scale }
-					},
-					kind: 'mesh',
-					assetId,
-					materialId: n.materialId,
-					castShadow: n.castShadow,
-					receiveShadow: n.receiveShadow,
-					stats: { ...stats }
-				};
-				const si = docStore.doc.nodes.findIndex((x) => x.id === n.id);
-				if (si >= 0) docStore.doc.nodes[si] = sibling;
-				const so = this.threeObjects.get(n.id);
-				if (so) {
-					detachObject3D(so);
-					this.threeObjects.delete(n.id);
-				}
-			}
-		}
-		this.syncScene();
-		return meshNode;
-	}
-
-	#modelling(): boolean {
-		return (
-			!!editorStore.isolatedId &&
-			editorStore.isolationTool === 'model' &&
-			!!this.#edit
-		);
-	}
-
-	#disposeEditOverlay() {
-		if (!this.#edit) return;
-		this.#edit.overlay.parent?.remove(this.#edit.overlay);
-		this.#edit.overlay.traverse((o) => {
-			const m = o as THREE.Mesh;
-			if (m.geometry) m.geometry.dispose();
-			const mat = (m as THREE.Mesh).material;
-			if (mat && !Array.isArray(mat) && 'dispose' in mat) (mat as THREE.Material).dispose();
-		});
-		this.#edit = null;
-		this.modelSelCount = 0;
-		this.modelVertCount = 0;
-		this.modelFaceCount = 0;
-	}
-
-	#assetSig(assetId: string): string {
-		const asset = docStore.doc.assets[assetId];
-		if (!asset || asset.source.type !== 'embedded') return assetId;
-		const d = asset.source.dataUrl;
-		return assetId + ':' + d.length + ':' + d.slice(d.length - 24);
-	}
-
-	#syncEditSession() {
-		const iso = editorStore.isolatedId;
-		const node = iso ? docStore.node(iso) : null;
-		if (!iso || !node || !isAuthoredMesh(node) || editorStore.isolationTool !== 'model') {
-			if (this.#edit) this.#edit.overlay.visible = false;
-			if (!iso || !node || !isAuthoredMesh(node)) this.#disposeEditOverlay();
-			return;
-		}
-		const sig = this.#assetSig(node.assetId);
-		const obj = this.threeObjects.get(node.id);
-		if (!this.#edit || this.#edit.assetId !== node.assetId || this.#edit.sig !== sig) {
-			const src = this.#geometryForMeshAsset(node.assetId);
-			if (!src) return;
-			const overlay = this.#edit?.overlay ?? buildOverlay({ verts: [], faces: [] });
-			if (this.#edit && this.#edit.assetId !== node.assetId) {
-				this.#edit.overlay.parent?.remove(this.#edit.overlay);
-			}
-			const bm = bmeshFromGeometry(src);
-			const baked = bmeshToGeometry(bm);
-			this.#edit = {
-				bmesh: bm,
-				triToFace: baked.triToFace,
-				assetId: node.assetId,
-				sig,
-				overlay,
-				verts: new Set(),
-				edges: new Set(),
-				faces: new Set(),
-				grab: null,
-				pick: null
-			};
-			const live = obj as THREE.Mesh | undefined;
-			if (live?.isMesh) {
-				live.geometry.dispose();
-				live.geometry = baked.geometry.clone();
-			} else {
-				baked.geometry.dispose();
-			}
-		}
-		if (obj && this.#edit.overlay.parent !== obj) obj.add(this.#edit.overlay);
-		this.#edit.overlay.visible = true;
-		this.#paintEditOverlay();
-	}
-
-	#paintEditOverlay() {
-		if (!this.#edit) return;
-		syncOverlay(
-			this.#edit.overlay,
-			this.#edit.bmesh,
-			editorStore.editSelectMode,
-			this.#edit.verts,
-			this.#edit.edges,
-			this.#edit.faces
-		);
-		this.modelSelCount =
-			editorStore.editSelectMode === 'vertex'
-				? this.#edit.verts.size
-				: editorStore.editSelectMode === 'edge'
-					? this.#edit.edges.size
-					: this.#edit.faces.size;
-		this.modelVertCount = this.#edit.bmesh.verts.length;
-		this.modelFaceCount = this.#edit.bmesh.faces.length;
-	}
-
-	#coreVerts(): Set<number> {
-		if (!this.#edit) return new Set();
-		return selectedVertSet(
-			this.#edit.bmesh,
-			editorStore.editSelectMode,
-			this.#edit.verts,
-			this.#edit.edges,
-			this.#edit.faces
-		);
-	}
-
-	hasModelSelection() {
-		return this.modelSelCount > 0;
-	}
-
-	clearModelSelection() {
-		if (!this.#edit) return;
-		this.#edit.verts.clear();
-		this.#edit.edges.clear();
-		this.#edit.faces.clear();
-		this.#paintEditOverlay();
-	}
-
-	setEditSelectMode(mode: EditSelectMode) {
-		editorStore.editSelectMode = mode;
-		this.#paintEditOverlay();
-	}
-
-	selectAllModel() {
-		if (!this.#edit) return;
-		this.#edit.verts = new Set(this.#edit.bmesh.verts.map((_, i) => i));
-		this.#edit.edges = new Set();
-		for (const [a, b] of edgesOf(this.#edit.bmesh)) this.#edit.edges.add(edgeKey(a, b));
-		this.#edit.faces = new Set(this.#edit.bmesh.faces.map((_, i) => i));
-		if (editorStore.editSelectMode === 'vertex') {
-			this.#edit.edges.clear();
-			this.#edit.faces.clear();
-		} else if (editorStore.editSelectMode === 'edge') {
-			this.#edit.verts.clear();
-			this.#edit.faces.clear();
-		} else {
-			this.#edit.verts.clear();
-			this.#edit.edges.clear();
-		}
-		this.#paintEditOverlay();
-	}
-
-	#commitMesh(opts?: { coalesce?: string }) {
-		if (!this.#edit) return;
-		const node = editorStore.isolatedId ? docStore.node(editorStore.isolatedId) : null;
-		if (!node || !isAuthoredMesh(node)) return;
-		if (opts?.coalesce) docStore.mark(opts.coalesce);
-		else docStore.mark(null);
-		const baked = bmeshToGeometry(this.#edit.bmesh);
-		const payload = geometryToPayload(baked.geometry);
-		const asset = docStore.doc.assets[node.assetId];
-		if (asset && asset.source.type === 'embedded') {
-			// Replace the source object rather than mutating its dataUrl in
-			// place: undo entries hold these by reference (see
-			// DocumentStore.#snapshot), so an in-place edit would silently
-			// rewrite the mesh bytes inside every earlier history step too,
-			// making undo of a model edit a no-op.
-			asset.source = { type: 'embedded', dataUrl: payloadToDataUrl(payload) };
-		}
-		const old = this.#meshGeoCache.get(node.assetId);
-		if (old && old !== baked.geometry) old.dispose();
-		this.#meshGeoCache.set(node.assetId, baked.geometry);
-		this.#meshGen.set(node.assetId, (this.#meshGen.get(node.assetId) ?? 0) + 1);
-		this.#edit.triToFace = baked.triToFace;
-		this.#edit.sig = this.#assetSig(node.assetId);
-		node.stats = { vertices: this.#edit.bmesh.verts.length, triangles: triangleCount(payload) };
-		this.syncLinked(node);
-		const live = this.threeObjects.get(node.id) as THREE.Mesh | undefined;
-		if (live?.isMesh) {
-			live.geometry.dispose();
-			live.geometry = baked.geometry.clone();
-			live.userData.meshGen = this.#meshGen.get(node.assetId);
-		}
-		this.#paintEditOverlay();
-		this.requestSync();
-	}
-
-	#applyLivePositions() {
-		if (!this.#edit) return;
-		const node = editorStore.isolatedId ? docStore.node(editorStore.isolatedId) : null;
-		if (!node) return;
-		const live = this.threeObjects.get(node.id) as THREE.Mesh | undefined;
-		const geo = live?.geometry;
-		const pos = geo?.getAttribute('position');
-		if (!geo || !pos || pos.count !== this.#edit.bmesh.verts.length) {
-			this.#commitMesh({ coalesce: 'model-grab' });
-			return;
-		}
-		for (let i = 0; i < this.#edit.bmesh.verts.length; i++) {
-			const v = this.#edit.bmesh.verts[i];
-			pos.setXYZ(i, v[0], v[1], v[2]);
-		}
-		pos.needsUpdate = true;
-		geo.computeVertexNormals();
-		this.#paintEditOverlay();
-	}
-
-	#editPointerDown(e: PointerEvent): boolean {
-		if (!this.#edit) this.#syncEditSession();
-		if (!this.#edit || this.#edit.grab) return false;
-		const hit = this.#pickAt(e);
-		if (!hit) return false;
-		this.#editConsumedClick = true;
-		this.#edit.pick = {
-			x: e.clientX,
-			y: e.clientY,
-			additive: e.shiftKey || e.ctrlKey || e.metaKey,
-			hit
-		};
-		window.addEventListener('pointermove', this.#onEditPickMove);
-		window.addEventListener('pointerup', this.#onEditPickUp);
-		return true;
-	}
-
-	#onEditPickMove = (e: PointerEvent) => {
-		const p = this.#edit?.pick;
-		if (!p || !this.#edit) return;
-		if (p.additive) return;
-		if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 5) return;
-		window.removeEventListener('pointermove', this.#onEditPickMove);
-		window.removeEventListener('pointerup', this.#onEditPickUp);
-		if (p.hit && !this.#hitSelected(p.hit)) this.#applyPick(p.hit, false);
-		this.#edit.pick = null;
-		this.#beginGrab(e, false);
-	};
-
-	#onEditPickUp = () => {
-		window.removeEventListener('pointermove', this.#onEditPickMove);
-		window.removeEventListener('pointerup', this.#onEditPickUp);
-		const p = this.#edit?.pick;
-		if (!this.#edit) return;
-		this.#edit.pick = null;
-		if (p?.hit) this.#applyPick(p.hit, p.additive);
-	};
-
-	#pickAt(e: PointerEvent) {
-		if (!this.#edit) return null;
-		const node = editorStore.isolatedId ? docStore.node(editorStore.isolatedId) : null;
-		if (!node) return null;
-		const obj = this.threeObjects.get(node.id);
-		if (!obj) return null;
-		const rect = this.renderer.domElement.getBoundingClientRect();
-		const sx = e.clientX - rect.left;
-		const sy = e.clientY - rect.top;
-		const mode = editorStore.editSelectMode;
-		if (mode === 'vertex') {
-			const id = pickVertex(this.#edit.bmesh, obj, this.camera, sx, sy, rect.width, rect.height);
-			return id === null ? null : { kind: mode, id };
-		}
-		if (mode === 'edge') {
-			const id = pickEdge(this.#edit.bmesh, obj, this.camera, sx, sy, rect.width, rect.height);
-			return id === null ? null : { kind: mode, id };
-		}
-		this.raycaster.setFromCamera(this.#pointerNDC(e), this.camera);
-		const id = pickFace(this.raycaster, obj, this.#edit.triToFace);
-		return id === null ? null : { kind: mode, id };
-	}
-
-	#applyPick(hit: { kind: EditSelectMode; id: string | number }, additive: boolean) {
-		if (!this.#edit) return;
-		if (!additive) {
-			this.#edit.verts.clear();
-			this.#edit.edges.clear();
-			this.#edit.faces.clear();
-		}
-		if (hit.kind === 'vertex') {
-			const i = hit.id as number;
-			if (this.#edit.verts.has(i) && additive) this.#edit.verts.delete(i);
-			else this.#edit.verts.add(i);
-		} else if (hit.kind === 'edge') {
-			const k = hit.id as string;
-			if (this.#edit.edges.has(k) && additive) this.#edit.edges.delete(k);
-			else this.#edit.edges.add(k);
-		} else {
-			const i = hit.id as number;
-			if (this.#edit.faces.has(i) && additive) this.#edit.faces.delete(i);
-			else this.#edit.faces.add(i);
-		}
-		this.#paintEditOverlay();
-	}
-
-	#hitSelected(hit: { kind: EditSelectMode; id: string | number }) {
-		if (!this.#edit) return false;
-		if (hit.kind === 'vertex') return this.#edit.verts.has(hit.id as number);
-		if (hit.kind === 'edge') return this.#edit.edges.has(hit.id as string);
-		return this.#edit.faces.has(hit.id as number);
-	}
-
-	#beginGrab(e: PointerEvent, alongNormal: boolean) {
-		if (!this.#edit) return false;
-		const core = this.#coreVerts();
-		if (!core.size) return false;
-		const node = editorStore.isolatedId ? docStore.node(editorStore.isolatedId) : null;
-		if (!node) return false;
-		const obj = this.threeObjects.get(node.id);
-		if (!obj) return false;
-		obj.updateWorldMatrix(true, false);
-		const local = selectionCentroid(this.#edit.bmesh, core);
-		const origin = local.clone().applyMatrix4(obj.matrixWorld);
-		let axis: THREE.Vector3 | null = null;
-		if (alongNormal && editorStore.editSelectMode === 'face' && this.#edit.faces.size) {
-			axis = averageNormal(this.#edit.bmesh, [...this.#edit.faces]).transformDirection(
-				obj.matrixWorld
-			);
-			axis.normalize();
-		}
-		const plane = axis
-			? new THREE.Plane().setFromNormalAndCoplanarPoint(
-					new THREE.Vector3().crossVectors(axis, this.camera.getWorldDirection(new THREE.Vector3())).cross(axis).normalize(),
-					origin
-				)
-			: this.#cameraFacingPlane(origin);
-		this.raycaster.setFromCamera(this.#pointerNDC(e), this.camera);
-		const p0 = new THREE.Vector3();
-		if (!this.raycaster.ray.intersectPlane(plane, p0)) return false;
-		docStore.mark('model-grab');
-		this.#edit.grab = {
-			startVerts: this.#edit.bmesh.verts.map((v) => [v[0], v[1], v[2]] as [number, number, number]),
-			weights: grabWeights(
-				this.#edit.bmesh,
-				core,
-				editorStore.modelProportional,
-				editorStore.modelPropRadius
-			),
-			plane,
-			p0,
-			axis,
-			nodeId: node.id
-		};
-		this.gizmoWasDragging = true;
-		window.addEventListener('pointermove', this.#onEditGrabMove);
-		window.addEventListener('pointerup', this.#onEditGrabUp);
-		return true;
-	}
-
-	#onEditGrabMove = (e: PointerEvent) => {
-		const grab = this.#edit?.grab;
-		if (!grab || !this.#edit) return;
-		const obj = this.threeObjects.get(grab.nodeId);
-		if (!obj) return;
-		this.raycaster.setFromCamera(this.#pointerNDC(e), this.camera);
-		const p = new THREE.Vector3();
-		if (!this.raycaster.ray.intersectPlane(grab.plane, p)) return;
-		let worldDelta = p.clone().sub(grab.p0);
-		if (grab.axis) worldDelta = grab.axis.clone().multiplyScalar(worldDelta.dot(grab.axis));
-		obj.updateWorldMatrix(true, false);
-		const o = obj.worldToLocal(grab.p0.clone());
-		const n = obj.worldToLocal(grab.p0.clone().add(worldDelta));
-		let dx = n.x - o.x;
-		let dy = n.y - o.y;
-		let dz = n.z - o.z;
-		if (editorStore.snapEnabled) {
-			dx = editorStore.snapVal(dx);
-			dy = editorStore.snapVal(dy);
-			dz = editorStore.snapVal(dz);
-		}
-		for (let i = 0; i < this.#edit.bmesh.verts.length; i++) {
-			const w = grab.weights[i];
-			const s = grab.startVerts[i];
-			this.#edit.bmesh.verts[i] = [s[0] + dx * w, s[1] + dy * w, s[2] + dz * w];
-		}
-		this.#applyLivePositions();
-	};
-
-	#onEditGrabUp = () => {
-		window.removeEventListener('pointermove', this.#onEditGrabMove);
-		window.removeEventListener('pointerup', this.#onEditGrabUp);
-		if (this.#edit) this.#edit.grab = null;
-		this.#commitMesh({ coalesce: 'model-grab' });
-	};
-
-	startModelGrab() {
-		if (!this.#modelling() || !this.#coreVerts().size) {
-			editorStore.toast('Select something to move');
-			return;
-		}
-		const rect = this.renderer.domElement.getBoundingClientRect();
-		const fake = {
-			clientX: rect.left + rect.width / 2,
-			clientY: rect.top + rect.height / 2
-		} as PointerEvent;
-		this.#beginGrab(fake, editorStore.editSelectMode === 'face');
-		editorStore.toast('Move — drag, release to confirm');
-	}
-
-	modelExtrude() {
-		if (!this.#ensureFaces('Extrude')) return;
-		docStore.mark(null);
-		const caps = extrudeFaces(this.#edit!.bmesh, [...this.#edit!.faces], 0);
-		this.#edit!.faces = new Set(caps);
-		this.#commitMesh();
-		this.startModelGrab();
-	}
-
-	modelInset(amount = 0.2) {
-		if (!this.#ensureFaces('Inset')) return;
-		docStore.mark(null);
-		insetFaces(this.#edit!.bmesh, [...this.#edit!.faces], amount);
-		this.#commitMesh();
-		editorStore.toast('Inset');
-	}
-
-	modelLoopCut() {
-		if (!this.#edit) return;
-		if (editorStore.editSelectMode !== 'edge' || this.#edit.edges.size !== 1) {
-			editorStore.toast('Select one edge, then loop cut');
-			return;
-		}
-		const [a, b] = parseEdge([...this.#edit.edges][0]);
-		docStore.mark(null);
-		if (!loopCut(this.#edit.bmesh, a, b, 0.5)) {
-			editorStore.toast('Loop cut needs a ring of quads');
-			return;
-		}
-		this.clearModelSelection();
-		this.#commitMesh();
-		editorStore.toast('Loop cut');
-	}
-
-	modelBevel(amount = 0.15) {
-		if (!this.#edit) return;
-		const edges =
-			editorStore.editSelectMode === 'edge'
-				? [...this.#edit.edges].map(parseEdge)
-				: editorStore.editSelectMode === 'face'
-					? [...this.#edit.faces].flatMap((fi) => {
-							const f = this.#edit!.bmesh.faces[fi];
-							const e: [number, number][] = [];
-							for (let i = 0; i < f.length; i++) e.push([f[i], f[(i + 1) % f.length]]);
-							return e;
-						})
-					: [];
-		if (!edges.length) {
-			editorStore.toast('Select edges (or faces) to bevel');
-			return;
-		}
-		docStore.mark(null);
-		bevelEdges(this.#edit.bmesh, edges, amount);
-		this.clearModelSelection();
-		this.#commitMesh();
-		editorStore.toast('Bevel');
-	}
-
-	modelMerge() {
-		if (!this.#edit) return;
-		const verts = [...this.#coreVerts()];
-		if (verts.length < 2) {
-			editorStore.toast('Select at least two vertices to merge');
-			return;
-		}
-		docStore.mark(null);
-		if (!mergeVerts(this.#edit.bmesh, verts)) return;
-		this.clearModelSelection();
-		this.#commitMesh();
-		editorStore.toast('Merged');
-	}
-
-	modelDelete() {
-		if (!this.#edit || !this.hasModelSelection()) {
-			editorStore.toast('Select something to delete');
-			return;
-		}
-		const backup = cloneBMesh(this.#edit.bmesh);
-		docStore.mark(null);
-		let ok = false;
-		if (editorStore.editSelectMode === 'face') ok = deleteFaces(this.#edit.bmesh, [...this.#edit.faces]);
-		else if (editorStore.editSelectMode === 'edge')
-			ok = deleteEdges(this.#edit.bmesh, [...this.#edit.edges].map(parseEdge));
-		else ok = deleteVerts(this.#edit.bmesh, [...this.#edit.verts]);
-		if (!ok) {
-			this.#edit.bmesh = backup;
-			editorStore.toast("Can't delete the last faces");
-			return;
-		}
-		this.clearModelSelection();
-		this.#commitMesh();
-		editorStore.toast('Deleted');
-	}
-
-	#ensureFaces(op: string): boolean {
-		if (!this.#edit) return false;
-		if (editorStore.editSelectMode !== 'face' || !this.#edit.faces.size) {
-			editorStore.toast(`${op} needs a face selection (3)`);
-			return false;
-		}
-		return true;
-	}
 
 	/**
 	 * Push everything a link group shares — shape *and* paint — from `source`
@@ -1783,7 +1066,6 @@ export class SceneEngine {
 			(line.material as THREE.Material).dispose();
 		});
 		this.selectionHelpers.clear();
-		if (editorStore.isolatedId) return;
 		const picked = new Set(docStore.selectedIds);
 		const linked = new Set<string>();
 		for (const id of picked) {
@@ -1887,7 +1169,6 @@ export class SceneEngine {
 
 	/** Double-click steps one level into a group. */
 	#onDoubleClick = (e: MouseEvent) => {
-		if (editorStore.isolatedId) return;
 		const id = this.#pickMeshes(e as PointerEvent);
 		if (!id) return;
 		const chain: string[] = [];
@@ -1924,14 +1205,6 @@ export class SceneEngine {
 			const moved = Math.hypot(ev.clientX - startX, ev.clientY - startY);
 			if (moved > 4) return; // was an orbit or pan drag
 			const id = this.#pickMeshes(ev);
-			if (editorStore.isolatedId) {
-				if (button !== 0) return;
-				if (this.#edit && !this.#editConsumedClick && !(ev.shiftKey || ev.ctrlKey || ev.metaKey)) {
-					this.clearModelSelection();
-				}
-				this.#editConsumedClick = false;
-				return;
-			}
 			const target = id ? this.#clickTarget(id, ev.metaKey || ev.ctrlKey) : null;
 			if (button === 2) {
 				// Right-click acts on what's under it, unless that's already
@@ -2034,10 +1307,6 @@ export class SceneEngine {
 
 	// ---- CRUD ---------------------------------------------------------------
 	addPrimitive(type: PrimitiveType) {
-		if (editorStore.isolatedId) {
-			editorStore.toast('Press Esc to finish editing points first');
-			return;
-		}
 		docStore.mark(null);
 		const sel = docStore.selectedIds;
 		const soleSelected = sel.length === 1 ? docStore.node(sel[0]) : undefined;
@@ -2096,10 +1365,6 @@ export class SceneEngine {
 	}
 
 	addGroup() {
-		if (editorStore.isolatedId) {
-			editorStore.toast('Press Esc to finish editing points first');
-			return;
-		}
 		docStore.mark(null);
 		const node: GroupNode = {
 			id: docStore.newId(),
@@ -2128,10 +1393,6 @@ export class SceneEngine {
 		object: THREE.Object3D,
 		meta: { name: string; format: Asset['format']; source: AssetSource; stats: { meshes: number; triangles: number } }
 	) {
-		if (editorStore.isolatedId) {
-			editorStore.toast('Press Esc to finish editing points first');
-			return;
-		}
 		docStore.mark(null);
 
 		const groundedY = object.position.y;
@@ -2193,10 +1454,6 @@ export class SceneEngine {
 		parts: ImportPart[],
 		meta: { name: string; format: Asset['format']; source: AssetSource; stats: { meshes: number; triangles: number } }
 	) {
-		if (editorStore.isolatedId) {
-			editorStore.toast('Press Esc to finish editing points first');
-			return;
-		}
 		docStore.mark(null);
 
 		const groundedY = object.position.y;
@@ -2383,10 +1640,6 @@ export class SceneEngine {
 	 * so a fence or a staircase is one placement and a few key presses.
 	 */
 	duplicateSelection(linked = false) {
-		if (editorStore.isolatedId) {
-			editorStore.toast('Go back to the scene (Esc) to copy');
-			return;
-		}
 		// Roots only. Copying a group *and* something inside it would clone that
 		// child twice: once with its parent, once on its own.
 		const roots = docStore.selectionRoots();
@@ -2596,7 +1849,7 @@ export class SceneEngine {
 	 *  change, so they follow the original if you move it. */
 	#drawGhosts() {
 		const r = editorStore.repeat;
-		if (!r.open || editorStore.isolatedId) {
+		if (!r.open) {
 			if (this.#ghosts.group.children.length) this.#ghosts.clear();
 			return;
 		}
@@ -3705,7 +2958,7 @@ export class SceneEngine {
 		const gizmoGroup = this.#gizmoGroup;
 		if (!gizmoGroup) return;
 		const mode = this.#activeTool();
-		const roots = editorStore.isolatedId ? [] : this.#editableRoots();
+		const roots = this.#editableRoots();
 		const frame = roots.length ? this.#resizeFrame(roots) : null;
 		this.#placeSpinRing(mode);
 		if (!this.#drag) this.#lightIdle(mode, roots);
@@ -3879,7 +3132,7 @@ export class SceneEngine {
 			this.#guides.light(roots.map((n) => this.#sideOf(n, axis, side)).filter((g): g is Grip => !!g));
 			return;
 		}
-		if (mode !== 'points' || editorStore.isolatedId) {
+		if (mode !== 'points') {
 			if (!same([])) this.#guides.clear();
 			return;
 		}
@@ -3976,11 +3229,11 @@ export class SceneEngine {
 		let paint: THREE.MeshBasicMaterial | null = null;
 		this.#hoverGrip = null;
 		this.#pointer = this.#localPointer(e);
-		if (!editorStore.isolatedId && this.#activeTool() === 'points') {
+		if (this.#activeTool() === 'points') {
 			if (this.#onSpinRing(e)) paint = this.#spinPick!.userData.paint as THREE.MeshBasicMaterial;
 			else this.#hoverGrip = this.#gripUnder(e);
 			if (paint || this.#hoverGrip) cursor = 'grab';
-		} else if (!editorStore.isolatedId && docStore.selectedIds.length) {
+		} else if (docStore.selectedIds.length) {
 			const h = this.#pickHandle(e);
 			if (h) {
 				paint = h.userData.paint as THREE.MeshBasicMaterial;
@@ -4014,11 +3267,7 @@ export class SceneEngine {
 	/** Called from the orbit controls' pointerdown before it commits to an
 	 *  orbit drag; returns true if something was grabbed instead. */
 	gizmoTryGrab = (e: PointerEvent): boolean => {
-		if (editorStore.isolatedId && editorStore.isolationTool === 'model') {
-			if (e.shiftKey) this.#beginMarquee(e, true);
-			return this.#editPointerDown(e);
-		}
-		if (editorStore.isolatedId || this.#drag) return false;
+		if (this.#drag) return false;
 
 		if (this.#activeTool() === 'points') {
 			if (this.#onSpinRing(e)) {
@@ -4041,7 +3290,7 @@ export class SceneEngine {
 			return this.#beginBodyDrag(e);
 		}
 		if (e.shiftKey) {
-			this.#beginMarquee(e, false);
+			this.#beginMarquee(e);
 			return true;
 		}
 		return false;
@@ -4483,11 +3732,11 @@ export class SceneEngine {
 		return true;
 	}
 
-	#marqueeStart: { x0: number; y0: number; model: boolean } | null = null;
+	#marqueeStart: { x0: number; y0: number } | null = null;
 
-	#beginMarquee(e: PointerEvent, model: boolean) {
+	#beginMarquee(e: PointerEvent) {
 		const rect = this.renderer.domElement.getBoundingClientRect();
-		this.#marqueeStart = { x0: e.clientX, y0: e.clientY, model };
+		this.#marqueeStart = { x0: e.clientX, y0: e.clientY };
 		editorStore.marquee = { x: e.clientX - rect.left, y: e.clientY - rect.top, w: 0, h: 0 };
 		window.addEventListener('pointermove', this.#onMarqueeMove);
 		window.addEventListener('pointerup', this.#onMarqueeUp);
@@ -4520,9 +3769,7 @@ export class SceneEngine {
 		// after this one, so flagging here is seen by it on this same event.
 		// It self-clears on the next task, so it can't leak into a later click.
 		this.gizmoWasDragging = true;
-		if (this.#edit) this.#edit.pick = null;
-		if (start.model) this.#marqueeSelectModel(box);
-		else this.#marqueeSelectObjects(box);
+		this.#marqueeSelectObjects(box);
 		setTimeout(() => {
 			this.gizmoWasDragging = false;
 		}, 0);
@@ -4601,63 +3848,5 @@ export class SceneEngine {
 		}
 		if (!ids.length) return;
 		this.setSelection([...new Set([...docStore.selectedIds, ...ids])]);
-	}
-
-	#marqueeSelectModel(box: { x: number; y: number; w: number; h: number }) {
-		if (!this.#edit) return;
-		const node = editorStore.isolatedId ? docStore.node(editorStore.isolatedId) : null;
-		if (!node) return;
-		const obj = this.threeObjects.get(node.id);
-		if (!obj) return;
-		obj.updateWorldMatrix(true, false);
-		const rect = this.renderer.domElement.getBoundingClientRect();
-		const mode = editorStore.editSelectMode;
-		const inBox = (sx: number, sy: number) =>
-			sx >= box.x && sx <= box.x + box.w && sy >= box.y && sy <= box.y + box.h;
-		if (mode === 'vertex') {
-			for (let i = 0; i < this.#edit.bmesh.verts.length; i++) {
-				const v = this.#edit.bmesh.verts[i];
-				const s = worldToScreen(
-					new THREE.Vector3(v[0], v[1], v[2]).applyMatrix4(obj.matrixWorld),
-					this.camera,
-					rect.width,
-					rect.height
-				);
-				if (s.z <= 1 && inBox(s.x, s.y)) this.#edit.verts.add(i);
-			}
-		} else if (mode === 'edge') {
-			for (const [a, b] of edgesOf(this.#edit.bmesh)) {
-				const va = this.#edit.bmesh.verts[a];
-				const vb = this.#edit.bmesh.verts[b];
-				const sa = worldToScreen(
-					new THREE.Vector3(va[0], va[1], va[2]).applyMatrix4(obj.matrixWorld),
-					this.camera,
-					rect.width,
-					rect.height
-				);
-				const sb = worldToScreen(
-					new THREE.Vector3(vb[0], vb[1], vb[2]).applyMatrix4(obj.matrixWorld),
-					this.camera,
-					rect.width,
-					rect.height
-				);
-				if ((sa.z <= 1 && inBox(sa.x, sa.y)) || (sb.z <= 1 && inBox(sb.x, sb.y))) {
-					this.#edit.edges.add(edgeKey(a, b));
-				}
-			}
-		} else {
-			this.#edit.bmesh.faces.forEach((f, i) => {
-				const c = new THREE.Vector3();
-				for (const vi of f) {
-					const v = this.#edit!.bmesh.verts[vi];
-					c.add(new THREE.Vector3(v[0], v[1], v[2]));
-				}
-				if (!f.length) return;
-				c.multiplyScalar(1 / f.length).applyMatrix4(obj.matrixWorld);
-				const s = worldToScreen(c, this.camera, rect.width, rect.height);
-				if (s.z <= 1 && inBox(s.x, s.y)) this.#edit!.faces.add(i);
-			});
-		}
-		this.#paintEditOverlay();
 	}
 }

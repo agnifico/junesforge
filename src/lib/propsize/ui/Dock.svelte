@@ -25,23 +25,6 @@
 	const mode = (m: GizmoMode) => editorStore.gizmoMode === m;
 
 	let groups = $derived.by((): Tool[][] => {
-		if (editorStore.isolatedId)
-			return [
-				[
-					{ id: 'mesh.vertex', label: 'Points', icon: TOOL_ICONS.vertex, tip: 'Pick points', on: editorStore.editSelectMode === 'vertex' },
-					{ id: 'mesh.edge', label: 'Edges', icon: TOOL_ICONS.edge, tip: 'Pick edges', on: editorStore.editSelectMode === 'edge' },
-					{ id: 'mesh.face', label: 'Faces', icon: TOOL_ICONS.face, tip: 'Pick faces', on: editorStore.editSelectMode === 'face' }
-				],
-				[
-					{ id: 'mesh.extrude', label: 'Pull out', icon: TOOL_ICONS.extrude, tip: 'Pull the picked faces out' },
-					{ id: 'mesh.inset', label: 'Inset', icon: TOOL_ICONS.inset, tip: 'Make a smaller face inside each picked face' },
-					{ id: 'mesh.cut', label: 'Cut', icon: TOOL_ICONS.cut, tip: 'Cut a loop across the picked edge' },
-					{ id: 'mesh.bevel', label: 'Bevel', icon: TOOL_ICONS.bevel, tip: 'Take the corner off the picked edges' },
-					{ id: 'mesh.merge', label: 'Merge', icon: TOOL_ICONS.merge, tip: 'Merge the picked points into one' },
-					{ id: 'edit.delete', label: 'Delete', icon: TOOLBAR_ICONS.delBtn, tip: 'Delete what is picked' }
-				],
-				[{ id: 'mesh.falloff', label: 'Soft', icon: TOOL_ICONS.soft, tip: 'Nearby points follow, less the further they are', on: editorStore.modelProportional }]
-			];
 		return [
 			[
 				{ id: 'tool.move', label: 'Move', icon: TOOL_ICONS.move, tip: 'Move', on: mode('translate') },
@@ -87,7 +70,6 @@
 	const cmd = showChord('mod'), alt = mac ? '⌥' : 'Alt', shift = mac ? '⇧' : 'Shift';
 	let tip = $derived.by(() => {
 		if (!editorStore.showShortcutStrip || editorStore.repeat.open) return '';
-		if (editorStore.isolatedId) return 'Click to pick, Shift-click to pick more, drag to move them';
 		if (!count && editorStore.gizmoMode !== 'points') return 'Drag to look around. Right-drag to slide. Scroll to zoom';
 		if (editorStore.gizmoMode === 'points') return `Drag a corner, edge or face onto another object. ${shift} keeps it from turning`;
 		if (editorStore.gizmoMode === 'rotate') return `${shift} turns in ${editorStore.snapAngle}° steps`;
@@ -132,9 +114,9 @@
 		}
 		repeatEl.showPopover();
 	});
-	// Nothing left to repeat, or off to edit points: the panel has no job.
+	// Nothing left to repeat: the panel has no job.
 	$effect(() => {
-		if (rep.open && (!count || editorStore.isolatedId)) rep.open = false;
+		if (rep.open && !count) rep.open = false;
 	});
 	// The see-through copies follow every setting here. The engine redraws them
 	// itself when the object changes.
@@ -164,7 +146,7 @@
 
 <div class="dock">
 	{#if tip}<p class="tip">{tip}</p>{/if}
-	{#if editorStore.gizmoMode === 'points' && !editorStore.isolatedId}
+	{#if editorStore.gizmoMode === 'points'}
 		<div class="kinds" role="group" aria-label="What Attach can hold and land on">
 			{#each KINDS as k (k.kind)}
 				<button type="button" aria-pressed={editorStore.attachTo[k.kind]} style:--mark={MARK_COLOR[k.kind]} onclick={() => editorStore.toggleAttach(k.kind)}>
@@ -173,7 +155,7 @@
 			{/each}
 		</div>
 	{/if}
-	{#if count > 1 && !editorStore.isolatedId && (editorStore.gizmoMode === 'rotate' || editorStore.gizmoMode === 'scale')}
+	{#if count > 1 && (editorStore.gizmoMode === 'rotate' || editorStore.gizmoMode === 'scale')}
 		<div class="style">
 			<FieldSegmented
 				value={editorStore.transformStyle}
@@ -185,11 +167,11 @@
 			/>
 		</div>
 	{/if}
-	<div class="bar" role="toolbar" aria-label={editorStore.isolatedId ? 'Point editing tools' : 'Tools'}>
+	<div class="bar" role="toolbar" aria-label="Tools">
 		{#each groups as g, i (i)}
 			<div class="set">
 				{#each g as t (t.id)}{@render tool(t)}{/each}
-				{#if i === 2 && !editorStore.isolatedId}
+				{#if i === 2}
 					<div data-repeat>
 						<ToolMenu
 							label="Repeat"
@@ -210,20 +192,18 @@
 				{/if}
 			</div>
 		{/each}
-		{#if !editorStore.isolatedId}
-			<div class="set">
-				<ToolMenu
-					label={drop.label}
-					icon={drop.icon}
-					title={count ? keymap.title(drop.tip, drop.action) : 'Select something to drop'}
-					off={!count}
-					ways={DROPS.map((d) => ({ id: d.id, label: d.label, icon: d.icon, hint: keymap.hint(d.action) }))}
-					current={drop.id}
-					onuse={() => useDrop(drop.id)}
-					onpick={useDrop}
-				/>
-			</div>
-		{/if}
+		<div class="set">
+			<ToolMenu
+				label={drop.label}
+				icon={drop.icon}
+				title={count ? keymap.title(drop.tip, drop.action) : 'Select something to drop'}
+				off={!count}
+				ways={DROPS.map((d) => ({ id: d.id, label: d.label, icon: d.icon, hint: keymap.hint(d.action) }))}
+				current={drop.id}
+				onuse={() => useDrop(drop.id)}
+				onpick={useDrop}
+			/>
+		</div>
 	</div>
 </div>
 

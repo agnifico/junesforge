@@ -138,8 +138,8 @@ export type GroupNode = NodeBase & { kind: 'group' };
 
 /**
  * A baked, authored mesh. Geometry lives in an asset (same rule as imports);
- * the node keeps transform + a shared materialId. Convert-from-primitive
- * writes one of these; isolation Model/Paint will edit that asset.
+ * the node keeps transform + a shared materialId. Made by point
+ * editing, which is shelved (shelved/point-editing); old props can hold them.
  */
 export type MeshNode = NodeBase & {
 	kind: 'mesh';

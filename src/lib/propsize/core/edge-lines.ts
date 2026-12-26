@@ -50,7 +50,7 @@ export class EdgeLines {
 		this.#frame++;
 		root.traverseVisible((o) => {
 			const mesh = o as THREE.Mesh;
-			if (!mesh.isMesh || o.userData.isEditOverlay) return;
+			if (!mesh.isMesh) return;
 			const mat = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
 			if (!mat || mat.wireframe) return;
 			let it = this.#made.get(mesh);

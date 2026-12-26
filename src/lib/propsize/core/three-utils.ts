@@ -27,3 +27,14 @@ export function disposeTree(object: THREE.Object3D) {
 export function reflectByMetal(_r: THREE.WebGLRenderer, scene: THREE.Scene, _c: THREE.Camera, _g: THREE.BufferGeometry, material: THREE.Material) {
 	scene.environmentIntensity = 0.3 + 0.7 * ((material as THREE.MeshStandardMaterial).metalness ?? 0);
 }
+
+/** Where a point in the scene lands on screen, in pixels. z over 1 is behind the camera. */
+export function worldToScreen(
+	world: THREE.Vector3,
+	camera: THREE.Camera,
+	w: number,
+	h: number
+): { x: number; y: number; z: number } {
+	const p = world.clone().project(camera);
+	return { x: (p.x * 0.5 + 0.5) * w, y: (-p.y * 0.5 + 0.5) * h, z: p.z };
+}

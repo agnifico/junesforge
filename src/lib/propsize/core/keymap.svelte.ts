@@ -8,73 +8,59 @@
  */
 import { readLocal, writeLocal } from './storage';
 
-/** scene: normal editing. mesh: editing an object's points. any: both. */
-type Where = 'scene' | 'mesh' | 'any';
-export type ActionDef = { id: string; label: string; group: string; where: Where; hold?: boolean };
+export type ActionDef = { id: string; label: string; group: string; hold?: boolean };
 
 export const ACTIONS = [
-	{ id: 'tool.move', label: 'Move', group: 'Tools', where: 'scene' },
-	{ id: 'tool.rotate', label: 'Rotate', group: 'Tools', where: 'scene' },
-	{ id: 'tool.resize', label: 'Resize', group: 'Tools', where: 'scene' },
-	{ id: 'tool.corners', label: 'Attach', group: 'Tools', where: 'scene' },
-	{ id: 'hold.corners', label: 'Attach while held', group: 'Tools', where: 'scene', hold: true },
+	{ id: 'tool.move', label: 'Move', group: 'Tools' },
+	{ id: 'tool.rotate', label: 'Rotate', group: 'Tools' },
+	{ id: 'tool.resize', label: 'Resize', group: 'Tools' },
+	{ id: 'tool.corners', label: 'Attach', group: 'Tools' },
+	{ id: 'hold.corners', label: 'Attach while held', group: 'Tools', hold: true },
 
-	{ id: 'edit.copy', label: 'Copy', group: 'Copies', where: 'scene' },
-	{ id: 'edit.paste', label: 'Paste', group: 'Copies', where: 'scene' },
-	{ id: 'edit.duplicate', label: 'Duplicate, or repeat the last step', group: 'Copies', where: 'scene' },
-	{ id: 'edit.linked', label: 'Linked duplicate', group: 'Copies', where: 'scene' },
-	{ id: 'edit.unlink', label: 'Unlink', group: 'Copies', where: 'scene' },
-	{ id: 'style.copy', label: 'Copy surface', group: 'Copies', where: 'scene' },
-	{ id: 'style.paste', label: 'Paste surface', group: 'Copies', where: 'scene' },
+	{ id: 'edit.copy', label: 'Copy', group: 'Copies' },
+	{ id: 'edit.paste', label: 'Paste', group: 'Copies' },
+	{ id: 'edit.duplicate', label: 'Duplicate, or repeat the last step', group: 'Copies' },
+	{ id: 'edit.linked', label: 'Linked duplicate', group: 'Copies' },
+	{ id: 'edit.unlink', label: 'Unlink', group: 'Copies' },
+	{ id: 'style.copy', label: 'Copy surface', group: 'Copies' },
+	{ id: 'style.paste', label: 'Paste surface', group: 'Copies' },
 
-	{ id: 'edit.undo', label: 'Undo', group: 'Edit', where: 'any' },
-	{ id: 'edit.redo', label: 'Redo', group: 'Edit', where: 'any' },
-	{ id: 'edit.delete', label: 'Delete', group: 'Edit', where: 'any' },
-	{ id: 'edit.group', label: 'Group', group: 'Edit', where: 'scene' },
-	{ id: 'edit.ungroup', label: 'Ungroup', group: 'Edit', where: 'scene' },
-	{ id: 'edit.hide', label: 'Hide', group: 'Edit', where: 'scene' },
-	{ id: 'edit.showAll', label: 'Show everything hidden', group: 'Edit', where: 'scene' },
-	{ id: 'edit.lock', label: 'Lock or unlock', group: 'Edit', where: 'scene' },
+	{ id: 'edit.undo', label: 'Undo', group: 'Edit' },
+	{ id: 'edit.redo', label: 'Redo', group: 'Edit' },
+	{ id: 'edit.delete', label: 'Delete', group: 'Edit' },
+	{ id: 'edit.group', label: 'Group', group: 'Edit' },
+	{ id: 'edit.ungroup', label: 'Ungroup', group: 'Edit' },
+	{ id: 'edit.hide', label: 'Hide', group: 'Edit' },
+	{ id: 'edit.showAll', label: 'Show everything hidden', group: 'Edit' },
+	{ id: 'edit.lock', label: 'Lock or unlock', group: 'Edit' },
 
-	{ id: 'select.all', label: 'Select all', group: 'Select', where: 'any' },
-	{ id: 'select.none', label: 'Select nothing, or step back', group: 'Select', where: 'any' },
-	{ id: 'select.linked', label: 'Select linked copies', group: 'Select', where: 'scene' },
+	{ id: 'select.all', label: 'Select all', group: 'Select' },
+	{ id: 'select.none', label: 'Select nothing, or step back', group: 'Select' },
+	{ id: 'select.linked', label: 'Select linked copies', group: 'Select' },
 
-	{ id: 'place.drop', label: 'Drop onto what is below', group: 'Place', where: 'scene' },
-	{ id: 'place.flat', label: 'Lay flat, then drop', group: 'Place', where: 'scene' },
-	{ id: 'place.repeat', label: 'Repeat', group: 'Place', where: 'scene' },
-	{ id: 'place.corners', label: 'Repeat to corners', group: 'Place', where: 'scene' },
-	{ id: 'place.smart', label: 'Smart snapping on or off', group: 'Place', where: 'scene' },
-	{ id: 'place.grid', label: 'Grid steps on or off', group: 'Place', where: 'scene' },
+	{ id: 'place.drop', label: 'Drop onto what is below', group: 'Place' },
+	{ id: 'place.flat', label: 'Lay flat, then drop', group: 'Place' },
+	{ id: 'place.repeat', label: 'Repeat', group: 'Place' },
+	{ id: 'place.corners', label: 'Repeat to corners', group: 'Place' },
+	{ id: 'place.smart', label: 'Smart snapping on or off', group: 'Place' },
+	{ id: 'place.grid', label: 'Grid steps on or off', group: 'Place' },
 
-	{ id: 'view.frame', label: 'Zoom to selection', group: 'View', where: 'any' },
-	{ id: 'view.front', label: 'Front', group: 'View', where: 'any' },
-	{ id: 'view.right', label: 'Right', group: 'View', where: 'any' },
-	{ id: 'view.top', label: 'Top', group: 'View', where: 'any' },
-	{ id: 'view.corner', label: 'Three-quarter', group: 'View', where: 'any' },
-	{ id: 'view.zoomIn', label: 'Zoom in', group: 'View', where: 'any' },
-	{ id: 'view.zoomOut', label: 'Zoom out', group: 'View', where: 'any' },
-	{ id: 'cam.forward', label: 'Move view forward', group: 'View', where: 'any', hold: true },
-	{ id: 'cam.back', label: 'Move view back', group: 'View', where: 'any', hold: true },
-	{ id: 'cam.left', label: 'Move view left', group: 'View', where: 'any', hold: true },
-	{ id: 'cam.right', label: 'Move view right', group: 'View', where: 'any', hold: true },
+	{ id: 'view.frame', label: 'Zoom to selection', group: 'View' },
+	{ id: 'view.front', label: 'Front', group: 'View' },
+	{ id: 'view.right', label: 'Right', group: 'View' },
+	{ id: 'view.top', label: 'Top', group: 'View' },
+	{ id: 'view.corner', label: 'Three-quarter', group: 'View' },
+	{ id: 'view.zoomIn', label: 'Zoom in', group: 'View' },
+	{ id: 'view.zoomOut', label: 'Zoom out', group: 'View' },
+	{ id: 'cam.forward', label: 'Move view forward', group: 'View', hold: true },
+	{ id: 'cam.back', label: 'Move view back', group: 'View', hold: true },
+	{ id: 'cam.left', label: 'Move view left', group: 'View', hold: true },
+	{ id: 'cam.right', label: 'Move view right', group: 'View', hold: true },
 
-	{ id: 'mesh.toggle', label: 'Edit points, or go back', group: 'Edit points', where: 'any' },
-	{ id: 'mesh.vertex', label: 'Pick points', group: 'Edit points', where: 'mesh' },
-	{ id: 'mesh.edge', label: 'Pick edges', group: 'Edit points', where: 'mesh' },
-	{ id: 'mesh.face', label: 'Pick faces', group: 'Edit points', where: 'mesh' },
-	{ id: 'mesh.move', label: 'Move picked', group: 'Edit points', where: 'mesh' },
-	{ id: 'mesh.extrude', label: 'Pull out faces', group: 'Edit points', where: 'mesh' },
-	{ id: 'mesh.inset', label: 'Inset faces', group: 'Edit points', where: 'mesh' },
-	{ id: 'mesh.cut', label: 'Loop cut', group: 'Edit points', where: 'mesh' },
-	{ id: 'mesh.bevel', label: 'Bevel edges', group: 'Edit points', where: 'mesh' },
-	{ id: 'mesh.merge', label: 'Merge points', group: 'Edit points', where: 'mesh' },
-	{ id: 'mesh.falloff', label: 'Soft falloff', group: 'Edit points', where: 'mesh' },
-
-	{ id: 'app.gallery', label: 'Gallery', group: 'App', where: 'any' },
-	{ id: 'app.save', label: 'Save', group: 'App', where: 'any' },
-	{ id: 'app.export', label: 'Export', group: 'App', where: 'any' },
-	{ id: 'app.shortcuts', label: 'This list', group: 'App', where: 'any' }
+	{ id: 'app.gallery', label: 'Gallery', group: 'App' },
+	{ id: 'app.save', label: 'Save', group: 'App' },
+	{ id: 'app.export', label: 'Export', group: 'App' },
+	{ id: 'app.shortcuts', label: 'This list', group: 'App' }
 ] as const satisfies readonly ActionDef[];
 
 export type ActionId = (typeof ACTIONS)[number]['id'];
@@ -92,8 +78,6 @@ const PROPSIZE: Keys = {
 	'view.frame': ['f'], 'view.front': ['7'], 'view.right': ['8'], 'view.top': ['9'], 'view.corner': ['0'],
 	'view.zoomIn': ['=', '+'], 'view.zoomOut': ['-'],
 	'cam.forward': ['w'], 'cam.back': ['s'], 'cam.left': ['a'], 'cam.right': ['d'],
-	'mesh.toggle': ['tab'], 'mesh.vertex': ['1'], 'mesh.edge': ['2'], 'mesh.face': ['3'], 'mesh.move': ['g'], 'mesh.extrude': ['e'],
-	'mesh.inset': ['i'], 'mesh.cut': ['c'], 'mesh.bevel': ['b'], 'mesh.merge': ['m'], 'mesh.falloff': ['o'],
 	'app.gallery': ['mod+o'], 'app.save': ['mod+s'], 'app.export': ['mod+e'], 'app.shortcuts': ['?']
 };
 
@@ -106,8 +90,7 @@ const BLENDER: Keys = {
 	'place.drop': ['end'], 'place.flat': ['shift+end'], 'place.repeat': ['shift+r'], 'place.corners': ['c'], 'place.smart': ['shift+x'], 'place.grid': [],
 	'view.frame': ['num.', '.'], 'view.front': ['num1'], 'view.right': ['num3'], 'view.top': ['num7'], 'view.corner': ['num0', '0'],
 	'view.zoomIn': ['num+', '='], 'view.zoomOut': ['num-', '-'],
-	'cam.forward': [], 'cam.back': [], 'cam.left': [], 'cam.right': [],
-	'mesh.cut': ['mod+r'], 'mesh.bevel': ['mod+b']
+	'cam.forward': [], 'cam.back': [], 'cam.left': [], 'cam.right': []
 };
 
 export const PRESETS: { id: PresetId; label: string; keys: Keys; note: string }[] = [
@@ -186,20 +169,16 @@ class Keymap {
 		return h ? `${label} (${h})` : label;
 	}
 
-	find(chord: string, inMesh: boolean): ActionId | null {
+	find(chord: string): ActionId | null {
 		for (const a of ACTIONS) {
-			if (a.where === (inMesh ? 'scene' : 'mesh')) continue;
 			if (this.#table[a.id].includes(chord)) return a.id;
 		}
 		return null;
 	}
 
-	/** Actions that already use `chord` somewhere `id` would also be live. */
+	/** Other actions that already use `chord`. */
 	clashes(id: ActionId, chord: string): ActionId[] {
-		const me = ACTIONS.find((a) => a.id === id)!;
-		return ACTIONS.filter(
-			(a) => a.id !== id && (a.where === me.where || a.where === 'any' || me.where === 'any') && this.#table[a.id].includes(chord)
-		).map((a) => a.id);
+		return ACTIONS.filter((a) => a.id !== id && this.#table[a.id].includes(chord)).map((a) => a.id);
 	}
 
 	/** Give `chord` to `id`, taking it off anything it would clash with. */

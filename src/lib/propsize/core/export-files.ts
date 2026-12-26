@@ -3,8 +3,7 @@
  * code emitters point at, and a picture of the current view.
  *
  * Nothing here clones what's on screen. The live scene carries editor state
- * that must never reach a file (isolation dimming, the wireframe toggle,
- * selection helpers), so exports are rebuilt from the document: shapes from
+ * that must never reach a file (the wireframe toggle, selection helpers), so exports are rebuilt from the document: shapes from
  * their own parameters, colours from the material specs. The one exception is
  * an imported model, whose geometry only exists in the live scene; it is copied
  * mesh by mesh, with the file's own materials.
@@ -91,7 +90,7 @@ export function isMissingImport(engine: SceneEngine, node: ImportedNode): boolea
 
 /** An editor-only or document-child object that happens to live inside a
  *  node's three.js subtree, and so isn't part of that node's own model. */
-const isForeign = (o: THREE.Object3D) => !!o.userData?.nodeId || !!o.userData?.isEditOverlay;
+const isForeign = (o: THREE.Object3D) => !!o.userData?.nodeId;
 
 export type ExportStats = {
 	size: { x: number; y: number; z: number } | null;
@@ -379,7 +378,7 @@ class ExportBuilder {
 		let out: THREE.Object3D;
 		const mesh = src as THREE.Mesh;
 		if (mesh.isMesh) {
-			const live = (mesh.userData.dimOrig ?? mesh.material) as THREE.Material | THREE.Material[];
+			const live = mesh.material as THREE.Material | THREE.Material[];
 			const list = Array.isArray(live) ? live : [live];
 			const flat = spec ? spec.flatShading : list.some((m) => (m as THREE.MeshStandardMaterial).flatShading);
 			let id = this.#sourceIds.get(mesh.geometry);
@@ -791,15 +790,6 @@ export async function exportImage(engine: SceneEngine, opts: ImageOptions): Prom
 		}
 		setVisible(helpersGroup, true);
 		for (const o of helpersGroup.children) setVisible(o, o === shadowPlane && opts.shadow);
-		sceneRoot.traverse((o) => {
-			if (o.userData?.isEditOverlay) setVisible(o, false);
-			const mesh = o as THREE.Mesh;
-			if (mesh.isMesh && mesh.userData.dimOrig) {
-				const dimmed = mesh.material;
-				mesh.material = mesh.userData.dimOrig as THREE.Material;
-				undo.push(() => (mesh.material = dimmed));
-			}
-		});
 
 		if (opts.transparent) {
 			const { background, fog } = scene;

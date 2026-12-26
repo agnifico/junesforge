@@ -8,7 +8,9 @@ import {
 	edgeKey,
 	edgesOf
 } from './bmesh';
-import type { EditSelectMode } from './editor.svelte';
+import { worldToScreen } from '../../core/three-utils';
+
+export type EditSelectMode = 'vertex' | 'edge' | 'face';
 
 const BRASS = 0xe2a35f;
 const DIM = 0x6a6e72;
@@ -194,16 +196,6 @@ export function syncOverlay(
 	fmesh.geometry = new THREE.BufferGeometry();
 	if (fpos.length) fmesh.geometry.setAttribute('position', new THREE.Float32BufferAttribute(fpos, 3));
 	fmesh.visible = fpos.length > 0;
-}
-
-export function worldToScreen(
-	world: THREE.Vector3,
-	camera: THREE.Camera,
-	w: number,
-	h: number
-): { x: number; y: number; z: number } {
-	const p = world.clone().project(camera);
-	return { x: (p.x * 0.5 + 0.5) * w, y: (-p.y * 0.5 + 0.5) * h, z: p.z };
 }
 
 export function pickVertex(

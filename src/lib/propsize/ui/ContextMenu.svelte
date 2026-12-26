@@ -6,7 +6,7 @@
 	import { editorStore } from '$lib/propsize/core/editor.svelte';
 	import { runAction } from '$lib/propsize/core/commands';
 	import { keymap, type ActionId } from '$lib/propsize/core/keymap.svelte';
-	import { isGroup, isImported } from '$lib/propsize/core/types';
+	import { isGroup } from '$lib/propsize/core/types';
 	import type { SceneEngine } from '$lib/propsize/core/scene-engine.svelte';
 
 	let { engine }: { engine: SceneEngine } = $props();
@@ -62,10 +62,7 @@
 				...(roots.length > 1 ? [{ label: 'Group', id: 'edit.group' as ActionId }] : []),
 				...(one && isGroup(one) ? [{ label: 'Ungroup', id: 'edit.ungroup' as ActionId }] : []),
 				...(one && !isGroup(one)
-					? [
-							...(isImported(one) ? [] : [{ label: 'Edit points', id: 'mesh.toggle' as ActionId }]),
-							{ label: 'Copy surface', id: 'style.copy' as ActionId }
-						]
+					? [{ label: 'Copy surface', id: 'style.copy' as ActionId }]
 					: []),
 				...(editorStore.materialClipboard ? [{ label: 'Paste surface', id: 'style.paste' as ActionId }] : [])
 			],

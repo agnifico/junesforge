@@ -14,6 +14,8 @@ The north star, stolen from [Stove](https://unidaystudio.itch.io/stove) without 
 
 > Compose in the scene. Isolate a piece when you need to *author* it (model, paint). Come back to the scene.
 
+> **On hold since 2026-12-26:** editing a shape's points (isolation and Model, below). It is out of the editor and kept in [shelved/point-editing](shelved/point-editing/README.md).
+
 ## What Stove taught us (and what we will not copy)
 
 Stove is a Windows tool for low-poly / stylized / retro *game assets*. Four modes:

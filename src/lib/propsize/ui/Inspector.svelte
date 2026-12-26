@@ -524,22 +524,6 @@
 	{/if}
 {/snippet}
 
-{#snippet pointTools(node: SceneNode)}
-	{#if isAuthoredMesh(node)}
-		<p class="note">
-			{engine.modelSelCount} picked of {engine.modelVertCount || node.stats.vertices} points. Click to pick, Shift-click for more, drag to move.
-		</p>
-		<FieldSlider label="Inset amount" value={editorStore.insetAmount} min={0.02} max={0.45} step={0.01} oninput={(v) => (editorStore.insetAmount = v)} />
-		<FieldSlider label="Bevel amount" value={editorStore.bevelAmount} min={0.02} max={0.45} step={0.01} oninput={(v) => (editorStore.bevelAmount = v)} />
-		<FieldToggle label="Soft falloff" value={editorStore.modelProportional} onchange={(v) => (editorStore.modelProportional = v)} />
-		{#if editorStore.modelProportional}
-			<FieldSlider label="Reach" value={editorStore.modelPropRadius} min={0.1} max={8} step={0.1} oninput={(v) => (editorStore.modelPropRadius = v)} />
-		{/if}
-	{:else}
-		<p class="note">Imported models can be moved and painted over, but their points can't be edited yet.</p>
-	{/if}
-{/snippet}
-
 <aside id="inspect" aria-label="Properties">
 	{#if !roots.length}
 		<div class="nothing">
@@ -583,18 +567,14 @@
 				>
 			</header>
 
-			{#if !editorStore.isolatedId}
-				<div class="tabs" role="tablist" aria-label="Properties">
-					{#each [['shape', 'Shape'], ['surface', 'Surface']] as const as [id, label] (id)}
-						<button type="button" role="tab" id="insp-{id}" aria-selected={editorStore.inspectorTab === id} aria-controls="insp-panel" onclick={() => (editorStore.inspectorTab = id)}>{label}</button>
-					{/each}
-				</div>
-			{/if}
+			<div class="tabs" role="tablist" aria-label="Properties">
+				{#each [['shape', 'Shape'], ['surface', 'Surface']] as const as [id, label] (id)}
+					<button type="button" role="tab" id="insp-{id}" aria-selected={editorStore.inspectorTab === id} aria-controls="insp-panel" onclick={() => (editorStore.inspectorTab = id)}>{label}</button>
+				{/each}
+			</div>
 
-			<div class="body" id="insp-panel" role={editorStore.isolatedId ? undefined : 'tabpanel'} aria-labelledby={editorStore.isolatedId ? undefined : `insp-${editorStore.inspectorTab}`}>
-				{#if editorStore.isolatedId && single}
-					{@render pointTools(single)}
-				{:else if editorStore.inspectorTab === 'shape'}
+			<div class="body" id="insp-panel" role="tabpanel" aria-labelledby="insp-{editorStore.inspectorTab}">
+				{#if editorStore.inspectorTab === 'shape'}
 					{@render place()}
 					{#if single?.dataLink}{@render linkCard(single)}{/if}
 					{#if roots.length > 1}{@render arrange()}{/if}

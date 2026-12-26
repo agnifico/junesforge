@@ -239,9 +239,7 @@ function releaseRig() {
 function copyLive(src: THREE.Object3D): THREE.Object3D {
 	const mesh = src as THREE.Mesh;
 	const out: THREE.Object3D = mesh.isMesh
-		? // While a piece is isolated the rest wears a dimmed stand-in material;
-			// the picture wants the real one.
-			new THREE.Mesh(mesh.geometry, (mesh.userData.dimOrig as THREE.Material | undefined) ?? mesh.material)
+		? new THREE.Mesh(mesh.geometry, mesh.material)
 		: new THREE.Group();
 	out.position.copy(src.position);
 	out.quaternion.copy(src.quaternion);
@@ -908,7 +906,6 @@ class GalleryStore {
 			editorStore.toast('There was nothing to add');
 			return false;
 		}
-		if (editorStore.isolatedId) engine.exitIsolation(false);
 		docStore.mark(null);
 		const added: string[] = [];
 		for (const { name, doc } of incoming) {

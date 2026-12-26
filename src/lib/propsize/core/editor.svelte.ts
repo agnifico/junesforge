@@ -5,7 +5,6 @@ import { readLocal, writeLocal } from './storage';
 
 /** `points` is Attach: hold a corner, edge or face and put it on another object's. */
 export type GizmoMode = 'translate' | 'rotate' | 'scale' | 'points';
-export type EditSelectMode = 'vertex' | 'edge' | 'face';
 export type Axis = 'x' | 'y' | 'z';
 export type TransformStyle = 'together' | 'each';
 /** Which sides change together when a size changes: a pair, all three, or none. */
@@ -108,15 +107,6 @@ class EditorStore {
 	leftPanelOpen = $state(true);
 	rightPanelOpen = $state(true);
 	leftTab = $state<'hierarchy' | 'library'>('hierarchy');
-	/** Isolation is a view on one node, not a second document. Null = scene. */
-	isolatedId = $state<string | null>(null);
-	isolationTool = $state<'model' | 'paint'>('model');
-	editSelectMode = $state<EditSelectMode>('vertex');
-	modelProportional = $state(false);
-	modelPropRadius = $state(1);
-	/** How far Inset and Bevel go, whether pressed as a key or a button. */
-	insetAmount = $state(0.2);
-	bevelAmount = $state(0.15);
 	toastMsg = $state('');
 	materialClipboard = $state<MaterialSpec | null>(null);
 	/** Dimensions copied off one object, ready to paste onto others. Same shape

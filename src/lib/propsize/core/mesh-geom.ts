@@ -1,6 +1,7 @@
 /**
- * Bake / restore authored mesh geometry. The node only stores an asset id;
- * this file is the payload format inside that asset's embedded data URL.
+ * Read an authored mesh. The node only stores an asset id; this is the format
+ * inside that asset's embedded data URL. Nothing in the editor writes one at
+ * the moment: that half is in shelved/point-editing/bake.ts.
  */
 import * as THREE from 'three';
 
@@ -10,23 +11,6 @@ export type MeshGeomPayload = {
 	uv: number[] | null;
 	index: number[] | null;
 };
-
-export function geometryToPayload(geo: THREE.BufferGeometry): MeshGeomPayload {
-	const g = geo.clone();
-	if (!g.getAttribute('normal')) g.computeVertexNormals();
-	const pos = g.getAttribute('position');
-	const nrm = g.getAttribute('normal');
-	const uv = g.getAttribute('uv');
-	const idx = g.getIndex();
-	const payload: MeshGeomPayload = {
-		position: Array.from(pos.array as ArrayLike<number>),
-		normal: nrm ? Array.from(nrm.array as ArrayLike<number>) : null,
-		uv: uv ? Array.from(uv.array as ArrayLike<number>) : null,
-		index: idx ? Array.from(idx.array as ArrayLike<number>) : null
-	};
-	g.dispose();
-	return payload;
-}
 
 export function payloadToGeometry(payload: MeshGeomPayload): THREE.BufferGeometry {
 	const geo = new THREE.BufferGeometry();
@@ -38,11 +22,6 @@ export function payloadToGeometry(payload: MeshGeomPayload): THREE.BufferGeometr
 	geo.computeBoundingBox();
 	geo.computeBoundingSphere();
 	return geo;
-}
-
-export function payloadToDataUrl(payload: MeshGeomPayload): string {
-	const json = JSON.stringify(payload);
-	return `data:application/json,${encodeURIComponent(json)}`;
 }
 
 export function dataUrlToPayload(dataUrl: string): MeshGeomPayload | null {
@@ -57,9 +36,4 @@ export function dataUrlToPayload(dataUrl: string): MeshGeomPayload | null {
 	} catch {
 		return null;
 	}
-}
-
-export function triangleCount(payload: MeshGeomPayload): number {
-	if (payload.index?.length) return Math.floor(payload.index.length / 3);
-	return Math.floor(payload.position.length / 9);
 }

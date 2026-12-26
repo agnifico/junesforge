@@ -24,6 +24,11 @@
 			e.preventDefault();
 			editorStore.resolvePrompt(null);
 		}}
+		onkeydown={(e) => {
+			if (e.key !== 'Escape') return;
+			e.preventDefault();
+			editorStore.resolvePrompt(null);
+		}}
 		onclick={(e) => e.target === e.currentTarget && editorStore.resolvePrompt(null)}
 	>
 		<div class="ps-modal-head"><h2 id="prompt-title">{p.title}</h2></div>

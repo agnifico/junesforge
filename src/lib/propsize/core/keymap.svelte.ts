@@ -94,7 +94,7 @@ const BLENDER: Keys = {
 };
 
 export const PRESETS: { id: PresetId; label: string; keys: Keys; note: string }[] = [
-	{ id: 'propsize', label: 'Propsize', keys: PROPSIZE, note: 'Number keys for tools, WASD to move around.' },
+	{ id: 'propsize', label: 'Joratali', keys: PROPSIZE, note: 'Number keys for tools, WASD to move around.' },
 	{
 		id: 'blender',
 		label: 'Blender',

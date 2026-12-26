@@ -34,7 +34,7 @@
 	// "Open this in the editor", which deep-links the app straight to it.
 	let heroName = $state('The Gilded Boar Inn');
 	let heroSlug = $state('the-gilded-boar-inn');
-	let editorHref = $derived(`/propsize/app?sample=${heroSlug}`);
+	let editorHref = $derived(`/joratali/app?sample=${heroSlug}`);
 
 	let heroEl: StageEl | undefined;
 	let hostEl: HTMLDivElement | undefined;
@@ -276,10 +276,10 @@
 </script>
 
 <svelte:head>
-	<title>Propsize — Build props out of boxes and cylinders</title>
+	<title>Joratali — Build props out of boxes and cylinders</title>
 	<meta
 		name="description"
-		content="Propsize is a small browser 3D editor: a tray of primitives, a transform gizmo, real materials, and code emitters for Three.js, R3F and Threlte."
+		content="Joratali is a small browser 3D editor: a tray of primitives, a transform gizmo, real materials, and code emitters for Three.js, R3F and Threlte."
 	/>
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
@@ -291,12 +291,12 @@
 
 <div class="page">
 	<header class="topbar">
-		<a href="/propsize" class="brand">
+		<a href="/joratali" class="brand">
 			<svg viewBox="0 0 24 24" fill="none" stroke="#c98a4b" stroke-width="1.6" class="brand-mark">
 				<path d="M12 2.6 21 7.3v9.4L12 21.4 3 16.7V7.3z" />
 				<path d="M3 7.3 12 12l9-4.7M12 12v9.4" />
 			</svg>
-			<span class="brand-name">PROPSIZE</span>
+			<span class="brand-name">JORATALI</span>
 		</a>
 		<nav bind:this={navEl} class="topnav">
 			<button type="button" data-nav="0">Overview</button>
@@ -305,7 +305,7 @@
 			<button type="button" data-nav="3">About</button>
 		</nav>
 		<div class="topbar-cta">
-			<a href="/propsize/app" class="btn-primary">Open the editor</a>
+			<a href="/joratali/app" class="btn-primary">Open the editor</a>
 		</div>
 	</header>
 
@@ -325,12 +325,12 @@
 								<span class="h1-line h1-accent">boxes and cylinders.</span>
 							</h1>
 							<p class="lede">
-								Propsize is a small browser 3D editor: a tray of primitives, a transform gizmo, real
+								Joratali is a small browser 3D editor: a tray of primitives, a transform gizmo, real
 								materials, and code emitters for Three.js, R3F and Threlte. Everything on this page
 								was made with those parts alone.
 							</p>
 							<div class="hero-actions">
-								<a href="/propsize/app" class="btn-primary btn-lg">Start building</a>
+								<a href="/joratali/app" class="btn-primary btn-lg">Start building</a>
 								<button type="button" class="btn-secondary" onclick={goModels}
 									>See what came out of it</button
 								>
@@ -493,7 +493,7 @@
 						<div class="about-card">
 							<div class="section-eyebrow">What this actually is</div>
 							<p class="about-lede">
-								A demonstration piece. Propsize is a complete, working 3D editor — hierarchy,
+								A demonstration piece. Joratali is a complete, working 3D editor — hierarchy,
 								gizmos, materials, autosave, export — built to show the kind of tool I can design
 								and ship end to end.
 							</p>
@@ -501,10 +501,10 @@
 								It is free, it needs no account, and it stays in your browser. Open it, make
 								something, take the code with you.
 							</p>
-							<a href="/propsize/app" class="btn-primary">Open the editor</a>
+							<a href="/joratali/app" class="btn-primary">Open the editor</a>
 						</div>
 						<div class="about-foot">
-							<span>PROPSIZE · 3D Fundamentals</span>
+							<span>JORATALI · 3D Fundamentals</span>
 							<span class="about-foot-by">by <a href="https://junesforge.com">Junesforge</a></span>
 						</div>
 					</div>
@@ -539,7 +539,7 @@
 		scroll-snap-type: y mandatory;
 	}
 	/* Scoped to .page rather than left global for the same reason — these used
-	   to repaint every link on the site after a single visit to /propsize. */
+	   to repaint every link on the site after a single visit to /joratali. */
 	.page :global(a) {
 		color: #c98a4b;
 		text-decoration: none;

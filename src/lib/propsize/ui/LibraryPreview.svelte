@@ -105,7 +105,7 @@
 				};
 				tick();
 			} catch (e) {
-				console.warn('Propsize: preview failed', current.path, e);
+				console.warn('Joratali: preview failed', current.path, e);
 				if (!cancelled && mine === token) status = 'error';
 			}
 		})();

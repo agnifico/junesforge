@@ -24,8 +24,6 @@
 
 	let current = $derived(galleryStore.current);
 	let dirty = $derived(galleryStore.hasUnsavedChanges);
-	/** What's typed for a scene that has no name of its own yet. */
-	let draft = $state('');
 	let saving = $state(false);
 
 	function ago(ts: number) {
@@ -40,10 +38,9 @@
 	async function store(asNew: boolean) {
 		saving = true;
 		const saved =
-			asNew || !current ? await galleryStore.saveAsNew(engine, draft) : await galleryStore.save(engine);
+			asNew || !current ? await galleryStore.saveAsNew(engine) : await galleryStore.save(engine);
 		saving = false;
 		if (!saved) return;
-		draft = '';
 		editorStore.toast(`Saved ${saved.name}`);
 		editorStore.sessionOpen = false;
 	}
@@ -63,28 +60,19 @@
 
 <div class="ps-pop">
 	<div class="pop-sec">
-		{#if current}
-			<input
-				class="name"
-				aria-label="Name of this prop"
-				value={current.name}
-				maxlength="80"
-				spellcheck="false"
-				onchange={(e) => void galleryStore.rename(current.id, e.currentTarget.value)}
-			/>
-		{:else}
-			<input
-				class="name"
-				aria-label="Name for this scene"
-				bind:value={draft}
-				placeholder={galleryStore.suggestName()}
-				maxlength="80"
-				spellcheck="false"
-				onkeydown={(e) => {
-					if (e.key === 'Enter') void store(true);
-				}}
-			/>
-		{/if}
+		<input
+			class="name"
+			aria-label="File name"
+			value={galleryStore.title}
+			maxlength="80"
+			spellcheck="false"
+			onchange={(e) => galleryStore.setTitle(e.currentTarget.value)}
+			onkeydown={(e) => {
+				if (e.key !== 'Enter' || current) return;
+				galleryStore.setTitle(e.currentTarget.value);
+				void store(true);
+			}}
+		/>
 		<p class="state" class:dirty role="status">
 			{#if galleryStore.unavailable}
 				This browser won't store props. Use Export to keep your work.
@@ -164,9 +152,6 @@
 	.name:focus {
 		background: var(--bg-2);
 		border-color: var(--brass);
-	}
-	.name::placeholder {
-		color: var(--ink-1);
 	}
 	.state {
 		margin: 3px 0 11px 7px;

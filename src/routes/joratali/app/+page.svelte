@@ -53,7 +53,7 @@
 			}
 			return ok;
 		} catch (e) {
-			console.error('Propsize: could not load sample', slug, e);
+			console.error('Joratali: could not load sample', slug, e);
 			return false;
 		}
 	}
@@ -126,11 +126,11 @@
 </script>
 
 <svelte:head>
-	<title>Propsize Editor</title>
+	<title>Joratali Editor</title>
 	<!-- theme.css styles the whole editor in Space Grotesk / Inter / JetBrains Mono.
 	     None of those are in app.html's global font link, so without this the editor
 	     only rendered correctly when you arrived here via a client-side nav from
-	     /propsize (which leaves its own font <link> in the head) — a direct load or
+	     /joratali (which leaves its own font <link> in the head) — a direct load or
 	     a refresh fell back to system fonts and looked broken. -->
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />

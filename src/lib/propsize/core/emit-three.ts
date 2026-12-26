@@ -389,8 +389,8 @@ export function emitThree(plan: EmitPlan): string {
 	const out: string[] = [];
 	out.push(
 		loads
-			? `// Made with Propsize. Use it with: scene.add(await create${name}())`
-			: `// Made with Propsize. Use it with: scene.add(create${name}())`
+			? `// Made with Joratali. Use it with: scene.add(await create${name}())`
+			: `// Made with Joratali. Use it with: scene.add(create${name}())`
 	);
 	const note = fileNote(plan);
 	if (note) out.push(note);
@@ -435,7 +435,7 @@ export function emitThree(plan: EmitPlan): string {
 		for (const c of e.children) emit(c, e.id);
 	};
 	if (plan.tree.length) for (const e of plan.tree) emit(e, 'g');
-	else body.push('// Nothing here yet. Add some shapes in Propsize first.', '');
+	else body.push('// Nothing here yet. Add some shapes in Joratali first.', '');
 	body.push('return g;');
 
 	out.push(indent(body.join('\n'), '  '), '}', '');

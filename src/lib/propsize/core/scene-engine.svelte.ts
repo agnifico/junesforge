@@ -717,7 +717,7 @@ export class SceneEngine {
 				this.requestSync();
 			})
 			.catch((e) => {
-				console.error('Propsize: could not reload embedded asset', asset.name, e);
+				console.error('Joratali: could not reload embedded asset', asset.name, e);
 				if (gen === this.#docGen) editorStore.toast(`Could not read the model "${asset.name}", so it shows as a pink box`);
 			})
 			.finally(() => {

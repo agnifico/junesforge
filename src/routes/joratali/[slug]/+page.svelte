@@ -3,7 +3,7 @@
 </script>
 
 <svelte:head>
-	<title>{data.title} — Propsize</title>
+	<title>{data.title} — Joratali</title>
 	<meta name="description" content={data.description} />
 </svelte:head>
 

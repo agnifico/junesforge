@@ -315,7 +315,7 @@ class ExportBuilder {
 				if (asset.format === 'jpg') tex.userData.mimeType = 'image/jpeg';
 				mat.map = tex;
 			} catch (e) {
-				console.error('Propsize: could not read image for export', asset?.name, e);
+				console.error('Joratali: could not read image for export', asset?.name, e);
 				this.warnings.push(`The image ${asset?.name ?? `on ${usedBy}`} could not be read and was left out.`);
 			}
 		}
@@ -603,7 +603,7 @@ async function objZip(root: THREE.Group, name: string): Promise<Blob> {
 	const flat = flattenMeshes(root);
 	const files: Record<string, Uint8Array> = {};
 	const images = new Map<string, string>();
-	const mtl: string[] = ['# Made with Propsize'];
+	const mtl: string[] = ['# Made with Joratali'];
 	const seen = new Set<THREE.Material>();
 	const n = (v: number) => String(Math.round(v * 1e4) / 1e4);
 	const rgb = (c: THREE.Color, k = 1) => {
@@ -633,7 +633,7 @@ async function objZip(root: THREE.Group, name: string): Promise<Blob> {
 		}
 	}
 	const base = name.replace(/\s+/g, '_');
-	const obj = `# Made with Propsize\nmtllib ${base}.mtl\n${new OBJExporter().parse(flat)}`;
+	const obj = `# Made with Joratali\nmtllib ${base}.mtl\n${new OBJExporter().parse(flat)}`;
 	return new Blob(
 		[
 			zipSync({

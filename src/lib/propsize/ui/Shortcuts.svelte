@@ -51,7 +51,13 @@
 	});
 
 	function onkeydown(e: KeyboardEvent) {
-		if (!listening) return;
+		if (!listening) {
+			if (e.key !== 'Escape') return;
+			// Safari's search box keeps Escape to itself.
+			e.preventDefault();
+			e.stopPropagation();
+			return dialog?.close();
+		}
 		e.preventDefault();
 		e.stopPropagation();
 		if (e.key === 'Escape' && listening !== 'select.none') {

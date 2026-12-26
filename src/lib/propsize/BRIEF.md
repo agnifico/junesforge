@@ -1,4 +1,6 @@
-# Propsize — guiding brief
+# Joratali — guiding brief
+
+> Called Propsize until 2026-12-26. The code, folder and saved-data keys keep the old name, so nobody's saved work is lost.
 
 This is the product document for Propsize. Implementation follows it; a UI pass after each phase can change chrome without changing the decisions here.
 

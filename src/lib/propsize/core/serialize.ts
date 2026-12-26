@@ -52,7 +52,7 @@ export function loadProjectFromJSON(json: string): boolean {
 		if (!result) throw new Error('bad format');
 		lastRepairs = result.repairs;
 		if (result.repairs.length) {
-			console.warn('Propsize: repaired document on load —', result.repairs.join('; '));
+			console.warn('Joratali: repaired document on load —', result.repairs.join('; '));
 		}
 		docStore.doc = result.doc;
 		docStore.selectedIds = [];
@@ -60,7 +60,7 @@ export function loadProjectFromJSON(json: string): boolean {
 		return true;
 	} catch (e) {
 		lastRepairs = [];
-		console.error('Propsize: could not load project', e);
+		console.error('Joratali: could not load project', e);
 		return false;
 	}
 }

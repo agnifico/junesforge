@@ -7,6 +7,8 @@
 	import { galleryStore } from '$lib/propsize/core/gallery-store.svelte';
 	import { TOOL_ICONS } from '$lib/propsize/core/icons';
 	import { keymap } from '$lib/propsize/core/keymap.svelte';
+	import FileName from './FileName.svelte';
+	import HomeLink from './HomeLink.svelte';
 	import SessionMenu from './SessionMenu.svelte';
 	import SettingsPanel from './SettingsPanel.svelte';
 	import type { PrimitiveType } from '$lib/propsize/core/types';
@@ -123,16 +125,14 @@
 
 <div id="topbar">
 	<div class="brand">
-		<a href="/propsize" aria-label="Propsize home">
-			<svg class="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-				<path d="M12 2 L21 7 L21 17 L12 22 L3 17 L3 7 Z" />
-				<path d="M3 7 L12 12 L21 7 M12 12 L12 22" />
-			</svg>
-		</a>
-		<button type="button" class="file" aria-expanded={editorStore.sessionOpen} title="Name, save and open" onclick={(e) => toggle('session', e)}>
-			<b>{galleryStore.current?.name ?? galleryStore.suggestName()}</b>
-			<small class:kept={kept === 'Saved'}>{kept}</small>
-		</button>
+		<HomeLink />
+		<div class="file">
+			<FileName />
+			<button type="button" class="status" aria-expanded={editorStore.sessionOpen} title="Save and open" onclick={(e) => toggle('session', e)}>
+				<span class:kept={kept === 'Saved'}>{kept}</span>
+				<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 4.5 3 3 3-3" /></svg>
+			</button>
+		</div>
 	</div>
 
 	<div class="tray">
@@ -294,42 +294,43 @@
 {/if}
 
 <style>
-	.brand a {
-		display: flex;
-		border-radius: 4px;
-	}
 	.file {
-		min-width: 0;
+		flex: 1;
+		min-width: 130px;
 		display: grid;
-		gap: 2px;
-		padding: 5px 9px;
+		justify-items: start;
+		margin-right: 12px;
+	}
+	.file > :global(.rename) {
+		width: 100%;
+	}
+	.status {
+		display: flex;
+		align-items: center;
+		gap: 3px;
+		height: 18px;
+		padding: 0 4px 0 8px;
 		background: none;
 		border: 0;
-		border-radius: 6px;
-		color: var(--ink-0);
-		text-align: left;
-		cursor: pointer;
-	}
-	.file:hover,
-	.file[aria-expanded='true'] {
-		background: var(--bg-2);
-	}
-	.file b {
-		max-width: 170px;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		font: 600 14px/1.2 var(--font-disp);
-	}
-	.file small {
+		border-radius: 5px;
+		color: var(--brass-hi);
 		font: 400 11.5px/1.2 var(--font-body);
 		letter-spacing: 0;
-		color: var(--brass-hi);
+		cursor: pointer;
 	}
-	.file small.kept {
+	.status:hover,
+	.status[aria-expanded='true'] {
+		background: var(--bg-2);
+	}
+	.status .kept {
 		color: var(--ink-1);
 	}
-	button:focus-visible,
-	a:focus-visible {
+	.status svg {
+		width: 11px;
+		height: 11px;
+		color: var(--ink-1);
+	}
+	button:focus-visible {
 		outline: 2px solid var(--brass-hi);
 		outline-offset: 1px;
 	}

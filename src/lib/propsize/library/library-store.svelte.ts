@@ -137,7 +137,7 @@ class LibraryStore {
 					engine.registerRestoredAsset(want.assetId, result.object);
 					restored++;
 				} catch (e) {
-					console.error('Propsize: failed to restore', want.path, e);
+					console.error('Joratali: failed to restore', want.path, e);
 					missing.push(want.path);
 				}
 			}

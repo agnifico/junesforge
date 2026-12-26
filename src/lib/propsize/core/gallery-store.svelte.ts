@@ -537,6 +537,7 @@ function readLegacySaves(): LegacySave[] {
 
 // ---- store ----------------------------------------------------------------------
 const CURRENT_KEY = 'propsize:gallery-current';
+const DRAFT_KEY = 'propsize:draft-name';
 
 class GalleryStore {
 	/** Raw, replaced wholesale: these carry pictures, and nothing needs to watch
@@ -551,6 +552,8 @@ class GalleryStore {
 	busy = $state<string | null>(null);
 
 	currentPropId = $state<string | null>(null);
+	/** The name given to a scene that hasn't been saved to the gallery yet. */
+	#draftName = $state('');
 	/** Fingerprint of the scene when it was last saved or opened. */
 	#baseline = $state<string | null>(null);
 	#fingerprint = $derived.by(() => fingerprint(docStore.doc));
@@ -567,6 +570,21 @@ class GalleryStore {
 
 	get current(): PropMeta | null {
 		return this.props.find((p) => p.id === this.currentPropId) ?? null;
+	}
+
+	/** What the open file is called, saved or not. */
+	get title(): string {
+		return this.current?.name ?? (this.#draftName || this.suggestName());
+	}
+	setTitle(name: string) {
+		const clean = name.trim();
+		if (!clean || clean === this.title) return;
+		if (this.current) void this.rename(this.current.id, clean);
+		else this.#nameDraft(clean);
+	}
+	#nameDraft(name: string) {
+		this.#draftName = name;
+		writeLocal(DRAFT_KEY, name);
 	}
 
 	/** True when leaving this scene would lose something. */
@@ -598,6 +616,7 @@ class GalleryStore {
 		} catch {
 			/* start detached */
 		}
+		this.#draftName = readLocal(DRAFT_KEY) ?? '';
 		this.legacyDismissed = readLocal(LEGACY_FLAG) === 'dismissed';
 		this.legacyCount = readLocal(LEGACY_FLAG) === 'imported' ? 0 : readLegacySaves().length;
 		this.#watchForOtherDocuments();
@@ -652,12 +671,14 @@ class GalleryStore {
 	detach() {
 		this.currentPropId = null;
 		this.#baseline = null;
+		this.#nameDraft('');
 		this.#rememberCurrent();
 	}
 
 	#attach(id: string | null, baseline: string) {
 		this.currentPropId = id;
 		this.#baseline = baseline;
+		this.#nameDraft('');
 		this.#rememberCurrent();
 	}
 
@@ -680,14 +701,14 @@ class GalleryStore {
 	}
 
 	// ---- saving ----------------------------------------------------------------
-	/** Follows on from the prop that's open, or takes the name of the scene's one
-	 *  object, or falls back to "Untitled". Numbered when the name is in use. */
+	/** Follows on from the prop that's open, or uses the name typed at the top, or
+	 *  takes the name of the scene's one object, or falls back to "Untitled". Numbered when the name is in use. */
 	suggestName(): string {
 		const roots = docStore.children(null);
 		const only = roots.length === 1 ? roots[0].name.trim() : '';
 		const plain = only.replace(/ \d+$/, '');
 		const generic = !only || plain === 'Group' || Object.values(GEO_DEFS).some((d) => d.label === plain);
-		const base = this.current?.name.replace(/ \d+$/, '') ?? (generic ? 'Untitled' : only);
+		const base = this.current?.name.replace(/ \d+$/, '') ?? (this.#draftName || (generic ? 'Untitled' : only));
 		const taken = new Set(this.props.map((p) => p.name));
 		let name = base;
 		for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;

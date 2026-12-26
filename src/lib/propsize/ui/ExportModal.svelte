@@ -106,7 +106,7 @@
 		const before = document.activeElement as HTMLElement | null;
 		error = '';
 		untrack(() => {
-			editorStore.exportName = galleryStore.current?.name ?? galleryStore.suggestName();
+			editorStore.exportName = galleryStore.title;
 		});
 		void tick().then(() => dialogEl?.focus());
 		return () => {
@@ -161,7 +161,7 @@
 		try {
 			editorStore.toast(await job());
 		} catch (e) {
-			console.error('Propsize: export failed', e);
+			console.error('Joratali: export failed', e);
 			error = e instanceof Error ? e.message : 'The export failed.';
 		} finally {
 			busy = false;
@@ -216,7 +216,7 @@
 		}
 	}
 	function downloadProject() {
-		const name = `${fileBase(editorStore.exportName)}.propsize.json`;
+		const name = `${fileBase(editorStore.exportName)}.joratali.json`;
 		saveBlob(new Blob([serializeProject()], { type: 'application/json' }), name);
 		editorStore.toast(`Saved ${name}`);
 	}
@@ -411,7 +411,7 @@
 					{/if}
 				{:else if tab === 'project'}
 					<p class="lead">
-						Saves the whole scene as a file you can open in Propsize again, on any computer, with every shape still
+						Saves the whole scene as a file you can open in Joratali again, on any computer, with every shape still
 						editable. Other 3D apps can't read it.
 					</p>
 					<div class="options">{@render nameField()}</div>

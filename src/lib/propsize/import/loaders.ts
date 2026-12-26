@@ -110,7 +110,7 @@ export async function importModel(file: File, resolveSibling?: SiblingResolver):
 		default:
 			throw new Error(
 				ext
-					? `Propsize can't open .${ext} files yet. Supported: ${SUPPORTED_MODEL_LABEL}.`
+					? `Joratali can't open .${ext} files yet. Supported: ${SUPPORTED_MODEL_LABEL}.`
 					: `That file has no extension, so there's no way to tell what it is. Supported: ${SUPPORTED_MODEL_LABEL}.`
 			);
 	}
@@ -165,7 +165,7 @@ async function importGltf(file: File, resolveSibling?: SiblingResolver): Promise
 		const unmet = unmetGltfExtensions(json);
 		if (unmet.length) {
 			throw new Error(
-				`This model requires the glTF extension${unmet.length > 1 ? 's' : ''} ${unmet.join(', ')}, which Propsize can't decode. Re-export it without that compression (or as a plain .glb) and it'll open.`
+				`This model requires the glTF extension${unmet.length > 1 ? 's' : ''} ${unmet.join(', ')}, which Joratali can't decode. Re-export it without that compression (or as a plain .glb) and it'll open.`
 			);
 		}
 	}
@@ -276,7 +276,7 @@ function describeLoadFailure(file: File, err: unknown): string {
 		return `"${name}" looks truncated or isn't really a ${name.split('.').pop()?.toUpperCase()} file. Try re-downloading it.`;
 	}
 	if (/version/i.test(msg)) {
-		return `"${name}" is in an older format version Propsize can't read (${msg}).`;
+		return `"${name}" is in an older format version Joratali can't read (${msg}).`;
 	}
 	return `Couldn't read "${name}" — ${msg}`;
 }

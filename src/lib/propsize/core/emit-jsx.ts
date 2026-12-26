@@ -38,7 +38,7 @@ const constants = (plan: EmitPlan) => [
 export function emitR3F(plan: EmitPlan): string {
 	const loads = plan.parts.length > 0;
 	const own = plan.constants.length > 0;
-	const out: string[] = [`// Made with Propsize. Put <${plan.name} /> inside your <Canvas>.`];
+	const out: string[] = [`// Made with Joratali. Put <${plan.name} /> inside your <Canvas>.`];
 	const note = fileNote(plan);
 	if (note) out.push(note);
 	if (own) out.push(`import * as THREE from 'three';`, ...extraImports(plan), `import { useMemo } from 'react';`);
@@ -81,7 +81,7 @@ export function emitR3F(plan: EmitPlan): string {
 export function emitThrelte(plan: EmitPlan): string {
 	const loads = plan.parts.length > 0;
 	const own = plan.constants.length > 0;
-	const script: string[] = [`// Made with Propsize. Put <${plan.name} /> inside your <Canvas>.`];
+	const script: string[] = [`// Made with Joratali. Put <${plan.name} /> inside your <Canvas>.`];
 	const note = fileNote(plan);
 	if (note) script.push(note);
 	if (own) script.push(`import * as THREE from 'three';`, ...extraImports(plan));

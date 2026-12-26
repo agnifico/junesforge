@@ -73,12 +73,39 @@
    the Library tab can claim extra room for its wider content. */
 .propsize-app {
 	display: grid;
-	grid-template-columns: var(--left-w, 250px) 1fr var(--right-w, 320px);
+	grid-template-columns: var(--left-w, 250px) minmax(0, 1fr) var(--right-w, 320px);
 	grid-template-rows: 52px 1fr;
 	grid-template-areas: 'topbar topbar topbar' 'hier view inspect';
 	height: 100%;
 	width: 100%;
 	transition: grid-template-columns 0.16s ease;
+}
+.propsize-app.sizing {
+	transition: none;
+	cursor: col-resize;
+	user-select: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.propsize-app {
+		transition: none;
+	}
+}
+@media (min-width: 861px) {
+	.propsize-app.swapped {
+		grid-template-columns: var(--right-w, 320px) minmax(0, 1fr) var(--left-w, 250px);
+		grid-template-areas: 'topbar topbar topbar' 'inspect view hier';
+	}
+	.propsize-shell .swapped #hier {
+		border-right: 0;
+		border-left: 1px solid var(--line);
+	}
+	.propsize-shell .swapped #inspect {
+		border-left: 0;
+		border-right: 1px solid var(--line);
+	}
+	.propsize-shell .swapped .panel-collapse svg {
+		transform: scaleX(-1);
+	}
 }
 
 /* ---------- panel tabs + collapse ---------- */
@@ -1212,6 +1239,16 @@
 	align-items: center;
 	justify-content: space-between;
 	margin-bottom: 9px;
+}
+.propsize-shell .toggle-row.noted {
+	margin-bottom: 2px;
+}
+/* What a setting does, in a line, right under it. */
+.propsize-shell .field-note {
+	margin: 0 0 11px;
+	font-size: 11.5px;
+	line-height: 1.45;
+	color: var(--ink-1);
 }
 .propsize-shell .toggle-row .fname {
 	font-size: 11.5px;

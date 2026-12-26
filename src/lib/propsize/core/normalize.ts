@@ -16,6 +16,7 @@
 
 import { GEO_DEFS } from './geometry';
 import { defaultMaterial, defaultTexture } from './materials';
+import { normalizeLook } from './look';
 import { defaultTransform } from './utils';
 import { DEFAULT_LINK_PARTS } from './types';
 import type {
@@ -394,7 +395,8 @@ export function normalizeDoc(input: unknown): NormalizeResult | null {
 			nodes,
 			materials,
 			assets,
-			nextId: Math.max(num(input.nextId, 0), highestId + 1, 1)
+			nextId: Math.max(num(input.nextId, 0), highestId + 1, 1),
+			...(isObj(input.scene) ? { scene: normalizeLook(input.scene) } : {})
 		},
 		repairs
 	};

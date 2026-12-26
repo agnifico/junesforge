@@ -156,6 +156,7 @@
 		window.addEventListener('keyup', onKeyup);
 		window.addEventListener('blur', letGo);
 	});
+	$effect(() => engine.applyLook(docStore.look));
 	onDestroy(() => {
 		window.removeEventListener('keydown', onKeydown);
 		window.removeEventListener('keyup', onKeyup);

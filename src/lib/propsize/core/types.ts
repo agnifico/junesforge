@@ -9,6 +9,8 @@
  * the user's own model folder instead of a 40 MB blob.
  */
 
+import type { SceneLook } from './look';
+
 export type Vec3 = { x: number; y: number; z: number };
 
 export type PrimitiveType =
@@ -207,6 +209,9 @@ export type PropsizeDoc = {
 	/** Assets referenced by this document. Bytes are NOT stored here. */
 	assets: Record<string, Asset>;
 	nextId: number;
+	/** Background, light and shadows. Missing until someone changes them here:
+	 *  until then the scene follows the person's own default. */
+	scene?: SceneLook;
 };
 
 export const isPrimitive = (n: SceneNode): n is PrimitiveNode => n.kind === 'primitive';

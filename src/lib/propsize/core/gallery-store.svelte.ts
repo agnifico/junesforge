@@ -152,7 +152,7 @@ function fingerprint(doc: PropsizeDoc): string {
 			const s = n.assets[id].source;
 			return [id, s.type === 'embedded' ? s.dataUrl.length : s.type === 'library' ? s.path : s.url];
 		});
-	const text = JSON.stringify([n.nodes, mats, assets]);
+	const text = JSON.stringify([n.nodes, mats, assets, ...(n.scene ? [n.scene] : [])]);
 	let a = 0xdeadbeef;
 	let b = 0x41c6ce57;
 	for (let i = 0; i < text.length; i++) {
@@ -166,6 +166,7 @@ function fingerprint(doc: PropsizeDoc): string {
 /** The boulders every new visitor starts with. Nobody made those, so opening
  *  something else shouldn't stop to ask about keeping them. */
 function isUntouchedStarter(doc: PropsizeDoc): boolean {
+	if (doc.scene) return false; // someone set up the light
 	if (doc.nodes.length !== 4 || doc.nodes[0].name !== 'Boulder Cluster') return false;
 	const rocks: [number, number, number, string][] = [
 		[-0.7, 0.1, 0.7, '#9a938c'],
@@ -771,6 +772,7 @@ class GalleryStore {
 		this.#committing = true;
 		// Everything that describes the scene is read before the first await, so an
 		// edit made while the save is in flight still counts as unsaved.
+		docStore.keepLook();
 		const json = JSON.stringify(docStore.doc);
 		const print = this.#fingerprint;
 		const live = liveModels(engine);

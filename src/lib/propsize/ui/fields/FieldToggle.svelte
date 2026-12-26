@@ -3,8 +3,17 @@
 		label,
 		value,
 		mixed = false,
+		note = '',
 		onchange
-	}: { label: string; value: boolean; mixed?: boolean; onchange: (v: boolean) => void } = $props();
+	}: {
+		label: string;
+		value: boolean;
+		mixed?: boolean;
+		/** A line underneath saying what it does. */
+		note?: string;
+		onchange: (v: boolean) => void;
+	} = $props();
+	const id = $props.id();
 
 	function toggle() {
 		onchange(!value);
@@ -17,7 +26,7 @@
 	}
 </script>
 
-<div class="toggle-row">
+<div class="toggle-row" class:noted={note}>
 	<span class="fname">{label}</span>
 	<div
 		class="switch"
@@ -26,6 +35,7 @@
 		role="switch"
 		aria-label={label}
 		aria-checked={value}
+		aria-describedby={note ? id : undefined}
 		tabindex="0"
 		onclick={toggle}
 		onkeydown={onKeydown}
@@ -33,3 +43,4 @@
 		<div class="knob"></div>
 	</div>
 </div>
+{#if note}<p class="field-note" {id}>{note}</p>{/if}

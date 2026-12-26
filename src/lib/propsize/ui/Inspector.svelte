@@ -18,6 +18,7 @@
 	import { MIXED, avgValue, commonValue, round3 } from '$lib/propsize/core/utils';
 	import type { SceneEngine } from '$lib/propsize/core/scene-engine.svelte';
 	import ProfileEditor from './ProfileEditor.svelte';
+	import ScenePanel from './ScenePanel.svelte';
 	import Fold from './fields/Fold.svelte';
 	import NumberField from './fields/NumberField.svelte';
 	import FieldColor from './fields/FieldColor.svelte';
@@ -423,9 +424,9 @@
 	<FieldSlider {label} value={s.v} mixed={s.mixed} {min} {max} {step} {int} oninput={(v) => paint(label, (m) => set(m, v))} />
 {/snippet}
 
-{#snippet matToggle(label: string, get: (m: MaterialSpec) => boolean, set: (m: MaterialSpec, v: boolean) => void)}
+{#snippet matToggle(label: string, get: (m: MaterialSpec) => boolean, set: (m: MaterialSpec, v: boolean) => void, note = '')}
 	{@const cv = commonValue(mats, get)}
-	<FieldToggle {label} value={cv === true} mixed={cv === MIXED} onchange={(v) => paint(label, (m) => set(m, v))} />
+	<FieldToggle {label} {note} value={cv === true} mixed={cv === MIXED} onchange={(v) => paint(label, (m) => set(m, v))} />
 {/snippet}
 
 {#snippet surface()}
@@ -512,9 +513,9 @@
 		<Fold title="Look and shadows">
 			{#if mats.length}
 				{@const side = commonValue(mats, (m) => m.side)}
-				{@render matToggle('Crisp facets', (m) => m.flatShading, (m, v) => (m.flatShading = v))}
+				{@render matToggle('Flat shading', (m) => m.flatShading, (m, v) => (m.flatShading = v), 'Every face gets its own flat shade, so a ball looks cut like a gem. The shape stays the same.')}
 				{@render matToggle('Wireframe', (m) => m.wireframe, (m, v) => (m.wireframe = v))}
-				<FieldToggle label="Double-sided" value={side === 'double'} mixed={side === MIXED} onchange={(v) => paint('side', (m) => (m.side = v ? 'double' : 'front'))} />
+				<FieldToggle label="Double-sided" note="Draws the inside as well. Needed for flat sheets and anything you can see into." value={side === 'double'} mixed={side === MIXED} onchange={(v) => paint('side', (m) => (m.side = v ? 'double' : 'front'))} />
 			{/if}
 			{@const cast = commonValue(meshes, (n) => n.castShadow)}
 			{@const recv = commonValue(meshes, (n) => n.receiveShadow)}
@@ -526,13 +527,7 @@
 
 <aside id="inspect" aria-label="Properties">
 	{#if !roots.length}
-		<div class="nothing">
-			<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-				<path d="M10 42 L32 52 L54 42 L32 32 Z" /><path d="M32 6v20M26 20l6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
-			</svg>
-			<p>Pick a shape from the top bar to put it down, then click it to change its size and colour.</p>
-			<p>{keymap.hint('app.shortcuts')} shows every shortcut.</p>
-		</div>
+		<ScenePanel />
 	{:else}
 		<!-- Keyed on what's selected, not click order: a colour picker left open
 		     must close when the selection changes, and only then. -->
@@ -925,21 +920,6 @@
 		height: 14px;
 		margin: 0;
 		accent-color: var(--teal-hi);
-	}
-	.nothing {
-		margin: auto 0;
-		padding: 0 34px 60px;
-		text-align: center;
-		color: var(--ink-1);
-		font-size: 12.5px;
-		line-height: 1.6;
-	}
-	.nothing svg {
-		width: 58px;
-		color: var(--accent-dim);
-	}
-	.nothing p {
-		margin: 12px 0 0;
 	}
 	button:focus-visible,
 	label input:focus-visible {

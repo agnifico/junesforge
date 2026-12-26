@@ -14,6 +14,7 @@ import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { docStore } from './document.svelte';
+import { SHADOW_PIXELS, type SceneLook } from './look';
 import { editorStore } from './editor.svelte';
 import type { GizmoMode } from './editor.svelte';
 import { GEO_DEFS, defaultGroundY, absorbScale, ABSORB_REASON, buildShape, shapeKey } from './geometry';
@@ -308,8 +309,8 @@ export class SceneEngine {
 	mount(holder: HTMLElement) {
 		this.#holder = holder;
 		this.scene = new THREE.Scene();
-		this.scene.background = new THREE.Color(editorStore.bgColor);
-		this.scene.fog = new THREE.Fog(editorStore.bgColor, 18, 55);
+		this.scene.background = new THREE.Color();
+		this.scene.fog = new THREE.Fog(0, 18, 55);
 
 		this.camera = new THREE.PerspectiveCamera(45, 1, 0.05, 500);
 		this.camera.position.set(6, 5, 8);
@@ -331,7 +332,6 @@ export class SceneEngine {
 		// their colours". A neutral room IBL costs one render at mount and makes
 		// PBR imports look the way they do in every other viewer.
 		this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-		this.renderer.toneMappingExposure = 1.0;
 		holder.appendChild(this.renderer.domElement);
 		setImportRenderer(this.renderer);
 
@@ -349,11 +349,9 @@ export class SceneEngine {
 		this.scene.environment = this.#envTexture;
 		// How much of it each mesh gets is set as it's drawn: see reflectByMetal.
 
-		this.hemiLight = new THREE.HemisphereLight(0xdfe6ea, 0x2a2620, editorStore.ambientIntensity);
+		this.hemiLight = new THREE.HemisphereLight(0xdfe6ea, 0x2a2620);
 		this.scene.add(this.hemiLight);
-		this.dirLight = new THREE.DirectionalLight(editorStore.lightColor, editorStore.lightIntensity);
-		this.dirLight.castShadow = true;
-		this.dirLight.shadow.mapSize.set(2048, 2048);
+		this.dirLight = new THREE.DirectionalLight();
 		this.dirLight.shadow.camera.left = -12;
 		this.dirLight.shadow.camera.right = 12;
 		this.dirLight.shadow.camera.top = 12;
@@ -362,7 +360,7 @@ export class SceneEngine {
 		this.dirLight.shadow.bias = -0.0025;
 		this.scene.add(this.dirLight);
 		this.scene.add(this.dirLight.target);
-		this.setLightAngle(editorStore.lightAzimuth, editorStore.lightElevation);
+		this.applyLook(docStore.look);
 
 		this.gridHelper = new THREE.GridHelper(40, 40, 0x4a4d4f, 0x2a2d2f);
 		this.gridHelper.visible = editorStore.showGrid;
@@ -471,41 +469,41 @@ export class SceneEngine {
 		});
 		this.requestSync();
 	}
-	setBgColor(hex: string) {
-		editorStore.bgColor = hex;
-		(this.scene.background as THREE.Color).set(hex);
-		(this.scene.fog as THREE.Fog).color.set(hex);
-	}
 	setGizmoMode(mode: GizmoMode) {
 		editorStore.gizmoMode = mode;
 	}
 
 	// ---- lighting -------------------------------------------------------------
-	setLightIntensity(v: number) {
-		editorStore.lightIntensity = v;
-		this.dirLight.intensity = v;
-	}
-	setLightColor(hex: string) {
-		editorStore.lightColor = hex;
-		this.dirLight.color.set(hex);
-	}
-	setAmbientIntensity(v: number) {
-		editorStore.ambientIntensity = v;
-		this.hemiLight.intensity = v;
-	}
-	/** Repositions the key light on a sphere around the origin — azimuth swings
-	 *  it around Y (0° = +X), elevation lifts it off the horizon. Distance is
-	 *  fixed; it only ever existed to give the light somewhere to be, and the
-	 *  shadow camera's frustum doesn't depend on it. */
-	setLightAngle(azimuthDeg: number, elevationDeg: number) {
-		editorStore.lightAzimuth = azimuthDeg;
-		editorStore.lightElevation = elevationDeg;
-		const az = D2R(azimuthDeg);
-		const el = D2R(elevationDeg);
+	/** Background, light, exposure and shadows. The viewport calls this whenever
+	 *  the document's look changes, whatever changed it. */
+	applyLook(look: SceneLook) {
+		if (!this.scene) return;
+		(this.scene.background as THREE.Color).set(look.background);
+		(this.scene.fog as THREE.Fog).color.set(look.background);
+		this.renderer.toneMappingExposure = look.exposure;
+
+		this.hemiLight.intensity = look.fill;
+		this.dirLight.intensity = look.lightIntensity;
+		this.dirLight.color.set(look.lightColor);
+		// Somewhere on a sphere round the middle. The distance is fixed: this light
+		// shines evenly from one direction, so it only sets where shadows start.
+		const az = D2R(look.lightAzimuth);
+		const el = D2R(look.lightElevation);
 		const radius = 11.5;
 		const horiz = Math.cos(el) * radius;
 		this.dirLight.position.set(Math.cos(az) * horiz, Math.sin(el) * radius, Math.sin(az) * horiz);
-		this.dirLight.target.position.set(0, 0, 0);
+
+		this.dirLight.castShadow = look.shadows;
+		const { shadow } = this.dirLight;
+		const pixels = Math.min(SHADOW_PIXELS[look.shadowDetail], this.renderer.capabilities.maxTextureSize);
+		if (shadow.mapSize.x !== pixels) {
+			shadow.mapSize.set(pixels, pixels);
+			shadow.map?.dispose(); // drawn again at the new size
+			shadow.map = null;
+		}
+		// The blur is counted in shadow pixels, so finer ones need more of them to
+		// look equally soft.
+		shadow.radius = (look.shadowSoftness * pixels) / SHADOW_PIXELS.medium;
 	}
 
 	// ---- sync engine ----------------------------------------------------------
@@ -881,6 +879,11 @@ export class SceneEngine {
 		docStore.redo();
 		this.requestSync();
 	}
+	/** Jump to a step in the History panel. */
+	goToStep(done: number) {
+		docStore.goToStep(done);
+		this.requestSync();
+	}
 
 	/**
 	 * Call after swapping in a whole *different* document (Load session,
@@ -1005,7 +1008,7 @@ export class SceneEngine {
 			editorStore.toast('Only objects of the same kind can be linked');
 			return;
 		}
-		docStore.mark(null);
+		docStore.mark(null, 'Linked %');
 		if (!lead.dataLink) {
 			lead.dataLink = docStore.newId('link');
 			lead.linkParts = { ...editorStore.linkDefaults };
@@ -1055,7 +1058,7 @@ export class SceneEngine {
 			editorStore.toast('This object is already independent');
 			return;
 		}
-		docStore.mark(null);
+		docStore.mark(null, 'Unlinked %');
 		const others = docStore.unlink(node);
 		// A linked group's pieces are linked one by one, so let go of those too.
 		for (const d of docStore.descendants(node.id)) docStore.unlink(d);
@@ -1661,7 +1664,7 @@ export class SceneEngine {
 			last.from.every((id) => docStore.node(id));
 		const from = again ? last!.to : roots.map((n) => n.id);
 		const link = linked ? { ...editorStore.linkDefaults } : null;
-		docStore.mark(null);
+		docStore.mark(null, linked ? 'Made a linked copy of %' : 'Duplicated %');
 		const to: string[] = [];
 		from.forEach((id, i) => {
 			const node = docStore.node(id)!;
@@ -1739,7 +1742,7 @@ export class SceneEngine {
 	}
 
 	#repeat(roots: SceneNode[], count: number, linked: boolean, place: (copy: SceneNode, i: number) => void) {
-		docStore.mark(null);
+		docStore.mark(null, 'Repeated %');
 		const link = linked ? { ...editorStore.linkDefaults } : null;
 		const all = roots.map((n) => n.id);
 		for (const root of roots) {
@@ -1802,7 +1805,7 @@ export class SceneEngine {
 			editorStore.toast(plan.why);
 			return;
 		}
-		docStore.mark(null);
+		docStore.mark(null, 'Copied % to the corners');
 		const made: string[] = [];
 		for (const { node, mid, flips } of plan.pieces) {
 			const link: LinkParts = { ...editorStore.linkDefaults, shape: true, size: true, rotation: true, position: true };
@@ -1920,7 +1923,7 @@ export class SceneEngine {
 			editorStore.toast('Nothing to paste');
 			return;
 		}
-		docStore.mark(null);
+		docStore.mark(null, 'Pasted');
 		const to = ids.map((id) => docStore.duplicate(id)).filter((id): id is string => !!id);
 		for (const id of to) {
 			const p = docStore.node(id)!.transform.position;
@@ -1956,7 +1959,7 @@ export class SceneEngine {
 	groupSelection() {
 		const sel = docStore.selectedIds;
 		if (sel.length < 1) return;
-		docStore.mark(null);
+		docStore.mark(null, 'Grouped %');
 		this.syncScene(); // matrices must be current before we read them
 		const soleParent = docStore.node(sel[0])?.parentId ?? null;
 		const parentObj = soleParent ? this.threeObjects.get(soleParent) : this.sceneRoot;
@@ -2023,7 +2026,7 @@ export class SceneEngine {
 		if (docStore.selectedIds.length !== 1) return;
 		const groupNode = docStore.node(docStore.selectedIds[0]);
 		if (!groupNode || !isGroup(groupNode)) return;
-		docStore.mark(null);
+		docStore.mark(null, 'Ungrouped %');
 		this.syncScene();
 		const groupObj = this.threeObjects.get(groupNode.id);
 		if (!groupObj) return;
@@ -2335,7 +2338,7 @@ export class SceneEngine {
 			}
 			// Marked here, not up front, so "nothing to apply" doesn't
 			// leave an empty step on the undo stack.
-			if (!marked) docStore.mark(null);
+			if (!marked) docStore.mark(null, 'Set the scale of % to 1');
 			marked = true;
 			node.geometry = geo;
 			node.transform.scale = { x: s.x < 0 ? -1 : 1, y: s.y < 0 ? -1 : 1, z: s.z < 0 ? -1 : 1 };
@@ -2391,7 +2394,7 @@ export class SceneEngine {
 		}
 		const targets = this.#sizeTargets();
 		if (!targets) return;
-		docStore.mark(null);
+		docStore.mark(null, 'Sized % to match');
 		let n = 0;
 		this.transform(targets, () => {
 			for (const node of targets) {
@@ -2416,7 +2419,7 @@ export class SceneEngine {
 		if (!(step > 0)) return;
 		const targets = this.#sizeTargets();
 		if (!targets) return;
-		docStore.mark(null);
+		docStore.mark(null, 'Rounded the size of %');
 		let n = 0;
 		this.transform(targets, () => {
 			for (const node of targets) {
@@ -2434,7 +2437,7 @@ export class SceneEngine {
 				if (touched) n++;
 			}
 		});
-		if (!n) docStore.undo();
+		if (!n) docStore.cancelMark();
 		this.requestSync();
 		editorStore.toast(
 			n ? `Rounded ${n} object${n === 1 ? '' : 's'} to ${step}-unit steps` : `Already on ${step}-unit steps`
@@ -2483,7 +2486,7 @@ export class SceneEngine {
 			editorStore.toast('Selection is locked');
 			return;
 		}
-		docStore.mark(null);
+		docStore.mark(null, 'Lined up %');
 		const items = roots.map((n) => ({ n, b: this.worldBoxOf(n) })).filter((x) => x.b);
 		const valOf = (b: THREE.Box3) =>
 			mode === 'min' ? b.min[axis] : mode === 'max' ? b.max[axis] : (b.min[axis] + b.max[axis]) / 2;
@@ -2531,7 +2534,7 @@ export class SceneEngine {
 		const size = (x: { b: THREE.Box3 }) => x.b.max[axis] - x.b.min[axis];
 		const span = items[items.length - 1].b.max[axis] - items[0].b.min[axis];
 		const room = gap ?? (span - items.reduce((sum, x) => sum + size(x), 0)) / (items.length - 1);
-		docStore.mark(gap === undefined ? null : 'gap:' + axis);
+		docStore.mark(gap === undefined ? null : 'gap:' + axis, 'Spaced out %');
 		this.transform(items.map((x) => x.n), () => {
 			let at = items[0].b.min[axis];
 			for (const x of items) {
@@ -2547,7 +2550,7 @@ export class SceneEngine {
 		const roots = this.#editableRoots();
 		if (!roots.length) return;
 		if (editorStore.dropAxis !== 'y') return this.dropToGround();
-		docStore.mark(null);
+		docStore.mark(null, 'Dropped %');
 		const onto = this.#settleDown(roots);
 		editorStore.toast(onto ? `Resting on ${onto}` : 'On the ground');
 	}
@@ -2595,7 +2598,7 @@ export class SceneEngine {
 			editorStore.toast('Nothing flat to rest on');
 			return;
 		}
-		docStore.mark(null);
+		docStore.mark(null, 'Laid % flat');
 		const nodes = turns.map((t) => t.n);
 		this.transform(nodes, () => {
 			for (const { n, turn } of turns) {
@@ -2627,7 +2630,7 @@ export class SceneEngine {
 			return;
 		}
 		const axis = editorStore.dropAxis;
-		docStore.mark(null);
+		docStore.mark(null, 'Dropped %');
 		this.transform(roots, () => {
 			roots.forEach((n) => {
 				const b = this.worldBoxOf(n);
@@ -2640,7 +2643,7 @@ export class SceneEngine {
 	randomizeSelection() {
 		const roots = this.#editableRoots();
 		if (!roots.length) return;
-		docStore.mark(null);
+		docStore.mark(null, 'Shuffled %');
 		roots.forEach((n) => {
 			n.transform.rotation.y = round3(n.transform.rotation.y + (Math.random() * 2 - 1) * 180);
 			n.transform.rotation.x = round3(n.transform.rotation.x + (Math.random() * 2 - 1) * 12);
@@ -2656,7 +2659,7 @@ export class SceneEngine {
 	resetTransform(kind: 'position' | 'rotation' | 'scale') {
 		const roots = this.#editableRoots();
 		if (!roots.length) return;
-		docStore.mark(null);
+		docStore.mark(null, `Reset the ${kind} of %`);
 		this.transform(roots, () => {
 			roots.forEach((n) => {
 				if (kind === 'rotation') this.#turnInPlace(n, () => (n.transform.rotation = { x: 0, y: 0, z: 0 }));
@@ -2678,7 +2681,7 @@ export class SceneEngine {
 			editorStore.toast(docStore.selectedIds.length ? 'Selection is locked' : 'Nothing selected');
 			return;
 		}
-		docStore.mark(null);
+		docStore.mark(null, 'Flipped %');
 		const box = new THREE.Box3();
 		let any = false;
 		roots.forEach((n) => {
@@ -2733,7 +2736,7 @@ export class SceneEngine {
 			editorStore.toast('No meshes selected');
 			return;
 		}
-		docStore.mark(null);
+		docStore.mark(null, 'Pasted a surface on %');
 		for (const n of meshes) {
 			const id = docStore.newId('m');
 			docStore.doc.materials[id] = copyOf(editorStore.materialClipboard);
@@ -2759,7 +2762,7 @@ export class SceneEngine {
 	unlinkMaterial(node: PrimitiveNode | MeshNode) {
 		const current = docStore.doc.materials[node.materialId];
 		if (!current) return;
-		docStore.mark(null);
+		docStore.mark(null, 'Gave % its own surface');
 		const id = docStore.newId('m');
 		docStore.doc.materials[id] = copyOf(current);
 		node.materialId = id;
@@ -2800,7 +2803,7 @@ export class SceneEngine {
 			const source = docStore.doc.materials[matId];
 			if (!source || appliers.length < 2) continue;
 			for (const apply of appliers.slice(1)) {
-				if (!detached) docStore.mark(null); // one history entry for the whole pass
+				if (!detached) docStore.mark(null, 'Gave each object its own surface'); // one history entry for the whole pass
 				const id = docStore.newId('m');
 				// A fresh copy each time — sharing one object here would just
 				// re-link everything we're trying to unshare.
@@ -3745,7 +3748,8 @@ export class SceneEngine {
 		const drag = this.#drag;
 		if (!drag) return false;
 		this.#endDrag();
-		if (drag.started) this.undo();
+		if (drag.started) docStore.cancelMark();
+		this.requestSync();
 		return true;
 	}
 

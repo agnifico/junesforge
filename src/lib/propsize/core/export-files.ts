@@ -756,27 +756,56 @@ export async function exportPartsFile(
 
 // ---- pictures -------------------------------------------------------------------
 
-export type ImageOptions = { scale: number; transparent: boolean; shadow: boolean };
+export type PictureShape = 'screen' | 'square' | 'wide' | 'tall' | 'custom';
+export type ImageOptions = { width: number; height: number; transparent: boolean; shadow: boolean };
 
-/** What a picture at `scale` will measure, after the graphics card's limit. */
-export function imageSize(engine: SceneEngine, scale: number) {
-	const size = engine.renderer.getSize(new THREE.Vector2());
-	const gl = engine.renderer.getContext();
-	const max = Math.min(
-		gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number,
-		engine.renderer.capabilities.maxTextureSize
-	);
-	const fit = Math.min(scale, max / Math.max(size.x, size.y, 1));
-	return { width: Math.floor(size.x * fit), height: Math.floor(size.y * fit), scale: fit };
+/** The longest side a picture can have. Browsers give up on canvases somewhere
+ *  past this, and not all of them say so. */
+export const PICTURE_MAX = 10000;
+/** Drawn in squares this size and put together, so the graphics card's own
+ *  limit doesn't matter and a big picture is as smooth as a small one. */
+const PICTURE_TILE = 2048;
+
+const RATIOS = { square: 1, wide: 16 / 9, tall: 9 / 16 };
+
+/** Pixels for a shape, given its longest side. */
+export function pictureSize(engine: SceneEngine, shape: Exclude<PictureShape, 'custom'>, longest: number) {
+	const ratio = shape === 'screen' ? engine.camera.aspect : RATIOS[shape];
+	return {
+		width: Math.max(1, Math.round(ratio >= 1 ? longest : longest * ratio)),
+		height: Math.max(1, Math.round(ratio >= 1 ? longest / ratio : longest))
+	};
+}
+
+/** How far from the middle of the screen the objects reach sideways, with a
+ *  little room to spare: 0 is the middle, 1 the edge. */
+function reachAcross({ camera, sceneRoot }: SceneEngine): number {
+	const box = new THREE.Box3();
+	const p = new THREE.Vector3();
+	let far = 0;
+	camera.updateMatrixWorld();
+	for (const o of sceneRoot.children) {
+		if (!o.visible || box.setFromObject(o).isEmpty()) continue;
+		for (let i = 0; i < 8; i++) {
+			p.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+			p.applyMatrix4(camera.matrixWorldInverse);
+			if (p.z > -camera.near) return 1; // partly behind the camera
+			far = Math.max(far, Math.abs(p.applyMatrix4(camera.projectionMatrix).x));
+		}
+	}
+	return Math.min(1, far * 1.12);
 }
 
 /**
- * The current view as a PNG, drawn by the editor's own renderer and camera so
- * it matches the screen. Everything it changes is put back before it returns,
- * inside the same frame, so nothing flickers.
+ * Draws the current view at any size, with the editor's own renderer and
+ * camera so it matches the screen. In another shape it shows more round the
+ * edges or loses empty space at the sides, and never cuts into an object you
+ * could see whole. Everything it changes is put back before it returns, inside
+ * the same frame, so nothing flickers.
  */
-export async function exportImage(engine: SceneEngine, opts: ImageOptions): Promise<Blob> {
-	const { renderer, scene, camera, sceneRoot, helpersGroup, shadowPlane } = engine;
+function drawPicture(engine: SceneEngine, opts: ImageOptions): HTMLCanvasElement {
+	const { renderer, scene, sceneRoot, helpersGroup, shadowPlane } = engine;
+	const { width, height } = opts;
 	const undo: (() => void)[] = [];
 	const setVisible = (o: THREE.Object3D, visible: boolean) => {
 		if (o.visible === visible) return;
@@ -784,6 +813,20 @@ export async function exportImage(engine: SceneEngine, opts: ImageOptions): Prom
 		undo.push(() => (o.visible = !visible));
 	};
 	const shot = document.createElement('canvas');
+	shot.width = width;
+	shot.height = height;
+	const paper = shot.getContext('2d');
+	if (!paper) throw new Error(TOO_LARGE);
+
+	const camera = engine.camera.clone();
+	camera.aspect = width / height;
+	if (camera.aspect < engine.camera.aspect) {
+		// Narrower than the screen, so the sides go. If that would cut into an
+		// object, look wider until it doesn't.
+		const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+		const needs = (half * engine.camera.aspect * reachAcross(engine)) / camera.aspect;
+		camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(half, needs)));
+	}
 	try {
 		for (const o of scene.children) {
 			if (o !== sceneRoot && o !== helpersGroup && !(o as THREE.Light).isLight) setVisible(o, false);
@@ -806,23 +849,52 @@ export async function exportImage(engine: SceneEngine, opts: ImageOptions): Prom
 		}
 
 		const ratio = renderer.getPixelRatio();
-		renderer.setPixelRatio(imageSize(engine, opts.scale).scale);
-		undo.push(() => renderer.setPixelRatio(ratio));
+		const size = renderer.getSize(new THREE.Vector2());
+		const tile = Math.min(PICTURE_TILE, renderer.capabilities.maxTextureSize);
+		const w = Math.min(tile, width);
+		const h = Math.min(tile, height);
+		undo.push(() => {
+			renderer.setPixelRatio(ratio);
+			renderer.setSize(size.x, size.y, false);
+		});
+		renderer.setPixelRatio(1);
+		renderer.setSize(w, h, false);
 
-		renderer.render(scene, camera);
-		// Copied out straight away: the WebGL canvas is only readable until the
-		// browser next paints.
-		const src = renderer.domElement;
-		shot.width = src.width;
-		shot.height = src.height;
-		shot.getContext('2d')!.drawImage(src, 0, 0);
+		for (let y = 0; y < height; y += h) {
+			for (let x = 0; x < width; x += w) {
+				camera.setViewOffset(width, height, x, y, w, h);
+				renderer.render(scene, camera);
+				// Copied out straight away: the WebGL canvas is only readable until
+				// the browser next paints.
+				paper.drawImage(renderer.domElement, x, y);
+			}
+		}
 	} finally {
 		for (const fn of undo.reverse()) fn();
-		renderer.render(scene, camera);
+		renderer.render(scene, engine.camera);
 	}
+	return shot;
+}
+
+const TOO_LARGE = 'That picture is too large for this browser. Try a smaller size.';
+
+export async function exportImage(engine: SceneEngine, opts: ImageOptions): Promise<Blob> {
+	// Let the button say it's busy first: drawing a big one holds everything up.
+	await new Promise((done) => setTimeout(done, 40));
+	const shot = drawPicture(engine, opts);
 	const blob = await new Promise<Blob | null>((done) => shot.toBlob(done, 'image/png'));
-	if (!blob) throw new Error('That picture is too large for this browser. Try a smaller size.');
+	if (!blob) throw new Error(TOO_LARGE);
 	return blob;
+}
+
+/** The same picture, small, for the export window. */
+export function previewImage(engine: SceneEngine, opts: ImageOptions, longest: number): string {
+	const by = longest / Math.max(opts.width, opts.height);
+	return drawPicture(engine, {
+		...opts,
+		width: Math.max(1, Math.round(opts.width * by)),
+		height: Math.max(1, Math.round(opts.height * by))
+	}).toDataURL('image/png');
 }
 
 // ---- saving -----------------------------------------------------------------------

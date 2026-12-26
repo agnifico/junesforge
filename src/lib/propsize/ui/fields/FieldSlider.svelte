@@ -10,6 +10,7 @@
 		int = false,
 		unit = '',
 		mixed = false,
+		note = '',
 		oninput
 	}: {
 		label: string;
@@ -20,8 +21,11 @@
 		int?: boolean;
 		unit?: string;
 		mixed?: boolean;
+		/** A line underneath saying what it does. */
+		note?: string;
 		oninput: (v: number) => void;
 	} = $props();
+	const id = $props.id();
 
 	/** Notches at round numbers, as close together as still reads: every whole
 	 *  number for a short count, 15° at a time for an angle. Each row is the
@@ -113,8 +117,9 @@
 	</div>
 	<div class="rail" class:moving>
 		<svg viewBox="0 0 1 20" preserveAspectRatio="none" aria-hidden="true"><path d={notches} /></svg>
-		<input type="range" aria-label={label} {min} {max} step={sliderStep} {value} oninput={onSlider} onchange={settle} onpointerup={settle} onblur={settle} />
+		<input type="range" aria-label={label} aria-describedby={note ? id : undefined} {min} {max} step={sliderStep} {value} oninput={onSlider} onchange={settle} onpointerup={settle} onblur={settle} />
 	</div>
+	{#if note}<p class="field-note" {id}>{note}</p>{/if}
 </div>
 
 <style>

@@ -28,6 +28,9 @@ import { DEFAULT_LINK_PARTS, emptyDoc, isAuthoredMesh, isGroup, isImported, isMe
 import { GEO_DEFS, defaultGroundY } from './geometry';
 import { defaultMaterial, defaultTexture, shadeColor } from './materials';
 import { randomPaletteColor } from './palette';
+import { editorStore } from './editor.svelte';
+import { describeChange, nameAll } from './history-words';
+import type { SceneLook } from './look';
 import { defaultTransform, round3 } from './utils';
 
 const HISTORY_LIMIT = 100;
@@ -37,15 +40,25 @@ const COALESCE_MS = 900;
  *  from the JSON rather than serialised into it. */
 type Snapshot = { json: string; assets: Record<string, Asset> };
 
+/** A recorded edit. In the undo list `state` is how things were before it; in
+ *  the redo list, how they were after. */
+type Entry = { id: number; label: string | null; state: Snapshot };
+
+/** The same edit with both ends, for the History panel. `after` is null for
+ *  the latest one, which can still be growing. */
+export type HistoryStep = { id: number; label: string | null; before: Snapshot; after: Snapshot | null };
+
 class DocumentStore {
 	doc = $state<PropsizeDoc>(emptyDoc());
 	selectedIds = $state<string[]>([]);
 
-	// $state, not plain arrays: canUndo/canRedo below are getters that read
-	// their .length, and only $state mutations (push/pop/length=0) notify
-	// Svelte to re-evaluate expressions like the topbar's `disabled={...}`.
-	#undo = $state<Snapshot[]>([]);
-	#redo = $state<Snapshot[]>([]);
+	// Raw: replaced whole on every change, which is what tells Svelte, and the
+	// snapshots inside are never edited.
+	#undo = $state.raw<Entry[]>([]);
+	#redo = $state.raw<Entry[]>([]);
+	#stepId = 0;
+	/** Steps have fallen off the far end. */
+	#trimmed = $state(false);
 	#lastKey: string | null = null;
 	#lastAt = 0;
 
@@ -110,8 +123,12 @@ class DocumentStore {
 	/**
 	 * Call BEFORE mutating. `key` coalesces rapid edits of one control into a
 	 * single undo step, so dragging a slider doesn't produce 200 entries.
+	 *
+	 * `label` names the step in the History panel, with % standing for what's
+	 * selected. Leave it out when a before and after comparison says it well
+	 * enough ("Moved Leg"): see history-words.ts.
 	 */
-	mark(key: string | null = null) {
+	mark(key: string | null = null, label: string | null = null) {
 		const now = Date.now();
 		if (key && key === this.#lastKey && now - this.#lastAt < COALESCE_MS) {
 			this.#lastAt = now;
@@ -119,9 +136,11 @@ class DocumentStore {
 		}
 		this.#lastKey = key;
 		this.#lastAt = now;
-		this.#undo.push(this.#snapshot());
-		if (this.#undo.length > HISTORY_LIMIT) this.#undo.shift();
-		this.#redo.length = 0;
+		if (label?.includes('%')) label = label.replace('%', () => nameAll(this.selectionRoots()));
+		const next = [...this.#undo, { id: ++this.#stepId, label, state: this.#snapshot() }];
+		if (next.length > HISTORY_LIMIT) this.#trimmed = true;
+		this.#undo = next.slice(-HISTORY_LIMIT);
+		this.#redo = [];
 	}
 
 	/**
@@ -154,6 +173,7 @@ class DocumentStore {
 				nodes: this.doc.nodes,
 				materials: this.doc.materials,
 				nextId: this.doc.nextId,
+				scene: this.doc.scene,
 				selectedIds: this.selectedIds
 			}),
 			assets
@@ -167,7 +187,8 @@ class DocumentStore {
 			nodes: parsed.nodes,
 			materials: parsed.materials,
 			nextId: parsed.nextId,
-			assets: { ...s.assets }
+			assets: { ...s.assets },
+			...(parsed.scene ? { scene: parsed.scene } : {})
 		};
 		this.selectedIds = parsed.selectedIds.filter((id: string) =>
 			parsed.nodes.some((n: SceneNode) => n.id === id)
@@ -178,23 +199,87 @@ class DocumentStore {
 	get canRedo() { return this.#redo.length > 0; }
 
 	undo() {
-		const s = this.#undo.pop();
-		if (!s) return;
-		this.#redo.push(this.#snapshot());
-		this.#restore(s);
-		this.#lastKey = null;
+		this.#travel(-1);
 	}
 	redo() {
-		const s = this.#redo.pop();
-		if (!s) return;
-		this.#undo.push(this.#snapshot());
-		this.#restore(s);
+		this.#travel(1);
+	}
+	/** Go back or forward this many steps in one jump. */
+	#travel(by: number) {
+		const undo = [...this.#undo];
+		const redo = [...this.#redo];
+		const [from, to] = by < 0 ? [undo, redo] : [redo, undo];
+		let left = Math.min(Math.abs(by), from.length);
+		if (!left) return;
+		let state = this.#snapshot();
+		while (left--) {
+			const entry = from.pop()!;
+			to.push({ ...entry, state });
+			state = entry.state;
+		}
+		this.#undo = undo;
+		this.#redo = redo;
+		this.#restore(state);
+		this.#lastKey = null;
+	}
+	/** Take back the step just marked, as if it never happened: an edit that
+	 *  turned out to change nothing, or a drag let go with Escape. */
+	cancelMark() {
+		const entry = this.#undo.at(-1);
+		if (!entry) return;
+		this.#undo = this.#undo.slice(0, -1);
+		this.#restore(entry.state);
 		this.#lastKey = null;
 	}
 	resetHistory() {
 		this.#undo = [];
 		this.#redo = [];
+		this.#trimmed = false;
 		this.#lastKey = null;
+	}
+
+	/** Every step there is, oldest first, including the undone ones. */
+	get steps(): HistoryStep[] {
+		const u = this.#undo;
+		const r = [...this.#redo].reverse();
+		return [
+			...u.map((e, i) => ({ id: e.id, label: e.label, before: e.state, after: u[i + 1]?.state ?? null })),
+			// Undone ones hold the state after them. The first one's "before" is the
+			// scene on screen, which has been put back to exactly that.
+			...r.map((e, i) => ({ id: e.id, label: e.label, before: r[i - 1]?.state ?? this.#snapshot(), after: e.state }))
+		];
+	}
+	/** How many of `steps` are in effect. */
+	get stepsDone(): number { return this.#undo.length; }
+	get historyTrimmed(): boolean { return this.#trimmed; }
+	/** Jump to the point where exactly `done` steps are in effect. */
+	goToStep(done: number) {
+		this.#travel(done - this.#undo.length);
+	}
+	#words = new Map<number, string>();
+	/** What a step did. Worked out once and kept, except for the latest. */
+	describe(step: HistoryStep): string {
+		if (step.label) return step.label;
+		if (!step.after) return describeChange(step.before.json, this.#snapshot().json, editorStore.look);
+		let words = this.#words.get(step.id);
+		if (!words) this.#words.set(step.id, (words = describeChange(step.before.json, step.after.json, editorStore.look)));
+		return words;
+	}
+
+	// ---- the scene itself ---------------------------------------------------
+	/** Background, light and shadows: this document's own, or the person's
+	 *  default until it has any. */
+	get look(): SceneLook {
+		return this.doc.scene ?? editorStore.look;
+	}
+	setLook(patch: Partial<SceneLook>) {
+		this.mark('look:' + Object.keys(patch).join());
+		this.doc.scene = { ...this.look, ...patch };
+	}
+	/** Give this document its own copy, so a later change to the default can't
+	 *  reach a prop that's been saved. */
+	keepLook() {
+		this.doc.scene ??= { ...editorStore.look };
 	}
 
 	// ---- mutations --------------------------------------------------------

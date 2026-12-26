@@ -2,7 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/stores';
 	import '$lib/propsize/ui/theme.css';
-	import { editorStore } from '$lib/propsize/core/editor.svelte';
+	import { editorStore, PANEL_WIDTHS } from '$lib/propsize/core/editor.svelte';
 	import { libraryStore } from '$lib/propsize/library/library-store.svelte';
 	import { seedStarterScene } from '$lib/propsize/core/seed';
 	import {
@@ -17,6 +17,7 @@
 	import LeftPanel from '$lib/propsize/ui/LeftPanel.svelte';
 	import Viewport from '$lib/propsize/ui/Viewport.svelte';
 	import Inspector from '$lib/propsize/ui/Inspector.svelte';
+	import PanelEdge from '$lib/propsize/ui/PanelEdge.svelte';
 	import ContextMenu from '$lib/propsize/ui/ContextMenu.svelte';
 	import Gallery from '$lib/propsize/ui/Gallery.svelte';
 	import Shortcuts from '$lib/propsize/ui/Shortcuts.svelte';
@@ -26,12 +27,13 @@
 
 	const engine = new SceneEngine();
 
-	// The Library tab needs more room than the tree, and a collapsed panel
-	// gives its width back to the viewport.
-	let leftWidth = $derived(
-		!editorStore.leftPanelOpen ? '0px' : editorStore.leftTab === 'library' ? '320px' : '240px'
-	);
-	let rightWidth = $derived(editorStore.rightPanelOpen ? '300px' : '0px');
+	// My files needs more room than the object list, and a hidden panel gives its
+	// width back to the viewport. On a small window neither takes over: the
+	// width someone picked on a big one is kept, just not used in full.
+	let leftMin = $derived(editorStore.leftTab === 'library' ? PANEL_WIDTHS.library : PANEL_WIDTHS.left.min);
+	let leftWidth = $derived(Math.max(leftMin, editorStore.leftWidth));
+	const column = (open: boolean, px: number) => (open ? `min(${px}px, max(270px, 36vw))` : '0px');
+	let sizing = $state(false);
 
 	/**
 	 * The home page's hero/marquee link here with `?sample=<slug>` to open one
@@ -74,11 +76,6 @@
 		// Preferences before the first render of the scene, so the saved
 		// background colour doesn't flash the default first.
 		editorStore.loadSettings();
-		engine.setBgColor(editorStore.bgColor);
-		engine.setLightIntensity(editorStore.lightIntensity);
-		engine.setLightColor(editorStore.lightColor);
-		engine.setAmbientIntensity(editorStore.ambientIntensity);
-		engine.setLightAngle(editorStore.lightAzimuth, editorStore.lightElevation);
 		(async () => {
 			const loadedSample = await loadSampleFromUrl();
 			// Without this the last session was never brought back: the
@@ -140,16 +137,53 @@
 	/>
 </svelte:head>
 
+{#snippet list(side: 'left' | 'right')}
+	{#if editorStore.leftPanelOpen}
+		<LeftPanel {engine} />
+		<PanelEdge
+			area="hier"
+			{side}
+			label="Width of the object list"
+			value={leftWidth}
+			min={leftMin}
+			max={PANEL_WIDTHS.left.max}
+			onresize={(w) => (editorStore.leftWidth = w)}
+			onreset={() => (editorStore.leftWidth = PANEL_WIDTHS.left.start)}
+			ondone={() => editorStore.persistSettings()}
+			bind:sizing
+		/>
+	{/if}
+{/snippet}
+{#snippet properties(side: 'left' | 'right')}
+	{#if editorStore.rightPanelOpen}
+		<Inspector {engine} />
+		<PanelEdge
+			area="inspect"
+			{side}
+			label="Width of the properties"
+			value={editorStore.rightWidth}
+			min={PANEL_WIDTHS.right.min}
+			max={PANEL_WIDTHS.right.max}
+			onresize={(w) => (editorStore.rightWidth = w)}
+			onreset={() => (editorStore.rightWidth = PANEL_WIDTHS.right.start)}
+			ondone={() => editorStore.persistSettings()}
+			bind:sizing
+		/>
+	{/if}
+{/snippet}
+
 <div class="propsize-shell">
-	<div class="propsize-app" style="--left-w:{leftWidth}; --right-w:{rightWidth};">
+	<div
+		class="propsize-app"
+		class:swapped={editorStore.panelsSwapped}
+		class:sizing
+		style="--left-w:{column(editorStore.leftPanelOpen, leftWidth)}; --right-w:{column(editorStore.rightPanelOpen, editorStore.rightWidth)};"
+	>
 		<Topbar {engine} />
-		{#if editorStore.leftPanelOpen}
-			<LeftPanel {engine} />
-		{/if}
+		<!-- In the order they appear on screen, so Tab goes left to right too. -->
+		{#if editorStore.panelsSwapped}{@render properties('left')}{:else}{@render list('left')}{/if}
 		<Viewport {engine} />
-		{#if editorStore.rightPanelOpen}
-			<Inspector {engine} />
-		{/if}
+		{#if editorStore.panelsSwapped}{@render list('right')}{:else}{@render properties('right')}{/if}
 	</div>
 	<Gallery {engine} />
 	<ExportModal {engine} />

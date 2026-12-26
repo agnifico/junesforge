@@ -21,7 +21,10 @@
 		exportPartsFile,
 		exportTree,
 		fileBase,
-		imageSize,
+		pictureSize,
+		previewImage,
+		PICTURE_MAX,
+		type PictureShape,
 		isMissingImport,
 		measureExport,
 		saveBlob
@@ -31,6 +34,7 @@
 	import { TOOLBAR_ICONS } from '$lib/propsize/core/icons';
 	import type { SceneEngine } from '$lib/propsize/core/scene-engine.svelte';
 	import FieldSegmented from './fields/FieldSegmented.svelte';
+	import NumberField from './fields/NumberField.svelte';
 	import FieldToggle from './fields/FieldToggle.svelte';
 
 	let { engine }: { engine: SceneEngine } = $props();
@@ -55,7 +59,9 @@
 	let ground = $state(true);
 	let stlUnit = $state('cm');
 	let flavour = $state<Flavour>('three');
-	let imageScale = $state('2');
+	let shape = $state<PictureShape>('screen');
+	let longest = $state('2160');
+	let custom = $state({ width: 1920, height: 1080 });
 	let transparent = $state(false);
 	let shadow = $state(true);
 	let busy = $state(false);
@@ -82,7 +88,17 @@
 		!plan ? '' : flavour === 'three' ? emitThree(plan) : flavour === 'r3f' ? emitR3F(plan) : emitThrelte(plan)
 	);
 	let codeImages = $derived(plan?.images.filter((i) => !i.inline) ?? []);
-	let shot = $derived(open && tab === 'image' ? imageSize(engine, Number(imageScale)) : null);
+	let shot = $derived(
+		open && tab === 'image' ? (shape === 'custom' ? { ...custom } : pictureSize(engine, shape, Number(longest))) : null
+	);
+	let preview = $state('');
+	$effect(() => {
+		if (!shot) return;
+		const opts = { ...shot, transparent, shadow };
+		// A moment's wait, so scrubbing a number doesn't draw every step of it.
+		const wait = setTimeout(() => (preview = previewImage(engine, opts, 480)), 60);
+		return () => clearTimeout(wait);
+	});
 
 	const n = (v: number) => (Math.round(v * 100) / 100).toLocaleString();
 	const count = (v: number, one: string, many = one + 's') => `${v.toLocaleString()} ${v === 1 ? one : many}`;
@@ -196,7 +212,7 @@
 	const downloadPicture = () =>
 		run(async () => {
 			const name = `${fileBase(editorStore.exportName)}.png`;
-			saveBlob(await exportImage(engine, { scale: Number(imageScale), transparent, shadow }), name);
+			saveBlob(await exportImage(engine, { ...shot!, transparent, shadow }), name);
 			return `Saved ${name}`;
 		});
 
@@ -382,18 +398,43 @@
 					<pre class="ps-code-out" tabindex="0" aria-label="Generated code">{code}</pre>
 				{:else if tab === 'image'}
 					<p class="lead">A picture of the view behind this window. Close it to change the angle.</p>
+					{#if shot}
+						<div class="shot" class:see-through={transparent}>
+							{#if preview}<img src={preview} alt="How it will look" />{/if}
+						</div>
+					{/if}
 					<div class="options">
 						{@render nameField()}
 						<FieldSegmented
-							label="Size"
-							value={imageScale}
+							label="Shape"
+							value={shape}
 							options={[
-								{ value: '1', label: 'Screen size' },
-								{ value: '2', label: '2×' },
-								{ value: '4', label: '4×' }
+								{ value: 'screen', label: 'As on screen' },
+								{ value: 'square', label: 'Square' },
+								{ value: 'wide', label: 'Wide', title: '16:9, like a video' },
+								{ value: 'tall', label: 'Tall', title: '9:16, like a phone' },
+								{ value: 'custom', label: 'Custom' }
 							]}
-							onchange={(v) => (imageScale = v)}
+							onchange={(v) => (shape = v as PictureShape)}
 						/>
+						{#if shape === 'custom'}
+							<div class="pixels">
+								<NumberField label="W" name="Width in pixels" min={16} max={PICTURE_MAX} step={10} value={custom.width} onchange={(v) => (custom.width = Math.round(v))} />
+								<NumberField label="H" name="Height in pixels" min={16} max={PICTURE_MAX} step={10} value={custom.height} onchange={(v) => (custom.height = Math.round(v))} />
+							</div>
+						{:else}
+							<FieldSegmented
+								label="Longest side, in pixels"
+								value={longest}
+								options={[
+									{ value: '1080', label: '1,080', title: 'For a message or a web page' },
+									{ value: '2160', label: '2,160', title: 'For a sharp screen' },
+									{ value: '4320', label: '4,320', title: 'For print on a page' },
+									{ value: '8640', label: '8,640', title: 'For a poster' }
+								]}
+								onchange={(v) => (longest = v)}
+							/>
+						{/if}
 						<FieldToggle label="Transparent background" value={transparent} onchange={(v) => (transparent = v)} />
 						<FieldToggle label="Shadow on the ground" value={shadow} onchange={(v) => (shadow = v)} />
 					</div>
@@ -405,8 +446,8 @@
 								<dd class="sub">pixels, PNG</dd>
 							</div>
 						</dl>
-						{#if shot.scale < Number(imageScale)}
-							<p class="note">This is the largest picture your graphics card can draw.</p>
+						{#if shot.width * shot.height > 30_000_000}
+							<p class="note">Large enough for a poster. It can take a few seconds.</p>
 						{/if}
 					{/if}
 				{:else if tab === 'project'}
@@ -536,6 +577,33 @@
 		font-family: var(--font-body);
 	font-variant-numeric: tabular-nums;
 		font-size: 11.5px;
+	}
+	.shot {
+		display: grid;
+		grid-template: 100% / 100%;
+		place-items: center;
+		height: 200px;
+		overflow: hidden;
+		margin: 0 0 14px;
+		border: 1px solid var(--line);
+		border-radius: 6px;
+		background: var(--bg-0);
+	}
+	.shot img {
+		display: block;
+		max-width: 100%;
+		max-height: 100%;
+	}
+	/* The usual checkerboard for "nothing here". */
+	.see-through img {
+		background: repeating-conic-gradient(var(--bg-3) 0 25%, var(--bg-2) 0 50%) 0 0 / 16px 16px;
+	}
+	.pixels {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 6px;
+		max-width: 260px;
+		margin-bottom: 10px;
 	}
 	.readout {
 		display: flex;

@@ -1,6 +1,7 @@
 import type { AttachKind, AttachKinds } from './attach';
 import type { LinkParts, MaterialSpec } from './types';
 import { DEFAULT_LINK_PARTS } from './types';
+import { STANDARD_LOOK, normalizeLook, type SceneLook } from './look';
 import { readLocal, writeLocal } from './storage';
 
 /** `points` is Attach: hold a corner, edge or face and put it on another object's. */
@@ -14,25 +15,26 @@ export type RepeatHow = 'line' | 'circle' | 'corners';
 export type PromptChoice = { label: string; value: string; primary?: boolean; danger?: boolean };
 export type PromptOptions = { title: string; body?: string; choices?: PromptChoice[] };
 
+/** How wide the side panels start, and how far they stretch. My files needs
+ *  more room than the object list, so it never goes below `library`. */
+export const PANEL_WIDTHS = {
+	left: { start: 240, min: 200, max: 480 },
+	right: { start: 300, min: 270, max: 520 },
+	library: 320
+};
+
 class EditorStore {
 	gizmoMode = $state<GizmoMode>('translate');
 	showGrid = $state(true);
 	wireAll = $state(false);
-	bgColor = $state('#202325');
 	/** The box drawn around what's selected, and around its linked copies. */
 	showOutline = $state(true);
 	/** Thin lines along hard edges. */
 	showEdges = $state(true);
 
-	// ---- lighting ------------------------------------------------------------
-	lightIntensity = $state(2.3);
-	lightColor = $state('#fff2df');
-	ambientIntensity = $state(0.45);
-	/** Key light position, in degrees — 0° azimuth is +X, elevation is height
-	 *  above the horizon. Picked so that from the usual three-quarter view the
-	 *  top, side and front of a box are three different shades, pale or dark. */
-	lightAzimuth = $state(-12);
-	lightElevation = $state(56);
+	/** Background, light and shadows for scenes that have none of their own. The
+	 *  scene on screen is `docStore.look`. */
+	look = $state.raw<SceneLook>({ ...STANDARD_LOOK });
 
 	// ---- snapping ----------------------------------------------------------
 	// One toggle, two editable amounts. Cycling through a fixed list of steps
@@ -108,7 +110,12 @@ class EditorStore {
 	libraryOpen = $state(false);
 	leftPanelOpen = $state(true);
 	rightPanelOpen = $state(true);
-	leftTab = $state<'hierarchy' | 'library'>('hierarchy');
+	leftTab = $state<'hierarchy' | 'library' | 'history'>('hierarchy');
+	/** Panel widths in pixels. */
+	leftWidth = $state(PANEL_WIDTHS.left.start);
+	rightWidth = $state(PANEL_WIDTHS.right.start);
+	/** The object list on the right and the properties on the left. */
+	panelsSwapped = $state(false);
 	toastMsg = $state('');
 	materialClipboard = $state<MaterialSpec | null>(null);
 	/** Dimensions copied off one object, ready to paste onto others. Same shape
@@ -174,7 +181,6 @@ class EditorStore {
 		writeLocal(
 			EditorStore.SETTINGS_KEY,
 			JSON.stringify({
-					bgColor: this.bgColor,
 					smartSnap: this.smartSnap,
 					growFrom: this.growFrom,
 					sizeLink: this.sizeLink,
@@ -192,11 +198,10 @@ class EditorStore {
 					showImportJson: this.showImportJson,
 					orbitAroundSelection: this.orbitAroundSelection,
 				dropAxis: this.dropAxis,
-				lightIntensity: this.lightIntensity,
-				lightColor: this.lightColor,
-				ambientIntensity: this.ambientIntensity,
-				lightAzimuth: this.lightAzimuth,
-				lightElevation: this.lightElevation
+				leftWidth: this.leftWidth,
+				rightWidth: this.rightWidth,
+				panelsSwapped: this.panelsSwapped,
+				look: this.look
 			})
 		);
 	}
@@ -206,7 +211,6 @@ class EditorStore {
 			const raw = readLocal(EditorStore.SETTINGS_KEY);
 			if (!raw) return;
 			const s = JSON.parse(raw);
-			if (typeof s.bgColor === 'string') this.bgColor = s.bgColor;
 			if (typeof s.smartSnap === 'boolean') this.smartSnap = s.smartSnap;
 			if (['none', 'xy', 'yz', 'xz', 'all'].includes(s.sizeLink)) this.sizeLink = s.sizeLink;
 			else if (s.keepRatio === true) this.sizeLink = 'all'; // saved before pairs existed
@@ -232,16 +236,20 @@ class EditorStore {
 			if (typeof s.showImportJson === 'boolean') this.showImportJson = s.showImportJson;
 			if (typeof s.orbitAroundSelection === 'boolean') this.orbitAroundSelection = s.orbitAroundSelection;
 			if (s.dropAxis === 'x' || s.dropAxis === 'y' || s.dropAxis === 'z') this.dropAxis = s.dropAxis;
-			// Every setting is saved together, so the old light is in there even for
-			// someone who never touched it. They get the new one.
-			if (s.lightIntensity === 1.15 && s.ambientIntensity === 0.85 && s.lightAzimuth === 34 && s.lightElevation === 51)
-				delete s.lightIntensity, delete s.ambientIntensity, delete s.lightAzimuth, delete s.lightElevation;
-			if (Number.isFinite(s.lightIntensity) && s.lightIntensity >= 0) this.lightIntensity = s.lightIntensity;
-			if (typeof s.lightColor === 'string') this.lightColor = s.lightColor;
-			if (Number.isFinite(s.ambientIntensity) && s.ambientIntensity >= 0)
-				this.ambientIntensity = s.ambientIntensity;
-			if (Number.isFinite(s.lightAzimuth)) this.lightAzimuth = s.lightAzimuth;
-			if (Number.isFinite(s.lightElevation)) this.lightElevation = s.lightElevation;
+			for (const side of ['left', 'right'] as const) {
+				const w = s[`${side}Width`];
+				const { min, max } = PANEL_WIDTHS[side];
+				if (Number.isFinite(w)) this[`${side}Width`] = Math.min(max, Math.max(min, w));
+			}
+			if (typeof s.panelsSwapped === 'boolean') this.panelsSwapped = s.panelsSwapped;
+			if (s.look) this.look = normalizeLook(s.look);
+			else {
+				// Saved before scenes had a look of their own. Every setting is saved
+				// together, so the old light is in there even for someone who never
+				// touched it: they get the new one.
+				const old = s.lightIntensity === 1.15 && s.ambientIntensity === 0.85 && s.lightAzimuth === 34 && s.lightElevation === 51;
+				this.look = normalizeLook(old ? { background: s.bgColor, lightColor: s.lightColor } : { ...s, background: s.bgColor, fill: s.ambientIntensity });
+			}
 		} catch {
 			/* ignore */
 		}

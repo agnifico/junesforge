@@ -123,6 +123,16 @@
 	}}
 />
 
+{#snippet panel(side: 'left' | 'right')}
+	{@const key = (side === 'left') === editorStore.panelsSwapped ? 'rightPanelOpen' : 'leftPanelOpen'}
+	{@const label = key === 'leftPanelOpen' ? 'Show the object list' : 'Show properties'}
+	<button class="btn icon-only panel-toggle" title={label} aria-label={label} aria-pressed={editorStore[key]} onclick={() => (editorStore[key] = !editorStore[key])}>
+		<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+			><rect x="3" y="4" width="18" height="16" rx="2" /><path d={side === 'left' ? 'M9 4v16' : 'M15 4v16'} />{#if editorStore[key]}<rect x={side === 'left' ? 3 : 15} y="4" width="6" height="16" fill="currentColor" stroke="none" />{/if}</svg
+		>
+	</button>
+{/snippet}
+
 <div id="topbar">
 	<div class="brand">
 		<HomeLink />
@@ -194,30 +204,9 @@
 			>
 		</button>
 		<div class="sep"></div>
-		<button
-			class="btn icon-only"
-			class:active={editorStore.leftPanelOpen}
-			title="Show the object list"
-			aria-label="Show the object list"
-			aria-pressed={editorStore.leftPanelOpen}
-			onclick={() => (editorStore.leftPanelOpen = !editorStore.leftPanelOpen)}
-		>
-			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-				><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg
-			>
-		</button>
-		<button
-			class="btn icon-only"
-			class:active={editorStore.rightPanelOpen}
-			title="Show properties"
-			aria-label="Show properties"
-			aria-pressed={editorStore.rightPanelOpen}
-			onclick={() => (editorStore.rightPanelOpen = !editorStore.rightPanelOpen)}
-		>
-			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-				><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></svg
-			>
-		</button>
+		<!-- Each button sits on the same side as the panel it shows. -->
+		{@render panel('left')}
+		{@render panel('right')}
 		<button class="btn icon-only" title={keymap.title('Shortcuts', 'app.shortcuts')} aria-label="Shortcuts" onclick={() => (editorStore.shortcutsOpen = true)}>?</button>
 		<button
 			class="btn icon-only"
@@ -329,6 +318,12 @@
 		width: 11px;
 		height: 11px;
 		color: var(--ink-1);
+	}
+	.panel-toggle[aria-pressed='true'] {
+		color: var(--accent-hi);
+	}
+	.panel-toggle[aria-pressed='false'] {
+		color: var(--ink-2);
 	}
 	button:focus-visible {
 		outline: 2px solid var(--accent-hi);

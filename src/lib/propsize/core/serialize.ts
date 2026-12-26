@@ -25,6 +25,7 @@ export function trackDocument() {
 	const d = docStore.doc;
 	JSON.stringify(d.nodes);
 	JSON.stringify(d.materials);
+	JSON.stringify(d.scene);
 	void d.nextId;
 	for (const id in d.assets) void d.assets[id].source;
 }

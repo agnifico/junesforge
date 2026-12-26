@@ -1,12 +1,12 @@
 <script lang="ts">
 	/**
-	 * Preferences that belong to the person rather than the scene: what the
-	 * viewport looks like, which keys do what, and the amounts behind the Grid
-	 * switch. All of it persists to localStorage, separately from any saved
+	 * Preferences that belong to the person rather than the scene: which keys do
+	 * what, where the panels go, and the amounts behind the Grid switch. The
+	 * scene's own light and background are in ScenePanel. All of it persists to localStorage, separately from any saved
 	 * session.
 	 *
 	 * Every row is the same three columns: name, value, and a narrow one at the
-	 * right edge for whatever finishes it off (a unit, a colour, a switch).
+	 * right edge for whatever finishes it off (a unit, a switch).
 	 */
 	import { editorStore } from '$lib/propsize/core/editor.svelte';
 	import { PRESETS, keymap, type PresetId } from '$lib/propsize/core/keymap.svelte';
@@ -30,43 +30,22 @@
 	let preset = $derived(PRESETS.find((p) => p.id === keymap.preset)!);
 </script>
 
-{#snippet colour(name: string, value: string, apply: (v: string) => void)}
-	<input class="pop-color" type="color" aria-label={name} {value} oninput={(e) => kept(apply)(e.currentTarget.value)} />
-{/snippet}
-
 <div class="ps-pop settings-pop">
 	<div class="pop-sec">
 		<div class="pop-head"><span>View</span></div>
-		<div class="line">
-			<span>Background</span>
-			<span class="hex">{editorStore.bgColor}</span>
-			{@render colour('Background', editorStore.bgColor, (v) => engine.setBgColor(v))}
-		</div>
 		<FieldToggle label="Lines along edges" value={editorStore.showEdges} onchange={(v) => set('showEdges', v)} />
-	</div>
-
-	<div class="pop-sec">
-		<div class="pop-head"><span>Lighting</span></div>
-		<div class="line">
-			<span>Main light</span>
-			<NumberField label="" name="Main light" min={0} max={5} step={0.05} value={editorStore.lightIntensity} onchange={kept((v) => engine.setLightIntensity(v))} />
-			{@render colour('Main light colour', editorStore.lightColor, (v) => engine.setLightColor(v))}
+		<div class="pop-note">
+			Background, light and shadows are saved with each scene.
+			<button
+				type="button"
+				class="all"
+				onclick={() => {
+					editorStore.settingsOpen = false;
+					engine.setSelection([]);
+					editorStore.rightPanelOpen = true;
+				}}>Open scene settings</button
+			>
 		</div>
-		<div class="line">
-			<span>Fill light</span>
-			<NumberField label="" name="Fill light" min={0} max={5} step={0.05} value={editorStore.ambientIntensity} onchange={kept((v) => engine.setAmbientIntensity(v))} />
-		</div>
-		<div class="line">
-			<span>Light from</span>
-			<NumberField label="" name="Light from, degrees" step={1} ticks={DEGREES} value={editorStore.lightAzimuth} onchange={kept((v) => engine.setLightAngle(v, editorStore.lightElevation))} />
-			<span class="unit">°</span>
-		</div>
-		<div class="line">
-			<span>Light height</span>
-			<NumberField label="" name="Light height, degrees" min={1} max={89} step={1} ticks={DEGREES} value={editorStore.lightElevation} onchange={kept((v) => engine.setLightAngle(editorStore.lightAzimuth, v))} />
-			<span class="unit">°</span>
-		</div>
-		<div class="pop-note">The main light casts the shadows. The fill light keeps them from going black.</div>
 	</div>
 
 	<div class="pop-sec">
@@ -140,6 +119,16 @@
 	</div>
 
 	<div class="pop-sec">
+		<div class="pop-head"><span>Panels</span></div>
+		<FieldToggle
+			label="Swap the side panels"
+			value={editorStore.panelsSwapped}
+			onchange={(v) => set('panelsSwapped', v)}
+		/>
+		<div class="pop-note">Puts the object list on the right and the properties on the left. Drag a panel's edge to make it wider.</div>
+	</div>
+
+	<div class="pop-sec">
 		<div class="pop-head"><span>Interface</span></div>
 		<FieldToggle
 			label="Tips above the tools"
@@ -172,14 +161,6 @@
 	.settings-pop :global(.fname) {
 		font-size: 12px;
 		color: var(--ink-1);
-	}
-	.hex {
-		text-align: right;
-		font-variant-numeric: tabular-nums;
-		color: var(--ink-2);
-	}
-	.line :global(.pop-color) {
-		width: 32px;
 	}
 	.unit {
 		font-size: 11.5px;
